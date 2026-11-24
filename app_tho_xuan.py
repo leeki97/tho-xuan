@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 WEB APP DỰ BÁO MƯA & DÔNG HỆ THỐNG SÂN BAY VIỆT NAM - HOÀN CHỈNH v4.36
-(Cache 3h, đổi đơn vị mây ft/m, nhận diện hình thế hiện tại riêng,
-tóm tắt điểm chuyển giao nổi bật & biến đổi từng ngày trong 10 ngày,
-kéo ngang trực tiếp bằng chuột trên bảng dự báo, lọc tầm nhìn < 6.0 km,
-bảng ngang trước & 3 biểu đồ ở dưới)
+(Cache 3h theo mốc :30, bỏ nút làm mới thủ công, đổi đơn vị mây ft/m,
+nhận diện hình thế hiện tại riêng, tóm tắt điểm chuyển giao nổi bật & biến đổi từng ngày trong 10 ngày,
+bản tin 3 phần gọn đẹp, lọc tầm nhìn < 6.0 km,
+bảng ngang ghim cố định Ngày/Giờ + kéo ngang trực tiếp bằng chuột, 3 biểu đồ ở dưới)
 """
 
 from __future__ import annotations
@@ -194,12 +194,15 @@ def parse_local_dt(dt_text: str) -> datetime:
 
 def get_3h_cycle_key(now_dt: datetime) -> str:
     """
-    Tạo khóa chu kỳ 3 tiếng/lần theo giờ Việt Nam (UTC+7):
-    00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00, 21:00.
+    Khóa chu kỳ 3 tiếng/lần lệch 30 phút sau giờ tròn (UTC+7):
+    01:30, 04:30, 07:30, 10:30, 13:30, 16:30, 19:30, 22:30.
     """
-    cycle_hour = (now_dt.hour // 3) * 3
-    cycle_dt = now_dt.replace(hour=cycle_hour, minute=0, second=0, microsecond=0)
-    return cycle_dt.strftime("%Y-%m-%d %H:00")
+    shifted = now_dt - timedelta(minutes=30)
+    cycle_hour = (shifted.hour // 3) * 3
+    cycle_dt = shifted.replace(hour=cycle_hour, minute=30, second=0, microsecond=0)
+    if cycle_dt > now_dt:
+        cycle_dt -= timedelta(hours=3)
+    return cycle_dt.strftime("%Y-%m-%d %H:%M")
 
 
 def convert_cloud_ft(cloud_ft: float, cloud_unit: str) -> float:
@@ -989,7 +992,7 @@ def process_forecast_models(
 
 
 # =========================
-# 4. BẢNG NGANG, KÉO CHUỘT NGANG & 3 BIỂU ĐỒ
+# 4. BẢNG NGANG (GHIM NGÀY/GIỜ + KÉO CHUỘT NGANG) & 3 BIỂU ĐỒ
 # =========================
 
 def get_weather_icon(fc: HourlyForecast) -> str:
@@ -1043,11 +1046,13 @@ def render_rp5_horizontal_table(
 
     unit_label_pair = "ft / m" if cloud_unit == "ft" else "m / ft"
 
-    header_days = ['<th class="sticky-col row-title">Ngày trong tuần</th>']
+    header_days = ['<th class="sticky-col sticky-top-day row-title">Ngày trong tuần</th>']
     for day_label, items in days_map.items():
-        header_days.append(f'<th colspan="{len(items)}" class="day-header">{html.escape(day_label)}</th>')
+        header_days.append(
+            f'<th colspan="{len(items)}" class="day-header sticky-top-day">{html.escape(day_label)}</th>'
+        )
 
-    row_hours = ['<td class="sticky-col row-title">Giờ địa phương</td>']
+    row_hours = ['<td class="sticky-col sticky-top-hour row-title">Giờ địa phương</td>']
     row_icons = ['<td class="sticky-col row-title">Hiện tượng</td>']
     row_pop = ['<td class="sticky-col row-title"><b>PoP Hiệu chỉnh (%)</b></td>']
     row_thunder = ['<td class="sticky-col row-title">Nguy cơ Dông (%)</td>']
@@ -1092,7 +1097,7 @@ def render_rp5_horizontal_table(
             top_main = f"{convert_cloud_ft(fc.estimated_cloud_top_ft, 'm'):.0f} m"
             top_sub = f"({fc.estimated_cloud_top_ft:.0f}ft)"
 
-        row_hours.append(f'<td class="hour-cell">{dt.strftime("%H:%M")}</td>')
+        row_hours.append(f'<td class="hour-cell sticky-top-hour">{dt.strftime("%H:%M")}</td>')
         row_icons.append(f'<td style="font-size: 18px;">{get_weather_icon(fc)}</td>')
         row_pop.append(f'<td style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}%</td>')
         row_thunder.append(
@@ -1129,12 +1134,70 @@ def render_rp5_horizontal_table(
 
     table_html = f"""
     <style>
-        .rp5-container {{ width: 100%; overflow-x: auto; border: 1px solid #cbd5e1; border-radius: 8px; background: #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.06); cursor: grab; }}
-        .rp5-table {{ border-collapse: collapse; width: max-content; font-family: 'Inter', sans-serif; font-size: 13px; text-align: center; }}
-        .rp5-table th, .rp5-table td {{ border: 1px solid #e2e8f0; padding: 6px 10px; white-space: nowrap; }}
-        .sticky-col {{ position: sticky; left: 0; background-color: #f1f5f9 !important; z-index: 2; text-align: left !important; font-weight: 600; color: #1e293b; border-right: 2px solid #94a3b8 !important; }}
-        .day-header {{ background-color: #1e3a8a; color: white; font-size: 13px; padding: 8px; }}
-        .hour-cell {{ background-color: #f8fafc; font-weight: bold; color: #334155; }}
+        .rp5-container {{
+            width: 100%;
+            max-height: 580px;
+            overflow: auto;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+            cursor: grab;
+        }}
+        .rp5-table {{
+            border-collapse: separate;
+            border-spacing: 0;
+            width: max-content;
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            text-align: center;
+        }}
+        .rp5-table th, .rp5-table td {{
+            border-right: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 6px 10px;
+            white-space: nowrap;
+        }}
+        .sticky-col {{
+            position: sticky;
+            left: 0;
+            background-color: #f1f5f9 !important;
+            z-index: 3;
+            text-align: left !important;
+            font-weight: 600;
+            color: #1e293b;
+            border-right: 2px solid #94a3b8 !important;
+        }}
+        .sticky-top-day {{
+            position: sticky;
+            top: 0;
+            z-index: 4;
+            height: 34px;
+            box-sizing: border-box;
+        }}
+        .sticky-col.sticky-top-day {{
+            z-index: 6 !important;
+        }}
+        .sticky-top-hour {{
+            position: sticky;
+            top: 34px;
+            z-index: 4;
+            border-bottom: 2px solid #94a3b8 !important;
+        }}
+        .sticky-col.sticky-top-hour {{
+            z-index: 6 !important;
+        }}
+        .day-header {{
+            background-color: #1e3a8a;
+            color: white;
+            font-size: 13px;
+            padding: 7px 8px;
+        }}
+        .hour-cell {{
+            background-color: #f8fafc;
+            font-weight: bold;
+            color: #334155;
+        }}
     </style>
     <div class="rp5-container">
         <table class="rp5-table">
@@ -1412,7 +1475,7 @@ with col_action:
     if st.button("📚 Thuyết trình Mô hình", use_container_width=True):
         show_model_presentation_modal()
 
-col_f1, col_f2, col_f3, col_f4, col_f5 = st.columns([2.1, 1.3, 1.0, 1.1, 0.8])
+col_f1, col_f2, col_f3, col_f4 = st.columns([2.4, 1.4, 1.1, 1.2])
 
 with col_f1:
     selected_airport = st.selectbox(
@@ -1442,13 +1505,6 @@ with col_f4:
         index=0,
     )
 
-with col_f5:
-    st.write("")
-    st.write("")
-    if st.button("🔄 Làm mới", use_container_width=True):
-        fetch_open_meteo.clear()
-        st.rerun()
-
 cloud_unit = CLOUD_UNIT_OPTIONS[cloud_unit_label]
 coords = AIRPORT_DATABASE[selected_airport]
 lat = coords["lat"]
@@ -1476,7 +1532,7 @@ if not all_forecasts:
 fetched_at = raw_data.get("_fetched_at", current_cycle)
 st.caption(
     f"🕒 Dữ liệu đồng bộ lúc: **{fetched_at}** • Chu kỳ 3h: `{current_cycle[11:]}` "
-    f"(Tự động cập nhật mới sau `{next_cycle_dt.strftime('%H:%M')}`)"
+    f"(Tự động làm mới sau `{next_cycle_dt.strftime('%H:%M')}`)"
 )
 
 horizon_hours = HORIZON_OPTIONS[horizon_label]
