@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-WEB APP DỰ BÁO MƯA & DÔNG HỆ THỐNG SÂN BAY VIỆT NAM - HOÀN CHỈNH v4.36
-(Cache 3h theo mốc :30, bỏ nút làm mới thủ công, đổi đơn vị mây ft/m,
-nhận diện hình thế hiện tại riêng, tóm tắt điểm chuyển giao nổi bật & biến đổi từng ngày trong 10 ngày,
-bản tin 3 phần gọn đẹp, lọc tầm nhìn < 6.0 km,
-bảng ngang ghim cố định Ngày/Giờ + kéo ngang trực tiếp bằng chuột, 3 biểu đồ ở dưới)
+WEB APP DỰ BÁO MƯA & DÔNG HỆ THỐNG SÂN BAY VIỆT NAM - NÂNG CẤP v4.37
+(Cache 3h theo mốc :30, đổi đơn vị mây ft/m & gió km/h - m/s,
+nhận diện hình thế hiện tại & biến đổi từng ngày, bản tin 3 phần đồng bộ khung thời gian,
+bảng ngang ghim Ngày/Giờ + phân tách ngày + cảnh báo ngưỡng + lọc nhóm thông số + kéo chuột ngang,
+3 biểu đồ đồng bộ hover + đường tham chiếu tầm nhìn, thuật toán chuyển tiếp mượt & đặc thù sân bay)
 """
 
 from __future__ import annotations
 
 import html
 import math
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -25,33 +26,33 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 # =========================
-# 1. DANH SÁCH SÂN BAY & CẤU HÌNH
+# 1. DANH SÁCH SÂN BAY & CẤU HÌNH ĐẶC THÙ
 # =========================
 
-AIRPORT_DATABASE = {
-    "Sân bay Thọ Xuân (VVTX)": {"lat": 19.9017, "lon": 105.4678},
-    "Sân bay Hòa Lạc (Hà Nội)": {"lat": 21.0167, "lon": 105.5167},
-    "Sân bay Nội Bài (VVNB)": {"lat": 21.2212, "lon": 105.8072},
-    "Sân bay Tân Sơn Nhất (VVTS)": {"lat": 10.8188, "lon": 106.6519},
-    "Sân bay Đà Nẵng (VVDN)": {"lat": 16.0439, "lon": 108.1994},
-    "Sân bay Cát Bi (VVCI)": {"lat": 20.8234, "lon": 106.7219},
-    "Sân bay Phú Bài (VVPB)": {"lat": 16.4014, "lon": 107.7028},
-    "Sân bay Cam Ranh (VVCR)": {"lat": 11.9981, "lon": 109.2194},
-    "Sân bay Cần Thơ (VVCT)": {"lat": 10.0850, "lon": 105.7120},
-    "Sân bay Vinh (VVVH)": {"lat": 18.7360, "lon": 105.6710},
-    "Sân bay Phù Cát (VVPC)": {"lat": 13.9542, "lon": 109.0433},
-    "Sân bay Pleiku (VVPL)": {"lat": 14.0020, "lon": 108.0160},
-    "Sân bay Buôn Ma Thuột (VVBM)": {"lat": 12.6660, "lon": 108.1210},
-    "Sân bay Chu Lai (VVCA)": {"lat": 15.4050, "lon": 108.7060},
-    "Sân bay Đồng Hới (VVDH)": {"lat": 17.5110, "lon": 106.5910},
-    "Sân bay Tuy Hòa (VVTH)": {"lat": 13.0450, "lon": 109.3230},
-    "Sân bay Gia Lâm (VVGL)": {"lat": 21.0420, "lon": 105.8920},
-    "Sân bay Kép (Bắc Giang)": {"lat": 21.3650, "lon": 106.2650},
-    "Sân bay Biên Hòa (Đồng Nai)": {"lat": 10.9620, "lon": 106.8630},
-    "Sân bay Yên Bái": {"lat": 21.7167, "lon": 104.8833},
-    "Sân bay Móng Cái (Quảng Ninh)": {"lat": 21.5200, "lon": 107.9700},
-    "Sân bay Phan Rang (Ninh Thuận)": {"lat": 11.5600, "lon": 108.9800},
-    "Sân bay Phan Thiết (Bình Thuận)": {"lat": 10.9200, "lon": 108.1000},
+AIRPORT_DATABASE: Dict[str, Dict[str, Any]] = {
+    "Sân bay Thọ Xuân (VVTX)": {"lat": 19.9017, "lon": 105.4678, "code": "VVTX", "terrain": "valley_basin", "fog_bias_km": -0.8, "wind_cap_kmh": 4.0},
+    "Sân bay Hòa Lạc (Hà Nội)": {"lat": 21.0167, "lon": 105.5167, "code": "VNHL", "terrain": "valley_basin", "fog_bias_km": -0.7, "wind_cap_kmh": 4.5},
+    "Sân bay Nội Bài (VVNB)": {"lat": 21.2212, "lon": 105.8072, "code": "VVNB", "terrain": "delta", "fog_bias_km": -0.4, "wind_cap_kmh": 5.5},
+    "Sân bay Tân Sơn Nhất (VVTS)": {"lat": 10.8188, "lon": 106.6519, "code": "VVTS", "terrain": "delta", "fog_bias_km": 0.0, "wind_cap_kmh": 6.0},
+    "Sân bay Đà Nẵng (VVDN)": {"lat": 16.0439, "lon": 108.1994, "code": "VVDN", "terrain": "coastal", "fog_bias_km": 0.0, "wind_cap_kmh": 7.0},
+    "Sân bay Cát Bi (VVCI)": {"lat": 20.8234, "lon": 106.7219, "code": "VVCI", "terrain": "coastal", "fog_bias_km": -0.3, "wind_cap_kmh": 6.5},
+    "Sân bay Phú Bài (VVPB)": {"lat": 16.4014, "lon": 107.7028, "code": "VVPB", "terrain": "coastal", "fog_bias_km": -0.3, "wind_cap_kmh": 5.5},
+    "Sân bay Cam Ranh (VVCR)": {"lat": 11.9981, "lon": 109.2194, "code": "VVCR", "terrain": "coastal", "fog_bias_km": 0.2, "wind_cap_kmh": 7.5},
+    "Sân bay Cần Thơ (VVCT)": {"lat": 10.0850, "lon": 105.7120, "code": "VVCT", "terrain": "delta", "fog_bias_km": -0.2, "wind_cap_kmh": 5.5},
+    "Sân bay Vinh (VVVH)": {"lat": 18.7360, "lon": 105.6710, "code": "VVVH", "terrain": "coastal", "fog_bias_km": -0.3, "wind_cap_kmh": 6.0},
+    "Sân bay Phù Cát (VVPC)": {"lat": 13.9542, "lon": 109.0433, "code": "VVPC", "terrain": "coastal", "fog_bias_km": 0.0, "wind_cap_kmh": 6.5},
+    "Sân bay Pleiku (VVPL)": {"lat": 14.0020, "lon": 108.0160, "code": "VVPL", "terrain": "highland", "fog_bias_km": -0.5, "wind_cap_kmh": 6.5},
+    "Sân bay Buôn Ma Thuột (VVBM)": {"lat": 12.6660, "lon": 108.1210, "code": "VVBM", "terrain": "highland", "fog_bias_km": -0.4, "wind_cap_kmh": 6.0},
+    "Sân bay Chu Lai (VVCA)": {"lat": 15.4050, "lon": 108.7060, "code": "VVCA", "terrain": "coastal", "fog_bias_km": 0.0, "wind_cap_kmh": 6.5},
+    "Sân bay Đồng Hới (VVDH)": {"lat": 17.5110, "lon": 106.5910, "code": "VVDH", "terrain": "coastal", "fog_bias_km": -0.2, "wind_cap_kmh": 6.0},
+    "Sân bay Tuy Hòa (VVTH)": {"lat": 13.0450, "lon": 109.3230, "code": "VVTH", "terrain": "coastal", "fog_bias_km": 0.0, "wind_cap_kmh": 7.0},
+    "Sân bay Gia Lâm (VVGL)": {"lat": 21.0420, "lon": 105.8920, "code": "VVGL", "terrain": "delta", "fog_bias_km": -0.4, "wind_cap_kmh": 5.5},
+    "Sân bay Kép (Bắc Giang)": {"lat": 21.3650, "lon": 106.2650, "code": "VVKP", "terrain": "valley_basin", "fog_bias_km": -0.6, "wind_cap_kmh": 4.5},
+    "Sân bay Biên Hòa (Đồng Nai)": {"lat": 10.9620, "lon": 106.8630, "code": "VVBH", "terrain": "delta", "fog_bias_km": -0.1, "wind_cap_kmh": 5.5},
+    "Sân bay Yên Bái": {"lat": 21.7167, "lon": 104.8833, "code": "VVYB", "terrain": "valley_basin", "fog_bias_km": -0.8, "wind_cap_kmh": 4.0},
+    "Sân bay Móng Cái (Quảng Ninh)": {"lat": 21.5200, "lon": 107.9700, "code": "VVMC", "terrain": "coastal", "fog_bias_km": -0.3, "wind_cap_kmh": 6.5},
+    "Sân bay Phan Rang (Ninh Thuận)": {"lat": 11.5600, "lon": 108.9800, "code": "VVPR", "terrain": "coastal", "fog_bias_km": 0.2, "wind_cap_kmh": 7.5},
+    "Sân bay Phan Thiết (Bình Thuận)": {"lat": 10.9200, "lon": 108.1000, "code": "VVPT", "terrain": "coastal", "fog_bias_km": 0.1, "wind_cap_kmh": 7.0},
 }
 
 TIMEZONE = "Asia/Bangkok"
@@ -70,6 +71,12 @@ CLOUD_UNIT_OPTIONS: Dict[str, str] = {
     "Feet (ft)": "ft",
     "Mét (m)": "m",
 }
+
+TABLE_GROUP_OPTIONS: List[str] = [
+    "Tất cả thông số",
+    "Mưa & Dông",
+    "Mây, Tầm nhìn & Gió",
+]
 
 HOURLY_VARIABLES = [
     "temperature_2m",
@@ -126,6 +133,22 @@ st.markdown(
         font-size: 14.5px;
         line-height: 1.65;
         color: #1e293b;
+    }
+
+    .legend-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 10px;
+        font-size: 12.5px;
+        color: #334155;
+    }
+
+    .legend-pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
     }
 
     .stButton>button {
@@ -216,6 +239,17 @@ def format_cloud_height(cloud_ft: float, cloud_unit: str) -> str:
     return f"{val:.0f} {cloud_unit}"
 
 
+def format_temp_signed(val: float) -> str:
+    return f"{val:+.1f}°C" if val < 0 else f"{val:.1f}°C"
+
+
+def slugify_airport_filename(airport_name: str, airport_code: str, horizon_hours: int) -> str:
+    cleaned = re.sub(r"\([^)]*\)", "", airport_name).strip().lower()
+    cleaned = re.sub(r"[^a-z0-9]+", "_", cleaned).strip("_")
+    base = cleaned or airport_code.lower()
+    return f"thoitiet_{airport_code.lower()}_{base}_{horizon_hours}h.csv"
+
+
 # =========================
 # 3. HÀM PHÂN TÍCH, NHẬN DIỆN HÌNH THẾ & DỮ LIỆU
 # =========================
@@ -249,7 +283,6 @@ class HourlyForecast:
     estimated_cloud_base_ft: float = 0.0
     estimated_cloud_top_ft: float = 0.0
 
-    radar_score: float = 0.0
     moisture_score: float = 0.0
     cloud_score: float = 0.0
     model_rain_score: float = 0.0
@@ -278,12 +311,16 @@ def normalize(value: float, low: float, high: float) -> float:
     return clamp((value - low) / (high - low) * 100.0)
 
 
+def smooth_weight(value: float, low: float, high: float) -> float:
+    """Trọng số mượt [0, 1] giữa low và high để tránh bậc nhảy đột ngột."""
+    if high <= low:
+        return 1.0 if value >= high else 0.0
+    t = clamp((value - low) / (high - low), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
 def dewpoint_spread(temperature: float, dewpoint: float) -> float:
     return max(0.0, temperature - dewpoint)
-
-
-def get_hour(dt_text: str) -> int:
-    return parse_local_dt(dt_text).hour
 
 
 def wind_deg_to_dir(deg: float) -> str:
@@ -293,12 +330,6 @@ def wind_deg_to_dir(deg: float) -> str:
 
 
 def _climate_zone_by_lat(lat: float) -> str:
-    """
-    Phân vùng khí hậu theo vĩ độ sân bay để chuẩn hóa ngưỡng nhận diện hình thế:
-    - 'north_central': Bắc Bộ & Bắc Trung Bộ (lat >= 17.5)
-    - 'central_highlands': Trung Trung Bộ & Tây Nguyên (12.0 <= lat < 17.5)
-    - 'south': Nam Bộ & Nam Trung Bộ cực Nam (lat < 12.0)
-    """
     if lat >= 17.5:
         return "north_central"
     if lat >= 12.0:
@@ -307,10 +338,6 @@ def _climate_zone_by_lat(lat: float) -> str:
 
 
 def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) -> List[str]:
-    """
-    Nhận diện các hình thế hoàn lưu nổi bật trên một lát cắt dữ liệu
-    (dùng cho hiện tại/ngắn hạn tới hoặc từng ngày đơn lẻ trong chuỗi 10 ngày).
-    """
     if not slice_forecasts:
         return ["Trường khí áp & gió tương đối êm dịu."]
 
@@ -334,7 +361,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
         and (fc.cloud_cover_low >= 60.0 or max(fc.precipitation, fc.rain, fc.showers) >= 0.3)
     )
 
-    # 1. Áp cao lục địa / Không khí lạnh & KKL lệch Đông
     if zone in ("north_central", "central_highlands") and dominant_month in (9, 10, 11, 12, 1, 2, 3, 4):
         ne_min = 0.20 if zone == "north_central" else 0.25
         p_high_min = 1014.0 if zone == "north_central" else 1013.0
@@ -353,7 +379,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
     if zone == "south" and dominant_month in (11, 12, 1, 2, 3) and ne_ratio >= 0.25:
         found.append(f"Gió Đông Bắc mùa khô (gió B–ĐB ~{ne_ratio * 100:.0f}%)")
 
-    # 2. Sương mù / Mù ẩm sát bão hòa
     rh_fog_min = 86.0 if zone in ("north_central", "central_highlands") else 88.0
     spread_fog_max = 1.5 if zone == "north_central" else 1.2
     fog_hits = sum(
@@ -367,7 +392,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
     if fog_hits >= 2:
         found.append(f"Sương mù / mù ẩm giảm tầm nhìn ({fog_hits} mốc đêm–sáng)")
 
-    # 3. Gió mùa Tây Nam
     sw_hits = sum(
         1
         for fc in slice_forecasts
@@ -377,7 +401,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
     if dominant_month in (5, 6, 7, 8, 9, 10) and sw_hits >= (2 if zone == "south" else 3):
         found.append(f"Gió mùa Tây Nam ({sw_hits} mốc ẩm/mưa chiều tối)")
 
-    # 4. Áp thấp nóng phía Tây
     if zone in ("north_central", "central_highlands"):
         temp_hot_min = 32.5 if zone == "north_central" else 33.0
         rh_hot_max = 70.0 if zone == "north_central" else 68.0
@@ -400,7 +423,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
         if hot_hits >= 2:
             found.append(f"Áp thấp nóng phía Tây ({hot_hits} mốc nắng nóng, khô ban ngày)")
 
-    # 5. Nhiễu động gió Đông / Mưa lớn - xoáy thuận nhiệt đới
     e_hits = sum(
         1
         for fc in slice_forecasts
@@ -420,7 +442,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
     if strong_hits >= 2:
         found.append(f"Mưa lớn / nhiễu động mạnh ({strong_hits} mốc mưa đáng kể)")
 
-    # 6. ITCZ / Đối lưu nhiệt ẩm
     itcz_hits = sum(
         1
         for fc in slice_forecasts
@@ -439,11 +460,7 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
     return found
 
 
-def _summarize_10_day_transitions(forecasts: List[HourlyForecast], lat: float) -> str:
-    """
-    Tổng hợp ngắn gọn các điểm chuyển giao hình thế, biến đổi khí áp rõ rệt
-    và các ngày xuất hiện nhiễu động/hình thế đặc trưng đáng chú ý trong 10 ngày.
-    """
+def _summarize_horizon_transitions(forecasts: List[HourlyForecast], lat: float) -> str:
     days_map: Dict[str, List[HourlyForecast]] = {}
     for fc in forecasts:
         day_key = parse_local_dt(fc.forecast_time).strftime("%d/%m")
@@ -491,10 +508,7 @@ def _summarize_10_day_transitions(forecasts: List[HourlyForecast], lat: float) -
     return "• <b>Điểm chuyển giao nổi bật:</b> " + "; ".join(highlights[:6]) + "."
 
 
-def _build_10_day_pattern_evolution(forecasts: List[HourlyForecast], lat: float) -> str:
-    """
-    Phân tích hình thế nổi bật của từng ngày trong 10 ngày tới và sự chuyển biến qua các ngày.
-    """
+def _build_pattern_evolution(forecasts: List[HourlyForecast], lat: float) -> str:
     days_map: Dict[str, List[HourlyForecast]] = {}
     for fc in forecasts:
         day_key = parse_local_dt(fc.forecast_time).strftime("%d/%m")
@@ -534,10 +548,6 @@ def _build_10_day_pattern_evolution(forecasts: List[HourlyForecast], lat: float)
 
 
 def _summarize_weather_slice(slice_forecasts: List[HourlyForecast]) -> Dict[str, Any]:
-    """
-    Tổng hợp mưa, nhiệt độ và tầm nhìn cho một lát cắt chuỗi dự báo.
-    Ưu tiên liệt kê các mốc giảm tầm nhìn thực sự (< 6.0 km) theo thứ tự thấp nhất trước.
-    """
     temps = [fc.temperature_2m for fc in slice_forecasts]
     day_temps = [
         fc.temperature_2m for fc in slice_forecasts if 7 <= parse_local_dt(fc.forecast_time).hour <= 17
@@ -563,11 +573,11 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast]) -> Dict[str,
         spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
 
         if fc.pop_calibrated >= 45 or rain_val >= 0.5 or fc.thunder_probability >= 35:
-            rainy_slots.append(f"{dt.strftime('%H:%M')} ({rain_val:.1f}mm, PoP {fc.pop_calibrated:.0f}%)")
+            rainy_slots.append(f"{dt.strftime('%d/%m %H:%M')} ({rain_val:.1f}mm, PoP {fc.pop_calibrated:.0f}%)")
 
         if vis_km < 6.0:
             fog_tag = " - mù/sương" if (spread <= 1.2 and fc.relative_humidity_2m >= 88) else ""
-            low_vis_candidates.append((vis_km, f"{dt.strftime('%H:%M')} ({vis_km:.1f}km{fog_tag})"))
+            low_vis_candidates.append((vis_km, f"{dt.strftime('%d/%m %H:%M')} ({vis_km:.1f}km{fog_tag})"))
 
     low_vis_candidates.sort(key=lambda item: item[0])
     low_vis_slots = [item[1] for item in low_vis_candidates]
@@ -589,36 +599,33 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast]) -> Dict[str,
     }
 
 
-def generate_synoptic_outlook(forecasts: List[HourlyForecast], lat: float, airport_name: str) -> str:
-    """
-    Hàm phân tích tổng hợp 3 phần gọn đẹp, thống nhất dấu đầu dòng:
-    1. Hệ thống hình thế ảnh hưởng (hiện tại riêng, điểm chuyển giao nổi bật & biến đổi từng ngày 10 ngày)
-    2. Thời tiết trong ngày (Mưa, Nhiệt độ, Tầm nhìn)
-    3. Xu hướng thời tiết trong 10 ngày tới (Mưa, Nhiệt độ, Tầm nhìn)
-    """
+def generate_synoptic_outlook(
+    forecasts: List[HourlyForecast],
+    lat: float,
+    airport_name: str,
+    horizon_label: str = "10 ngày tới (240h)",
+) -> str:
     if not forecasts:
         return "Đang cập nhật dữ liệu xu thế..."
 
     now_local = parse_local_dt(forecasts[0].forecast_time)
     target_date_str = now_local.strftime("%d/%m")
 
-    # 1. HỆ THỐNG HÌNH THẾ ẢNH HƯỞNG
     current_slice = forecasts[: min(12, len(forecasts))]
     current_patterns = _detect_slice_patterns(current_slice, lat)
     current_lines = "\n".join(f"▪ <b>Hiện tại:</b> {item}" for item in current_patterns)
-    transition_summary = _summarize_10_day_transitions(forecasts, lat)
-    evolution_lines = _build_10_day_pattern_evolution(forecasts, lat)
+    transition_summary = _summarize_horizon_transitions(forecasts, lat)
+    evolution_lines = _build_pattern_evolution(forecasts, lat)
 
     sec1_patterns = (
-        f"<b>1. Hệ thống hình thế ảnh hưởng tại {html.escape(airport_name)}:</b>\n"
+        f"<b>1. Hệ thống hình thế ảnh hưởng tại {html.escape(airport_name)} ({html.escape(horizon_label)}):</b>\n"
         f"• <b>Hình thế hiện tại / ngắn hạn tới:</b>\n"
         f"{current_lines}\n"
         f"{transition_summary}\n"
-        f"• <b>Diễn biến &amp; thay đổi hình thế từng ngày trong 10 ngày tới:</b>\n"
+        f"• <b>Diễn biến &amp; thay đổi hình thế từng ngày trong khung {html.escape(horizon_label)}:</b>\n"
         f"{evolution_lines}"
     )
 
-    # 2. Thời tiết trong ngày
     today_forecasts = [
         fc for fc in forecasts if parse_local_dt(fc.forecast_time).strftime("%d/%m") == target_date_str
     ]
@@ -642,8 +649,8 @@ def generate_synoptic_outlook(forecasts: List[HourlyForecast], lat: float, airpo
         )
 
     td_temp_line = (
-        f"• <b>Nhiệt độ:</b> <b>+{td['min_temp']:.1f}°C</b> đến <b>+{td['max_temp']:.1f}°C</b> "
-        f"(ngày cao nhất ~<b>+{td['max_day_temp']:.1f}°C</b>, đêm/sáng thấp nhất ~<b>+{td['min_night_temp']:.1f}°C</b>, "
+        f"• <b>Nhiệt độ:</b> <b>{format_temp_signed(td['min_temp'])}</b> đến <b>{format_temp_signed(td['max_temp'])}</b> "
+        f"(ngày cao nhất ~<b>{format_temp_signed(td['max_day_temp'])}</b>, đêm/sáng thấp nhất ~<b>{format_temp_signed(td['min_night_temp'])}</b>, "
         f"biên độ <b>{td['amp_temp']:.1f}°C</b>)."
     )
 
@@ -666,7 +673,6 @@ def generate_synoptic_outlook(forecasts: List[HourlyForecast], lat: float, airpo
         f"{td_vis_line}"
     )
 
-    # 3. Xu hướng thời tiết trong 10 ngày tới
     daily_summary: Dict[str, Dict[str, Any]] = {}
     rainy_days: List[str] = []
     rain_day_notes: List[str] = []
@@ -720,45 +726,45 @@ def generate_synoptic_outlook(forecasts: List[HourlyForecast], lat: float, airpo
                 f"▪ <b>{day_str}:</b> đáy ~{m['min_vis_km']:.1f}km ({top_low_vis})"
             )
 
-    ten_d = _summarize_weather_slice(forecasts)
+    hor_d = _summarize_weather_slice(forecasts)
 
     if rainy_days:
         d10_rain_line = (
             f"• <b>Mưa:</b> Đáng chú ý các ngày <b>{', '.join(rainy_days)}</b> "
-            f"(PoP đỉnh <b>{ten_d['max_pop']:.0f}%</b>, dông tối đa <b>{ten_d['max_thunder']:.0f}%</b>):\n"
+            f"(PoP đỉnh <b>{hor_d['max_pop']:.0f}%</b>, dông tối đa <b>{hor_d['max_thunder']:.0f}%</b>):\n"
             + "\n".join(rain_day_notes[:5])
         )
     else:
         d10_rain_line = (
             f"• <b>Mưa:</b> Ít mưa diện rộng hoặc mưa rải rác/nhỏ cục bộ "
-            f"(PoP đỉnh <b>{ten_d['max_pop']:.0f}%</b>, dông tối đa <b>{ten_d['max_thunder']:.0f}%</b>)."
+            f"(PoP đỉnh <b>{hor_d['max_pop']:.0f}%</b>, dông tối đa <b>{hor_d['max_thunder']:.0f}%</b>)."
         )
 
     d10_temp_line = (
-        f"• <b>Nhiệt độ:</b> <b>+{ten_d['min_temp']:.1f}°C – +{ten_d['max_temp']:.1f}°C</b> "
-        f"(ngày cao nhất ~<b>+{ten_d['max_day_temp']:.1f}°C</b>, đêm/sáng thấp nhất ~<b>+{ten_d['min_night_temp']:.1f}°C</b>, "
-        f"biên độ lớn nhất <b>{ten_d['amp_temp']:.1f}°C</b>)."
+        f"• <b>Nhiệt độ:</b> <b>{format_temp_signed(hor_d['min_temp'])} – {format_temp_signed(hor_d['max_temp'])}</b> "
+        f"(ngày cao nhất ~<b>{format_temp_signed(hor_d['max_day_temp'])}</b>, đêm/sáng thấp nhất ~<b>{format_temp_signed(hor_d['min_night_temp'])}</b>, "
+        f"biên độ lớn nhất <b>{hor_d['amp_temp']:.1f}°C</b>)."
     )
 
     if low_vis_day_notes:
         d10_vis_line = (
-            f"• <b>Tầm nhìn:</b> Trung bình ~<b>{ten_d['avg_vis_km']:.1f} km</b>, thấp nhất ~<b>{ten_d['min_vis_km']:.1f} km</b> — "
+            f"• <b>Tầm nhìn:</b> Trung bình ~<b>{hor_d['avg_vis_km']:.1f} km</b>, thấp nhất ~<b>{hor_d['min_vis_km']:.1f} km</b> — "
             f"các ngày giảm tầm nhìn:\n" + "\n".join(low_vis_day_notes[:5])
         )
     else:
         d10_vis_line = (
-            f"• <b>Tầm nhìn:</b> Khá tốt trong chuỗi 10 ngày (trung bình ~<b>{ten_d['avg_vis_km']:.1f} km</b>, "
-            f"thấp nhất ~<b>{ten_d['min_vis_km']:.1f} km</b>)."
+            f"• <b>Tầm nhìn:</b> Khá tốt trong khung dự báo (trung bình ~<b>{hor_d['avg_vis_km']:.1f} km</b>, "
+            f"thấp nhất ~<b>{hor_d['min_vis_km']:.1f} km</b>)."
         )
 
-    sec3_10days = (
-        f"<b>3. Xu hướng thời tiết trong 10 ngày tới:</b>\n"
+    sec3_horizon = (
+        f"<b>3. Xu hướng thời tiết trong {html.escape(horizon_label)}:</b>\n"
         f"{d10_rain_line}\n"
         f"{d10_temp_line}\n"
         f"{d10_vis_line}"
     )
 
-    return "\n\n".join([sec1_patterns, sec2_today, sec3_10days])
+    return "\n\n".join([sec1_patterns, sec2_today, sec3_horizon])
 
 
 @st.cache_data(ttl=10800, show_spinner=False)
@@ -796,14 +802,20 @@ def parse_forecasts(data: Dict[str, Any]) -> List[HourlyForecast]:
         temp_val = safe_float(hourly.get("temperature_2m", [0] * len(times))[i])
         dew_val = safe_float(hourly.get("dew_point_2m", [0] * len(times))[i])
         cloud_total = safe_float(hourly.get("cloud_cover", [0] * len(times))[i])
+        cloud_low = safe_float(hourly.get("cloud_cover_low", [0] * len(times))[i])
         cape_val = safe_float(hourly.get("cape", [0] * len(times))[i])
         rh_850 = safe_float(hourly.get("relative_humidity_850hPa", [0] * len(times))[i])
+        w_700 = safe_float(hourly.get("vertical_velocity_700hPa", [0] * len(times))[i])
+        w_code = safe_int(hourly.get("weather_code", [0] * len(times))[i])
 
         spread = max(0.1, temp_val - dew_val)
-        cloud_base_ft = round((spread / 2.5) * 1000.0, 0)
-        cloud_base_ft = max(200.0, min(cloud_base_ft, 25000.0))
+        espy_ft = (spread / 2.5) * 1000.0
+        low_cloud_factor = 1.0 - 0.25 * smooth_weight(cloud_low, 40.0, 95.0)
+        lift_factor = 1.0 - 0.15 * smooth_weight(-w_700, 0.05, 0.40)
+        cloud_base_ft = round(clamp(espy_ft * low_cloud_factor * lift_factor, 200.0, 25000.0), 0)
 
-        thickness = 1800.0 + (cloud_total * 25.0) + (min(cape_val, 1000.0) * 0.5)
+        convective_boost = 1.0 + 0.35 * (1.0 if w_code in (95, 96, 99) else 0.0)
+        thickness = (1800.0 + cloud_total * 24.0 + min(cape_val, 1500.0) * 0.65) * convective_boost
         cloud_top_ft = round(cloud_base_ft + max(1500.0, thickness), 0)
 
         forecasts.append(
@@ -816,9 +828,9 @@ def parse_forecasts(data: Dict[str, Any]) -> List[HourlyForecast]:
                 precipitation=safe_float(hourly.get("precipitation", [0] * len(times))[i]),
                 rain=safe_float(hourly.get("rain", [0] * len(times))[i]),
                 showers=safe_float(hourly.get("showers", [0] * len(times))[i]),
-                weather_code=safe_int(hourly.get("weather_code", [0] * len(times))[i]),
+                weather_code=w_code,
                 cloud_cover=cloud_total,
-                cloud_cover_low=safe_float(hourly.get("cloud_cover_low", [0] * len(times))[i]),
+                cloud_cover_low=cloud_low,
                 cloud_cover_mid=safe_float(hourly.get("cloud_cover_mid", [0] * len(times))[i]),
                 cloud_cover_high=safe_float(hourly.get("cloud_cover_high", [0] * len(times))[i]),
                 visibility_raw=vis_val,
@@ -830,7 +842,7 @@ def parse_forecasts(data: Dict[str, Any]) -> List[HourlyForecast]:
                 wind_gusts_10m=safe_float(hourly.get("wind_gusts_10m", [0] * len(times))[i]),
                 relative_humidity_850hPa=rh_850,
                 relative_humidity_700hPa=safe_float(hourly.get("relative_humidity_700hPa", [0] * len(times))[i]),
-                vertical_velocity_700hPa=safe_float(hourly.get("vertical_velocity_700hPa", [0] * len(times))[i]),
+                vertical_velocity_700hPa=w_700,
                 estimated_cloud_base_ft=cloud_base_ft,
                 estimated_cloud_top_ft=cloud_top_ft,
             )
@@ -838,66 +850,90 @@ def parse_forecasts(data: Dict[str, Any]) -> List[HourlyForecast]:
     return forecasts
 
 
-def calibrate_visibility_and_wind(fc: HourlyForecast, lat: float, lon: float, wind_unit: str = "kmh") -> None:
+def calibrate_visibility_and_wind(
+    fc: HourlyForecast, airport_cfg: Dict[str, Any], wind_unit: str = "kmh"
+) -> None:
     dt = parse_local_dt(fc.forecast_time)
     hour = dt.hour
     month = dt.month
-    is_tho_xuan_or_halac = (abs(lat - 19.9017) < 0.3 or abs(lat - 21.0167) < 0.3)
+    terrain = airport_cfg.get("terrain", "delta")
+    fog_bias_m = float(airport_cfg.get("fog_bias_km", 0.0)) * 1000.0
+    wind_cap_kmh = float(airport_cfg.get("wind_cap_kmh", 5.5))
 
-    is_nom_season = is_tho_xuan_or_halac and (2 <= month <= 4)
-    is_dry_season = (11 <= month or month == 1)
+    is_nom_season = terrain in ("valley_basin", "delta") and (2 <= month <= 4)
+    is_dry_season = month in (11, 12, 1)
 
-    if is_tho_xuan_or_halac and (hour >= 22 or hour <= 7) and fc.relative_humidity_2m >= 85:
-        limit_wind = 4.0 if is_nom_season else 5.0
-        if wind_unit == "kmh":
-            fc.wind_speed_10m = min(fc.wind_speed_10m, limit_wind)
-        else:
-            fc.wind_speed_10m = min(fc.wind_speed_10m, limit_wind / 3.6)
+    # Trọng số đêm/sáng sớm mượt cho gió bề mặt
+    night_w = max(smooth_weight(hour, 24.0, 21.0) if hour >= 20 else 0.0, 1.0 - smooth_weight(hour, 5.0, 8.0))
+    rh_w = smooth_weight(fc.relative_humidity_2m, 80.0, 95.0)
+    calm_w = night_w * rh_w * (1.2 if is_nom_season else 1.0)
+    if calm_w > 0.05:
+        cap_val = wind_cap_kmh if wind_unit == "kmh" else (wind_cap_kmh / 3.6)
+        blended_cap = fc.wind_speed_10m * (1.0 - min(calm_w, 0.85)) + min(fc.wind_speed_10m, cap_val) * min(calm_w, 0.85)
+        fc.wind_speed_10m = round(blended_cap, 2)
 
     vis = fc.visibility_raw
     spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
     rain_amount = max(fc.precipitation, fc.rain, fc.showers)
 
-    if 7 <= hour <= 17 and rain_amount < 0.3 and fc.relative_humidity_2m < 85:
-        fc.visibility_m = max(vis, 12000.0 if is_dry_season else 10000.0)
-        return
+    # Trọng số ban ngày khô ráo mượt
+    day_w = smooth_weight(hour, 6.0, 9.0) * (1.0 - smooth_weight(hour, 16.5, 19.0))
+    dry_w = 1.0 - smooth_weight(fc.relative_humidity_2m, 80.0, 90.0)
+    rain_suppression = 1.0 - smooth_weight(rain_amount, 0.2, 1.0)
+    day_clear_w = day_w * dry_w * rain_suppression
 
-    effective_rain = rain_amount if rain_amount >= 0.3 else 0.0
+    if day_clear_w > 0.05:
+        min_clear_vis = 12000.0 if is_dry_season else 10000.0
+        target_vis = max(vis, min_clear_vis)
+        vis = vis * (1.0 - day_clear_w) + target_vis * day_clear_w
 
-    if effective_rain == 0.0 and spread > 1.2:
-        if is_tho_xuan_or_halac:
-            if is_nom_season and fc.relative_humidity_2m >= 90:
-                vis = max(1000.0, vis - 2000.0)
-            elif spread >= 3.0 and fc.relative_humidity_2m < 85:
-                vis += 4500.0 if is_dry_season else 3500.0
-            elif spread >= 2.0:
-                vis += 2200.0
-            else:
-                vis += 1200.0
+    # Hiệu chỉnh mù/sương hoặc độ thông thoáng theo spread mượt
+    if rain_amount < 0.3:
+        fog_risk_w = (1.0 - smooth_weight(spread, 0.6, 2.2)) * smooth_weight(fc.relative_humidity_2m, 82.0, 96.0)
+        if terrain == "valley_basin":
+            fog_risk_w *= 1.25 if is_nom_season else 1.10
+        elif terrain == "highland":
+            fog_risk_w *= 1.15
+        fog_risk_w = clamp(fog_risk_w, 0.0, 1.0)
+
+        if fog_risk_w > 0.05:
+            fog_target = max(800.0, min(vis, 4500.0) + fog_bias_m)
+            vis = vis * (1.0 - fog_risk_w) + fog_target * fog_risk_w
         else:
-            if spread >= 2.5 and vis < 10000.0:
-                vis += 1200.0
+            clear_boost_w = smooth_weight(spread, 2.5, 7.0) * dry_w
+            boost_m = (4200.0 if is_dry_season else 2800.0) if terrain in ("valley_basin", "delta") else 1800.0
+            vis += boost_m * clear_boost_w
 
-    fc.visibility_m = min(vis, 35000.0)
+    fc.visibility_m = clamp(vis, 200.0, 35000.0)
 
 
 def process_forecast_models(
-    forecasts: List[HourlyForecast], wind_unit: str = "kmh", lat: float = 0.0, lon: float = 0.0
+    forecasts: List[HourlyForecast],
+    wind_unit: str = "kmh",
+    airport_cfg: Dict[str, Any] | None = None,
 ) -> List[HourlyForecast]:
+    cfg = airport_cfg or {"terrain": "delta", "fog_bias_km": 0.0, "wind_cap_kmh": 5.5}
+    terrain = cfg.get("terrain", "delta")
+
     for fc in forecasts:
-        calibrate_visibility_and_wind(fc, lat, lon, wind_unit)
+        calibrate_visibility_and_wind(fc, cfg, wind_unit)
 
         rain_raw = max(fc.precipitation, fc.rain, fc.showers)
-        if rain_raw < 0.3 and fc.relative_humidity_2m < 85:
-            fc.precipitation = 0.0
-            fc.rain = 0.0
-            fc.showers = 0.0
+        # Giảm mượt lượng mưa vết khi độ ẩm thấp
+        trace_keep = smooth_weight(fc.relative_humidity_2m, 75.0, 90.0)
+        if rain_raw < 0.35:
+            scale = trace_keep if rain_raw >= 0.1 else 0.0
+            fc.precipitation = round(fc.precipitation * scale, 2)
+            fc.rain = round(fc.rain * scale, 2)
+            fc.showers = round(fc.showers * scale, 2)
 
         dt = parse_local_dt(fc.forecast_time)
         month = dt.month
-        hour = get_hour(fc.forecast_time)
+        hour = dt.hour
 
         seasonal_pop_boost = 1.15 if (5 <= month <= 10) else (0.85 if (11 <= month or month <= 1) else 1.0)
+        if terrain == "highland" and 4 <= month <= 10:
+            seasonal_pop_boost *= 1.08
 
         spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
         moisture = (
@@ -905,12 +941,16 @@ def process_forecast_models(
             + 0.45 * fc.relative_humidity_850hPa
             + 0.25 * fc.relative_humidity_700hPa
         )
-        if spread <= 1.5:
-            moisture += 10 if (2 <= month <= 4) else 8
-        elif spread <= 3.0:
-            moisture += 4
-        elif spread >= 8.0:
-            moisture -= 10
+        spread_wet_bonus = (10.0 if (2 <= month <= 4) else 8.0) * (1.0 - smooth_weight(spread, 1.0, 3.0))
+        spread_dry_penalty = 10.0 * smooth_weight(spread, 6.5, 11.0)
+        moisture = moisture + spread_wet_bonus - spread_dry_penalty
+
+        wind_kmh = fc.wind_speed_10m if wind_unit == "kmh" else fc.wind_speed_10m * 3.6
+        if 30 <= fc.wind_direction_10m <= 130 and wind_kmh >= 5:
+            moisture += 5.0 * smooth_weight(wind_kmh, 5.0, 18.0)
+        elif 200 <= fc.wind_direction_10m <= 260 and spread > 3.5:
+            moisture -= 8.0 * smooth_weight(spread, 3.5, 8.0)
+
         fc.moisture_score = clamp(moisture)
 
         fc.cloud_score = clamp(
@@ -920,7 +960,6 @@ def process_forecast_models(
         rain_amount = max(fc.precipitation, fc.rain, fc.showers)
         amount_score = clamp(100.0 * (1.0 - math.exp(-rain_amount / 2.0)))
         model_pop = fc.precipitation_probability_model * seasonal_pop_boost
-
         fc.model_rain_score = clamp(0.65 * model_pop + 0.35 * amount_score)
 
         cape_score = normalize(fc.cape, 100.0, 2200.0)
@@ -931,13 +970,6 @@ def process_forecast_models(
         fc.instability_score = clamp(cape_score * daytime_factor * seasonal_factor)
         fc.lifting_score = clamp(max(0.0, -fc.vertical_velocity_700hPa) * 100.0)
 
-        wind_kmh = fc.wind_speed_10m if wind_unit == "kmh" else fc.wind_speed_10m * 3.6
-        wind_dir = fc.wind_direction_10m
-        if 30 <= wind_dir <= 130 and wind_kmh >= 5:
-            fc.moisture_score = clamp(fc.moisture_score + 5.0)
-        elif 200 <= wind_dir <= 260 and spread > 4.0:
-            fc.moisture_score = clamp(fc.moisture_score - 8.0)
-
         z = (
             -4.20
             + 0.027 * model_pop
@@ -946,20 +978,18 @@ def process_forecast_models(
             + 0.010 * fc.model_rain_score
             + 0.004 * fc.instability_score
             + 0.003 * fc.lifting_score
-            + 0.010 * fc.radar_score
             + 0.65 * min(rain_amount, 5.0)
             - 0.055 * max(spread - 3.0, 0.0)
         )
         prob = sigmoid(z) * 100.0
 
-        if fc.relative_humidity_850hPa < 50 and rain_amount < 0.1:
-            prob = min(prob, 25)
-        if fc.relative_humidity_700hPa < 40 and rain_amount < 0.1:
-            prob = min(prob, 35)
-        if fc.cloud_cover_low < 20 and fc.cloud_cover_mid < 30 and rain_amount < 0.1:
-            prob = min(prob, 20)
+        # Giới hạn trần/sàn mượt thay vì cắt bậc cứng
+        if rain_amount < 0.1:
+            dry_air_cap = 25.0 + 35.0 * smooth_weight(fc.relative_humidity_850hPa, 50.0, 85.0)
+            low_cloud_cap = 20.0 + 45.0 * smooth_weight(fc.cloud_score, 20.0, 75.0)
+            prob = min(prob, max(dry_air_cap, low_cloud_cap))
         if rain_amount >= 0.5 and model_pop >= 50:
-            prob = max(prob, 55)
+            prob = max(prob, 55.0)
 
         fc.pop_calibrated = round(clamp(prob), 1)
 
@@ -973,8 +1003,9 @@ def process_forecast_models(
             + (2.20 if thunder_weather_code else 0.0)
         )
         thunder_prob = sigmoid(thunder_z) * 100.0
-        if fc.cape < 300:
-            thunder_prob = min(thunder_prob, 10)
+        cape_damp = 0.25 + 0.75 * smooth_weight(fc.cape, 250.0, 900.0)
+        if not thunder_weather_code:
+            thunder_prob = min(thunder_prob, thunder_prob * cape_damp + (10.0 * (1.0 - cape_damp)))
         fc.thunder_probability = round(clamp(thunder_prob), 1)
 
         fc.rain_level = (
@@ -986,13 +1017,13 @@ def process_forecast_models(
                 else ("Trung bình" if fc.pop_calibrated >= 40 else "Thấp")
             )
         )
-        fc.confidence_note = "Open-Meteo"
+        fc.confidence_note = "Open-Meteo (v4.37)"
 
     return forecasts
 
 
 # =========================
-# 4. BẢNG NGANG (GHIM NGÀY/GIỜ + KÉO CHUỘT NGANG) & 3 BIỂU ĐỒ
+# 4. BẢNG NGANG (GHIM NGÀY/GIỜ + PHÂN TÁCH NGÀY + CẢNH BÁO NGƯỠNG + KÉO CHUỘT) & 3 BIỂU ĐỒ
 # =========================
 
 def get_weather_icon(fc: HourlyForecast) -> str:
@@ -1031,8 +1062,38 @@ def get_pop_bg(pop: float) -> str:
     return "#ffffff;"
 
 
+def get_vis_bg(vis_km: float) -> str:
+    if vis_km < 0.8:
+        return "#fecaca; font-weight: bold; color: #7f1d1d;"
+    if vis_km < 1.6:
+        return "#fed7aa; font-weight: bold; color: #7c2d12;"
+    if vis_km < 5.0:
+        return "#fef08a; font-weight: 600; color: #713f12;"
+    return "#ffffff;"
+
+
+def get_gust_bg(gust: float, wind_unit_text: str) -> str:
+    gust_kmh = gust * 3.6 if wind_unit_text == "m/s" else gust
+    if gust_kmh >= 50:
+        return "#fecaca; font-weight: bold; color: #7f1d1d;"
+    if gust_kmh >= 35:
+        return "#ffedd5; font-weight: bold; color: #9a3412;"
+    return "#ffffff;"
+
+
+def get_ceiling_bg(base_ft: float) -> str:
+    if base_ft < 500:
+        return "#fecaca; font-weight: bold; color: #7f1d1d;"
+    if base_ft < 1000:
+        return "#fef08a; font-weight: 600; color: #713f12;"
+    return "#f8fafc;"
+
+
 def render_rp5_horizontal_table(
-    forecasts: List[HourlyForecast], wind_unit_text: str, cloud_unit: str = "ft"
+    forecasts: List[HourlyForecast],
+    wind_unit_text: str,
+    cloud_unit: str = "ft",
+    group_filter: str = "Tất cả thông số",
 ) -> str:
     if not forecasts:
         return "<p>Không có dữ liệu hiển thị.</p>"
@@ -1047,43 +1108,46 @@ def render_rp5_horizontal_table(
     unit_label_pair = "ft / m" if cloud_unit == "ft" else "m / ft"
 
     header_days = ['<th class="sticky-col sticky-top-day row-title">Ngày trong tuần</th>']
-    for day_label, items in days_map.items():
+    for idx_day, (day_label, items) in enumerate(days_map.items()):
+        day_sep = " day-start-col" if idx_day > 0 else ""
         header_days.append(
-            f'<th colspan="{len(items)}" class="day-header sticky-top-day">{html.escape(day_label)}</th>'
+            f'<th colspan="{len(items)}" class="day-header sticky-top-day{day_sep}">{html.escape(day_label)}</th>'
         )
 
-    row_hours = ['<td class="sticky-col sticky-top-hour row-title">Giờ địa phương</td>']
-    row_icons = ['<td class="sticky-col row-title">Hiện tượng</td>']
-    row_pop = ['<td class="sticky-col row-title"><b>PoP Hiệu chỉnh (%)</b></td>']
-    row_thunder = ['<td class="sticky-col row-title">Nguy cơ Dông (%)</td>']
-    row_rain = ['<td class="sticky-col row-title">Lượng mưa (mm)</td>']
-    row_temp = ['<td class="sticky-col row-title">Nhiệt độ 2m (°C)</td>']
-    row_dew = ['<td class="sticky-col row-title">Điểm sương (°C)</td>']
-
-    row_cloud_total = ['<td class="sticky-col row-title">Mây tổng (%)</td>']
-    row_cloud_low = ['<td class="sticky-col row-title">Mây thấp (%)</td>']
-    row_cloud_mid = ['<td class="sticky-col row-title">Mây trung (%)</td>']
-    row_cloud_high = ['<td class="sticky-col row-title">Mây cao (%)</td>']
-    row_cloud_base = [
-        f'<td class="sticky-col row-title" style="background:#eef2f6;"><b>Chân mây ({unit_label_pair})</b></td>'
-    ]
-    row_cloud_top = [
-        f'<td class="sticky-col row-title" style="background:#eef2f6;"><b>Đỉnh mây ({unit_label_pair})</b></td>'
-    ]
-
-    row_wind = [f'<td class="sticky-col row-title">Gió duy trì ({wind_unit_text})</td>']
-    row_gust = [f'<td class="sticky-col row-title">Gió giật ({wind_unit_text})</td>']
-    row_rh = ['<td class="sticky-col row-title">Độ ẩm 2m (%)</td>']
-    row_rh850 = ['<td class="sticky-col row-title">Độ ẩm 850hPa (%)</td>']
-    row_vis_raw = ['<td class="sticky-col row-title" style="color:#64748b;">Tầm nhìn Gốc (km)</td>']
-    row_vis_cal = ['<td class="sticky-col row-title" style="color:#1d4ed8;"><b>Tầm nhìn Hiệu chỉnh (km)</b></td>']
-    row_press = ['<td class="sticky-col row-title">Áp suất (hPa)</td>']
+    rows_by_key: Dict[str, List[str]] = {
+        "hour": ['<td class="sticky-col sticky-top-hour row-title">Giờ địa phương</td>'],
+        "icon": ['<td class="sticky-col row-title">Hiện tượng</td>'],
+        "pop": ['<td class="sticky-col row-title"><b>PoP Hiệu chỉnh (%)</b></td>'],
+        "thunder": ['<td class="sticky-col row-title">Nguy cơ Dông (%)</td>'],
+        "rain": ['<td class="sticky-col row-title">Lượng mưa (mm)</td>'],
+        "temp": ['<td class="sticky-col row-title">Nhiệt độ 2m (°C)</td>'],
+        "dew": ['<td class="sticky-col row-title">Điểm sương (°C)</td>'],
+        "cloud_total": ['<td class="sticky-col row-title">Mây tổng (%)</td>'],
+        "cloud_low": ['<td class="sticky-col row-title">Mây thấp (%)</td>'],
+        "cloud_mid": ['<td class="sticky-col row-title">Mây trung (%)</td>'],
+        "cloud_high": ['<td class="sticky-col row-title">Mây cao (%)</td>'],
+        "cloud_base": [f'<td class="sticky-col row-title" style="background:#eef2f6;"><b>Chân mây ({unit_label_pair})</b></td>'],
+        "cloud_top": [f'<td class="sticky-col row-title" style="background:#eef2f6;"><b>Đỉnh mây ({unit_label_pair})</b></td>'],
+        "wind": [f'<td class="sticky-col row-title">Gió duy trì ({wind_unit_text})</td>'],
+        "gust": [f'<td class="sticky-col row-title">Gió giật ({wind_unit_text})</td>'],
+        "rh": ['<td class="sticky-col row-title">Độ ẩm 2m (%)</td>'],
+        "rh850": ['<td class="sticky-col row-title">Độ ẩm 850hPa (%)</td>'],
+        "vis_raw": ['<td class="sticky-col row-title" style="color:#64748b;">Tầm nhìn Gốc (km)</td>'],
+        "vis_cal": ['<td class="sticky-col row-title" style="color:#1d4ed8;"><b>Tầm nhìn Hiệu chỉnh (km)</b></td>'],
+        "press": ['<td class="sticky-col row-title">Áp suất (hPa)</td>'],
+    }
 
     fmt_wind = ".1f" if wind_unit_text == "m/s" else ".0f"
+    prev_day_str: str | None = None
 
     for fc in forecasts:
         dt = parse_local_dt(fc.forecast_time)
+        curr_day_str = dt.strftime("%d/%m")
+        sep_cls = " day-start-col" if (prev_day_str is not None and curr_day_str != prev_day_str) else ""
+        prev_day_str = curr_day_str
+
         rain_val = max(fc.precipitation, fc.rain, fc.showers)
+        vis_km = fc.visibility_m / 1000.0
         wind_dir = wind_deg_to_dir(fc.wind_direction_10m)
 
         if cloud_unit == "ft":
@@ -1097,42 +1161,56 @@ def render_rp5_horizontal_table(
             top_main = f"{convert_cloud_ft(fc.estimated_cloud_top_ft, 'm'):.0f} m"
             top_sub = f"({fc.estimated_cloud_top_ft:.0f}ft)"
 
-        row_hours.append(f'<td class="hour-cell sticky-top-hour">{dt.strftime("%H:%M")}</td>')
-        row_icons.append(f'<td style="font-size: 18px;">{get_weather_icon(fc)}</td>')
-        row_pop.append(f'<td style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}%</td>')
-        row_thunder.append(
-            f'<td style="background:{get_pop_bg(fc.thunder_probability)}">{fc.thunder_probability:.0f}%</td>'
+        rows_by_key["hour"].append(f'<td class="hour-cell sticky-top-hour{sep_cls}">{dt.strftime("%H:%M")}</td>')
+        rows_by_key["icon"].append(f'<td class="{sep_cls}" style="font-size: 18px;">{get_weather_icon(fc)}</td>')
+        rows_by_key["pop"].append(f'<td class="{sep_cls}" style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}%</td>')
+        rows_by_key["thunder"].append(
+            f'<td class="{sep_cls}" style="background:{get_pop_bg(fc.thunder_probability)}">{fc.thunder_probability:.0f}%</td>'
         )
-        row_rain.append(
-            f'<td><b>{rain_val:.1f}</b></td>' if rain_val > 0 else '<td style="color:#94a3b8;">0.0</td>'
+        rows_by_key["rain"].append(
+            f'<td class="{sep_cls}"><b>{rain_val:.1f}</b></td>' if rain_val > 0 else f'<td class="{sep_cls}" style="color:#94a3b8;">0.0</td>'
         )
-        row_temp.append(
-            f'<td style="background:{get_temp_bg(fc.temperature_2m)}"><b>+{fc.temperature_2m:.1f}</b></td>'
+        rows_by_key["temp"].append(
+            f'<td class="{sep_cls}" style="background:{get_temp_bg(fc.temperature_2m)}"><b>{format_temp_signed(fc.temperature_2m).replace("°C", "")}</b></td>'
         )
-        row_dew.append(f'<td>{fc.dew_point_2m:.1f}</td>')
+        rows_by_key["dew"].append(f'<td class="{sep_cls}">{fc.dew_point_2m:.1f}</td>')
 
-        row_cloud_total.append(f'<td>{fc.cloud_cover:.0f}%</td>')
-        row_cloud_low.append(f'<td>{fc.cloud_cover_low:.0f}%</td>')
-        row_cloud_mid.append(f'<td>{fc.cloud_cover_mid:.0f}%</td>')
-        row_cloud_high.append(f'<td>{fc.cloud_cover_high:.0f}%</td>')
-        row_cloud_base.append(
-            f'<td style="background:#f8fafc;"><b>{base_main}</b><br>'
+        rows_by_key["cloud_total"].append(f'<td class="{sep_cls}">{fc.cloud_cover:.0f}%</td>')
+        rows_by_key["cloud_low"].append(f'<td class="{sep_cls}">{fc.cloud_cover_low:.0f}%</td>')
+        rows_by_key["cloud_mid"].append(f'<td class="{sep_cls}">{fc.cloud_cover_mid:.0f}%</td>')
+        rows_by_key["cloud_high"].append(f'<td class="{sep_cls}">{fc.cloud_cover_high:.0f}%</td>')
+        rows_by_key["cloud_base"].append(
+            f'<td class="{sep_cls}" style="background:{get_ceiling_bg(fc.estimated_cloud_base_ft)};"><b>{base_main}</b><br>'
             f'<span style="color:#64748b;font-size:11px;">{base_sub}</span></td>'
         )
-        row_cloud_top.append(
-            f'<td style="background:#f8fafc;"><b>{top_main}</b><br>'
+        rows_by_key["cloud_top"].append(
+            f'<td class="{sep_cls}" style="background:#f8fafc;"><b>{top_main}</b><br>'
             f'<span style="color:#64748b;font-size:11px;">{top_sub}</span></td>'
         )
 
-        row_wind.append(f'<td>{wind_dir} {fc.wind_speed_10m:{fmt_wind}}</td>')
-        row_gust.append(f'<td style="color:#ef4444; font-weight:bold;">{fc.wind_gusts_10m:{fmt_wind}}</td>')
-        row_rh.append(f'<td>{fc.relative_humidity_2m:.0f}%</td>')
-        row_rh850.append(f'<td><b>{fc.relative_humidity_850hPa:.0f}%</b></td>')
-        row_vis_raw.append(f'<td style="color:#64748b;">{fc.visibility_raw/1000:.1f}</td>')
-        row_vis_cal.append(f'<td><b>{fc.visibility_m/1000:.1f}</b></td>')
-        row_press.append(f'<td>{fc.surface_pressure:.0f}</td>')
+        rows_by_key["wind"].append(f'<td class="{sep_cls}">{wind_dir} {fc.wind_speed_10m:{fmt_wind}}</td>')
+        rows_by_key["gust"].append(
+            f'<td class="{sep_cls}" style="background:{get_gust_bg(fc.wind_gusts_10m, wind_unit_text)}">{fc.wind_gusts_10m:{fmt_wind}}</td>'
+        )
+        rows_by_key["rh"].append(f'<td class="{sep_cls}">{fc.relative_humidity_2m:.0f}%</td>')
+        rows_by_key["rh850"].append(f'<td class="{sep_cls}"><b>{fc.relative_humidity_850hPa:.0f}%</b></td>')
+        rows_by_key["vis_raw"].append(f'<td class="{sep_cls}" style="color:#64748b;">{fc.visibility_raw/1000:.1f}</td>')
+        rows_by_key["vis_cal"].append(f'<td class="{sep_cls}" style="background:{get_vis_bg(vis_km)}"><b>{vis_km:.1f}</b></td>')
+        rows_by_key["press"].append(f'<td class="{sep_cls}">{fc.surface_pressure:.0f}</td>')
 
-    table_html = f"""
+    if group_filter == "Mưa & Dông":
+        active_keys = ["hour", "icon", "pop", "thunder", "rain", "rh850"]
+    elif group_filter == "Mây, Tầm nhìn & Gió":
+        active_keys = [
+            "hour", "icon", "cloud_total", "cloud_low", "cloud_mid", "cloud_high",
+            "cloud_base", "cloud_top", "wind", "gust", "vis_raw", "vis_cal", "temp", "dew",
+        ]
+    else:
+        active_keys = list(rows_by_key.keys())
+
+    body_rows_html = "\n".join(f"<tr>{''.join(rows_by_key[k])}</tr>" for k in active_keys)
+
+    return f"""
     <style>
         .rp5-container {{
             width: 100%;
@@ -1157,6 +1235,9 @@ def render_rp5_horizontal_table(
             border-bottom: 1px solid #e2e8f0;
             padding: 6px 10px;
             white-space: nowrap;
+        }}
+        .day-start-col {{
+            border-left: 2.5px solid #475569 !important;
         }}
         .sticky-col {{
             position: sticky;
@@ -1203,94 +1284,66 @@ def render_rp5_horizontal_table(
         <table class="rp5-table">
             <thead><tr>{''.join(header_days)}</tr></thead>
             <tbody>
-                <tr>{''.join(row_hours)}</tr>
-                <tr>{''.join(row_icons)}</tr>
-                <tr>{''.join(row_pop)}</tr>
-                <tr>{''.join(row_thunder)}</tr>
-                <tr>{''.join(row_rain)}</tr>
-                <tr>{''.join(row_temp)}</tr>
-                <tr>{''.join(row_dew)}</tr>
-                <tr>{''.join(row_cloud_total)}</tr>
-                <tr>{''.join(row_cloud_low)}</tr>
-                <tr>{''.join(row_cloud_mid)}</tr>
-                <tr>{''.join(row_cloud_high)}</tr>
-                <tr>{''.join(row_cloud_base)}</tr>
-                <tr>{''.join(row_cloud_top)}</tr>
-                <tr>{''.join(row_wind)}</tr>
-                <tr>{''.join(row_gust)}</tr>
-                <tr>{''.join(row_rh)}</tr>
-                <tr>{''.join(row_rh850)}</tr>
-                <tr>{''.join(row_vis_raw)}</tr>
-                <tr>{''.join(row_vis_cal)}</tr>
-                <tr>{''.join(row_press)}</tr>
+                {body_rows_html}
             </tbody>
         </table>
     </div>
     """
-    return table_html
 
 
 def enable_horizontal_drag_scroll(container_class: str = "rp5-container") -> None:
-    """
-    Cho phép nhấn giữ chuột trái và kéo ngang trực tiếp trên bảng dự báo.
-    """
     js_code = f"""
     <script>
     (function() {{
-        const parentDoc = window.parent.document;
-
-        function bindDragScroll() {{
-            const el = parentDoc.querySelector(".{container_class}");
-            if (!el || el.dataset.dragBound === "1") return;
-            el.dataset.dragBound = "1";
-            el.style.cursor = "grab";
-
-            let isDown = false;
-            let startX = 0;
-            let scrollLeft = 0;
-            let moved = false;
-
-            el.addEventListener("mousedown", (e) => {{
-                if (e.button !== 0) return;
-                isDown = true;
-                moved = false;
-                el.style.cursor = "grabbing";
-                el.style.userSelect = "none";
-                startX = e.pageX - el.offsetLeft;
-                scrollLeft = el.scrollLeft;
-            }});
-
-            window.parent.addEventListener("mouseup", () => {{
-                if (!isDown) return;
-                isDown = false;
+        try {{
+            const parentDoc = window.parent.document;
+            function bindDragScroll() {{
+                const el = parentDoc.querySelector(".{container_class}");
+                if (!el || el.dataset.dragBound === "1") return;
+                el.dataset.dragBound = "1";
                 el.style.cursor = "grab";
-                el.style.removeProperty("user-select");
-                setTimeout(() => {{ moved = false; }}, 0);
-            }});
 
-            el.addEventListener("mousemove", (e) => {{
-                if (!isDown) return;
-                const x = e.pageX - el.offsetLeft;
-                if (Math.abs(x - startX) > 4) {{
-                    moved = true;
-                }}
-                if (!moved) return;
-                e.preventDefault();
-                const walk = (x - startX) * 1.25;
-                el.scrollLeft = scrollLeft - walk;
-            }});
+                let isDown = false;
+                let startX = 0;
+                let scrollLeft = 0;
+                let moved = false;
 
-            el.addEventListener("click", (e) => {{
-                if (moved) {{
+                el.addEventListener("mousedown", (e) => {{
+                    if (e.button !== 0) return;
+                    isDown = true;
+                    moved = false;
+                    el.style.cursor = "grabbing";
+                    el.style.userSelect = "none";
+                    startX = e.pageX - el.offsetLeft;
+                    scrollLeft = el.scrollLeft;
+                }});
+
+                window.parent.addEventListener("mouseup", () => {{
+                    if (!isDown) return;
+                    isDown = false;
+                    el.style.cursor = "grab";
+                    el.style.removeProperty("user-select");
+                    setTimeout(() => {{ moved = false; }}, 0);
+                }});
+
+                el.addEventListener("mousemove", (e) => {{
+                    if (!isDown) return;
+                    const x = e.pageX - el.offsetLeft;
+                    if (Math.abs(x - startX) > 4) moved = true;
+                    if (!moved) return;
                     e.preventDefault();
-                    e.stopPropagation();
-                }}
-            }}, true);
-        }}
+                    el.scrollLeft = scrollLeft - (x - startX) * 1.25;
+                }});
 
-        bindDragScroll();
-        const observer = new MutationObserver(bindDragScroll);
-        observer.observe(parentDoc.body, {{ childList: true, subtree: true }});
+                el.addEventListener("click", (e) => {{
+                    if (moved) {{
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }}
+                }}, true);
+            }}
+            bindDragScroll();
+        }} catch (err) {{}}
     }})();
     </script>
     """
@@ -1298,9 +1351,6 @@ def enable_horizontal_drag_scroll(container_class: str = "rp5-container") -> Non
 
 
 def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -> None:
-    """
-    Hiển thị 3 biểu đồ: Nhiệt độ, Tầm nhìn, Lượng mưa.
-    """
     if not forecasts:
         return
 
@@ -1309,6 +1359,8 @@ def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -
     dew_points = [fc.dew_point_2m for fc in forecasts]
     vis_km = [round(fc.visibility_m / 1000.0, 2) for fc in forecasts]
     rains = [max(fc.precipitation, fc.rain, fc.showers) for fc in forecasts]
+
+    shared_xaxis = dict(title="Thời gian địa phương", showspikes=True, spikemode="across", spikesnap="cursor")
 
     # 1. Nhiệt độ
     fig_temp = go.Figure()
@@ -1332,15 +1384,16 @@ def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -
     )
     fig_temp.update_layout(
         title=f"Diễn biến Nhiệt độ & Điểm sương (°C) — {airport_name}",
-        xaxis_title="Thời gian địa phương",
+        xaxis=shared_xaxis,
         yaxis_title="Nhiệt độ (°C)",
+        hovermode="x unified",
         height=310,
         margin=dict(l=20, r=20, t=45, b=20),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
     st.plotly_chart(fig_temp, use_container_width=True)
 
-    # 2. Tầm nhìn
+    # 2. Tầm nhìn + đường ngưỡng tham chiếu
     fig_vis = go.Figure()
     fig_vis.add_trace(
         go.Scatter(
@@ -1352,10 +1405,25 @@ def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -
             line=dict(color="#059669", width=2.5),
         )
     )
+    fig_vis.add_hline(
+        y=5.0,
+        line_dash="dash",
+        line_color="#d97706",
+        annotation_text="Ngưỡng 5.0 km",
+        annotation_position="top left",
+    )
+    fig_vis.add_hline(
+        y=1.5,
+        line_dash="dot",
+        line_color="#dc2626",
+        annotation_text="Ngưỡng 1.5 km",
+        annotation_position="bottom left",
+    )
     fig_vis.update_layout(
         title=f"Diễn biến Tầm nhìn hiệu chỉnh (km) — {airport_name}",
-        xaxis_title="Thời gian địa phương",
+        xaxis=shared_xaxis,
         yaxis_title="Tầm nhìn (km)",
+        hovermode="x unified",
         height=310,
         margin=dict(l=20, r=20, t=45, b=20),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
@@ -1375,8 +1443,9 @@ def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -
     )
     fig_rain.update_layout(
         title=f"Diễn biến Lượng mưa (mm) — {airport_name}",
-        xaxis_title="Thời gian địa phương",
+        xaxis=shared_xaxis,
         yaxis_title="Lượng mưa (mm)",
+        hovermode="x unified",
         height=310,
         margin=dict(l=20, r=20, t=45, b=20),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
@@ -1391,13 +1460,13 @@ def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -
 def show_model_presentation_modal():
     st.markdown(
         "💡 *Tài liệu thuyết minh chi tiết bằng tiếng Việt rõ nghĩa, tường minh về cơ sở tính toán, "
-        "tinh chỉnh theo mùa và ứng dụng thực tế.*"
+        "tinh chỉnh theo mùa/địa hình sân bay và ứng dụng thực tế.*"
     )
 
     tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "📂 Nguồn số liệu",
         "🧮 Công thức & Thuật toán",
-        "🌱 Tinh chỉnh theo mùa",
+        "🌱 Tinh chỉnh theo mùa & địa hình",
         "🎯 Kết quả đạt được",
         "🚀 Ứng dụng thực tế",
     ])
@@ -1417,44 +1486,38 @@ def show_model_presentation_modal():
 
     with tab2:
         st.markdown(
-            "**1. Phương pháp tính độ cao Chân mây (Công thức Espy):**\n\n"
-            "- *Cách tính:* Lấy Nhiệt độ mặt đất trừ đi Nhiệt độ điểm sương, sau đó chia cho 2.5 rồi nhân với 1,000 để ra độ cao tính bằng feet (ft).\n"
-            "- *Giải thích vật lý:* Khi không khí ẩm bốc lên cao và lạnh dần theo chiều thẳng đứng, nhiệt độ và điểm sương sẽ gặp nhau (hội tụ) với tốc độ khoảng 2.5°C cho mỗi 1,000 ft dâng lên. Điểm đó chính là nơi mây bắt đầu hình thành.\n\n"
+            "**1. Phương pháp tính độ cao Chân mây (Công thức Espy + hiệu chỉnh mây thấp/nâng):**\n\n"
+            "- Lấy chênh lệch nhiệt độ và điểm sương theo công thức Espy `(T - Td) / 2.5 * 1,000` (ft), sau đó điều chỉnh mượt khi có mây thấp dày hoặc chuyển động nâng tại 700hPa.\n\n"
             "**2. Phương pháp tính độ cao Đỉnh mây:**\n\n"
-            "- *Cách tính:* Đỉnh mây = Độ cao chân mây + 1,800 ft cơ bản + (Lượng mây tổng nhân với 25) + (Chỉ số năng lượng đối lưu CAPE nhân với 0.5, tối đa lấy 1,000).\n"
-            "- *Ý nghĩa:* Giúp ước tính độ dày của tầng mây. Khi bầu trời nhiều mây và có dòng đối lưu mạnh (CAPE cao), tầng mây sẽ dày lên và đỉnh mây vươn lên cao hơn hẳn so với chân mây.\n\n"
-            "**3. Thuật toán hiệu chỉnh Tầm nhìn theo chuẩn METAR:**\n\n"
-            "- *Vấn đề:* Mô hình toàn cầu thường bị giới hạn cứng ở 24.1 km và hay đánh giá tầm nhìn thấp vô lý vào ban trưa.\n"
-            "- *Giải pháp:* Hệ thống tự động kiểm tra: Vào ban ngày trời khô ráo (độ ẩm dưới 85%), tầm nhìn được ép tối thiểu từ 10 km trở lên. Ngược lại, vào ban đêm nếu độ ẩm cao và điểm sương sát nhiệt độ, hệ thống sẽ tự động hạ thấp tầm nhìn để phản ánh đúng hiện tượng sương mù thực tế tại sân bay.\n\n"
+            "- Đỉnh mây = Chân mây + độ dày tầng mây theo lượng mây tổng, năng lượng đối lưu CAPE và mã thời tiết đối lưu/dông.\n\n"
+            "**3. Thuật toán hiệu chỉnh Tầm nhìn mượt:**\n\n"
+            "- Dùng hàm chuyển tiếp mượt giữa ban ngày khô ráo và các điều kiện thuận lợi cho sương mù/mù ẩm (độ ẩm cao, điểm sương sát nhiệt độ), tránh bước nhảy đột ngột giữa các giờ.\n\n"
             "**4. Thuật toán tính Xác suất Mưa (PoP) & Nguy cơ Dông:**\n\n"
-            "- Sử dụng hàm toán học Sigmoid kết hợp đồng thời nhiều yếu tố: xác suất của mô hình gốc, độ ẩm ở cả 3 tầng (mặt đất, 850hPa, 700hPa), chỉ số năng lượng dông sét CAPE và vận tốc gió đứng để lọc bỏ các dự báo mưa ảo, cho ra con số xác suất mưa thực tế cực kỳ chính xác."
+            "- Kết hợp mô hình gốc, độ ẩm đa tầng, CAPE, gió đứng và lượng mưa thông qua hàm Sigmoid để giảm mưa vết ảo và làm nổi bật các đợt mưa/dông đáng kể."
         )
 
     with tab3:
         st.markdown(
-            "**1. Ý nghĩa của việc Tinh chỉnh theo mùa:**\n\n"
-            "- Thời tiết Việt Nam có sự phân hóa mùa vụ rất rõ rệt: **mùa nồm ẩm** (tháng 2–4), **mùa mưa dông/bão** (tháng 5–10) và **mùa khô/đông lạnh** (tháng 11–tháng 1).\n"
-            "- Các tham số như gió nhẹ ban đêm, sương mù/mây thấp sáng sớm và chỉ số bất ổn định đối lưu được hiệu chỉnh theo tháng và khung giờ để bám sát đặc trưng địa phương trên toàn quốc.\n\n"
-            "**2. Hiệu chỉnh hướng gió & độ ẩm tầng thấp:**\n\n"
-            "- Gió Đông đến Đông Nam mang ẩm từ biển vào làm tăng điểm tích lũy độ ẩm, trong khi luồng gió khô (spread lớn) làm giảm khả năng duy trì mưa nhỏ kéo dài."
+            "**1. Phân hóa theo mùa vụ Việt Nam:**\n\n"
+            "- Mùa nồm ẩm (tháng 2–4), mùa mưa dông/bão (tháng 5–10) và mùa khô/đông lạnh (tháng 11–tháng 1).\n\n"
+            "**2. Phân hóa theo đặc thù địa hình sân bay:**\n\n"
+            "- Điều chỉnh nhẹ xu hướng mù/sương sáng sớm và gió đêm theo nhóm địa hình (thung lũng/lòng chảo, đồng bằng, ven biển, cao nguyên)."
         )
 
     with tab4:
         st.markdown(
             "**1. Tích hợp dữ liệu đa tầng & chuẩn hóa thông số bay:**\n\n"
-            "- Quy đổi trực tiếp chân mây, đỉnh mây giữa **feet (ft)** và **mét (m)**, tầm nhìn sang **km**, và hỗ trợ chuyển đổi tốc độ gió giữa **km/h** và **m/s**.\n"
-            "- Bảng ngang trực quan phân tách theo ngày và từng khung giờ giúp nhận diện nhanh các mốc thời điểm nhạy cảm (sương mù, trần mây thấp, mưa rào, dông).\n\n"
-            "**2. Lọc nhiễu dự báo mưa nhỏ không đáng kể:**\n\n"
-            "- Loại bỏ các giá trị mưa vết dưới 0.3 mm khi không khí khô (độ ẩm dưới 85%), tránh gây báo động giả trong công tác theo dõi thời tiết."
+            "- Quy đổi trực tiếp chân mây, đỉnh mây giữa **feet (ft)** và **mét (m)**, tầm nhìn sang **km**, gió giữa **km/h** và **m/s**.\n\n"
+            "**2. Cảnh báo trực quan & lọc nhóm thông số:**\n\n"
+            "- Phân tách rõ từng ngày trên bảng ngang, làm nổi bật ngưỡng tầm nhìn thấp, chân mây thấp và gió giật."
         )
 
     with tab5:
         st.markdown(
             "**1. Hỗ trợ theo dõi & lập kế hoạch bay:**\n\n"
-            "- Cung cấp cái nhìn tổng quan 10 ngày và chi tiết từng giờ cho 23 sân bay/khu vực bay trên cả nước.\n"
-            "- Giúp kíp trực, điều hành và bộ phận khai thác nắm bắt sớm xu thế tầm nhìn, trần mây, gió giật và nguy cơ dông.\n\n"
+            "- Cung cấp cái nhìn tổng quan và chi tiết từng giờ cho 23 sân bay/khu vực bay trên cả nước.\n\n"
             "**2. Khả năng mở rộng:**\n\n"
-            "- Có thể kết nối thêm dữ liệu quan trắc thực tế (METAR/SYNOP) và radar thời tiết để đối chiếu sai số trực tiếp theo thời gian thực."
+            "- Có thể đối chiếu thêm với METAR/SYNOP và radar thời tiết thực tế để hiệu chỉnh sai số hệ thống theo từng trạm."
         )
 
 
@@ -1469,7 +1532,7 @@ next_cycle_dt = datetime.strptime(current_cycle, "%Y-%m-%d %H:%M").replace(tzinf
 col_title, col_action = st.columns([3.5, 1])
 with col_title:
     st.title("✈️ Dự báo Mưa, Dông & Khí tượng Sân bay Việt Nam")
-    st.caption(f"Phiên bản v4.36 • Giờ hệ thống: {now_vn.strftime('%H:%M %d/%m/%Y')} (UTC+7)")
+    st.caption(f"Phiên bản v4.37 • Giờ hệ thống: {now_vn.strftime('%H:%M %d/%m/%Y')} (UTC+7)")
 with col_action:
     st.write("")
     if st.button("📚 Thuyết trình Mô hình", use_container_width=True):
@@ -1506,9 +1569,9 @@ with col_f4:
     )
 
 cloud_unit = CLOUD_UNIT_OPTIONS[cloud_unit_label]
-coords = AIRPORT_DATABASE[selected_airport]
-lat = coords["lat"]
-lon = coords["lon"]
+airport_cfg = AIRPORT_DATABASE[selected_airport]
+lat = float(airport_cfg["lat"])
+lon = float(airport_cfg["lon"])
 api_wind_unit = "kmh" if wind_unit_label == "km/h" else "ms"
 
 try:
@@ -1520,7 +1583,7 @@ try:
             cycle_key=current_cycle,
         )
         all_forecasts = parse_forecasts(raw_data)
-        all_forecasts = process_forecast_models(all_forecasts, wind_unit=api_wind_unit, lat=lat, lon=lon)
+        all_forecasts = process_forecast_models(all_forecasts, wind_unit=api_wind_unit, airport_cfg=airport_cfg)
 except Exception as exc:
     st.error(f"Không thể lấy dữ liệu từ Open-Meteo lúc này: {exc}")
     st.stop()
@@ -1551,7 +1614,7 @@ gust_fmt = f"{current_fc.wind_gusts_10m:.1f}" if wind_unit_label == "m/s" else f
 m1, m2, m3, m4, m5, m6 = st.columns(6)
 m1.metric(
     "Nhiệt độ",
-    f"{current_fc.temperature_2m:.1f} °C",
+    format_temp_signed(current_fc.temperature_2m),
     f"Điểm sương {current_fc.dew_point_2m:.1f}°C",
     delta_color="off",
 )
@@ -1586,13 +1649,44 @@ m6.metric(
     delta_color="off",
 )
 
-outlook_md = generate_synoptic_outlook(all_forecasts, lat=lat, airport_name=selected_airport)
+outlook_md = generate_synoptic_outlook(
+    filtered_forecasts,
+    lat=lat,
+    airport_name=selected_airport,
+    horizon_label=horizon_label,
+)
 st.markdown(f'<div class="summary-box">{outlook_md.replace(chr(10), "<br>")}</div>', unsafe_allow_html=True)
 
-st.subheader(f"📋 Bảng số liệu chi tiết từng giờ ({horizon_label})")
-st.caption("💡 Mẹo: Nhấn giữ chuột trái và kéo sang trái/phải trực tiếp trên bảng để xem các mốc giờ tiếp theo.")
+col_tbl_hdr, col_tbl_flt = st.columns([2.6, 1.4])
+with col_tbl_hdr:
+    st.subheader(f"📋 Bảng số liệu chi tiết từng giờ ({horizon_label})")
+    st.caption("💡 Nhấn giữ chuột trái và kéo ngang trực tiếp trên bảng • Đường viền đậm đánh dấu chuyển ngày mới.")
+with col_tbl_flt:
+    table_group = st.selectbox(
+        "Nhóm chỉ tiêu hiển thị",
+        options=TABLE_GROUP_OPTIONS,
+        index=0,
+    )
+
 st.markdown(
-    render_rp5_horizontal_table(filtered_forecasts, wind_unit_text=wind_unit_label, cloud_unit=cloud_unit),
+    """
+    <div class="legend-strip">
+        <span class="legend-pill" style="background:#fef08a;">Tầm nhìn &lt; 5.0 km</span>
+        <span class="legend-pill" style="background:#fed7aa;">Tầm nhìn &lt; 1.6 km</span>
+        <span class="legend-pill" style="background:#fecaca;">Tầm nhìn &lt; 0.8 km / Chân mây &lt; 500 ft</span>
+        <span class="legend-pill" style="background:#ffedd5;">Gió giật đáng chú ý</span>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    render_rp5_horizontal_table(
+        filtered_forecasts,
+        wind_unit_text=wind_unit_label,
+        cloud_unit=cloud_unit,
+        group_filter=table_group,
+    ),
     unsafe_allow_html=True,
 )
 enable_horizontal_drag_scroll("rp5-container")
@@ -1619,10 +1713,14 @@ df_export = pd.DataFrame([
     for fc in filtered_forecasts
 ])
 
+csv_filename = slugify_airport_filename(
+    selected_airport, str(airport_cfg.get("code", "VN")), horizon_hours
+)
+
 st.write("")
 st.download_button(
     label=f"⬇️ Tải dữ liệu CSV ({horizon_label})",
     data=df_export.to_csv(index=False).encode("utf-8-sig"),
-    file_name=f"thoitiet_{selected_airport[:15].strip().replace(' ', '_').lower()}_{horizon_hours}h.csv",
+    file_name=csv_filename,
     mime="text/csv",
 )
