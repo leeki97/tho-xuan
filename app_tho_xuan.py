@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-WEB APP DỰ BÁO MƯA & DÔNG HỆ THỐNG SÂN BAY VIỆT NAM - NÂNG CẤP v4.37
+WEB APP DỰ BÁO MƯA & DÔNG HỆ THỐNG SÂN BAY VIỆT NAM - HOÀN CHỈNH v4.37.1
 (Cache 3h theo mốc :30, đổi đơn vị mây ft/m & gió km/h - m/s,
 nhận diện hình thế hiện tại & biến đổi từng ngày, bản tin 3 phần đồng bộ khung thời gian,
 bảng ngang ghim Ngày/Giờ + phân tách ngày + cảnh báo ngưỡng + lọc nhóm thông số + kéo chuột ngang,
@@ -113,48 +113,126 @@ st.set_page_config(
 # CẤU HÌNH PHÔNG CHỮ & GIAO DIỆN (CSS)
 # =========================
 st.markdown(
-    """
+"""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
-    html, body, [class*="css"] {
-        font-family: 'Inter', sans-serif !important;
-    }
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif !important;
+}
 
-    .main { background-color: #f8fafc; }
+.main { background-color: #f8fafc; }
 
-    .summary-box {
-        background-color: #ffffff;
-        border-left: 5px solid #1e3a8a;
-        padding: 16px 20px;
-        border-radius: 6px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-        margin-bottom: 16px;
-        font-size: 14.5px;
-        line-height: 1.65;
-        color: #1e293b;
-    }
+.summary-box {
+    background-color: #ffffff;
+    border-left: 5px solid #1e3a8a;
+    padding: 16px 20px;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    margin-bottom: 16px;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: #1e293b;
+}
 
-    .legend-strip {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-bottom: 10px;
-        font-size: 12.5px;
-        color: #334155;
-    }
+.legend-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    color: #334155;
+}
 
-    .legend-pill {
-        padding: 3px 9px;
-        border-radius: 999px;
-        border: 1px solid #cbd5e1;
-        background: #ffffff;
-    }
+.legend-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+}
 
-    .stButton>button {
-        border-radius: 6px;
-        font-weight: 600;
-    }
+.rp5-container {
+    width: 100%;
+    max-height: 580px;
+    overflow: auto;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    cursor: grab;
+}
+
+.rp5-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: max-content;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    text-align: center;
+}
+
+.rp5-table th, .rp5-table td {
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 6px 10px;
+    white-space: nowrap;
+}
+
+.day-start-col {
+    border-left: 2.5px solid #475569 !important;
+}
+
+.sticky-col {
+    position: sticky;
+    left: 0;
+    background-color: #f1f5f9 !important;
+    z-index: 3;
+    text-align: left !important;
+    font-weight: 600;
+    color: #1e293b;
+    border-right: 2px solid #94a3b8 !important;
+}
+
+.sticky-top-day {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    height: 34px;
+    box-sizing: border-box;
+}
+
+.sticky-col.sticky-top-day {
+    z-index: 6 !important;
+}
+
+.sticky-top-hour {
+    position: sticky;
+    top: 34px;
+    z-index: 4;
+    border-bottom: 2px solid #94a3b8 !important;
+}
+
+.sticky-col.sticky-top-hour {
+    z-index: 6 !important;
+}
+
+.day-header {
+    background-color: #1e3a8a;
+    color: white;
+    font-size: 13px;
+    padding: 7px 8px;
+}
+
+.hour-cell {
+    background-color: #f8fafc;
+    font-weight: bold;
+    color: #334155;
+}
+
+.stButton>button {
+    border-radius: 6px;
+    font-weight: 600;
+}
 </style>
 """,
     unsafe_allow_html=True,
@@ -216,10 +294,6 @@ def parse_local_dt(dt_text: str) -> datetime:
 
 
 def get_3h_cycle_key(now_dt: datetime) -> str:
-    """
-    Khóa chu kỳ 3 tiếng/lần lệch 30 phút sau giờ tròn (UTC+7):
-    01:30, 04:30, 07:30, 10:30, 13:30, 16:30, 19:30, 22:30.
-    """
     shifted = now_dt - timedelta(minutes=30)
     cycle_hour = (shifted.hour // 3) * 3
     cycle_dt = shifted.replace(hour=cycle_hour, minute=30, second=0, microsecond=0)
@@ -312,7 +386,6 @@ def normalize(value: float, low: float, high: float) -> float:
 
 
 def smooth_weight(value: float, low: float, high: float) -> float:
-    """Trọng số mượt [0, 1] giữa low và high để tránh bậc nhảy đột ngột."""
     if high <= low:
         return 1.0 if value >= high else 0.0
     t = clamp((value - low) / (high - low), 0.0, 1.0)
@@ -863,7 +936,6 @@ def calibrate_visibility_and_wind(
     is_nom_season = terrain in ("valley_basin", "delta") and (2 <= month <= 4)
     is_dry_season = month in (11, 12, 1)
 
-    # Trọng số đêm/sáng sớm mượt cho gió bề mặt
     night_w = max(smooth_weight(hour, 24.0, 21.0) if hour >= 20 else 0.0, 1.0 - smooth_weight(hour, 5.0, 8.0))
     rh_w = smooth_weight(fc.relative_humidity_2m, 80.0, 95.0)
     calm_w = night_w * rh_w * (1.2 if is_nom_season else 1.0)
@@ -876,7 +948,6 @@ def calibrate_visibility_and_wind(
     spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
     rain_amount = max(fc.precipitation, fc.rain, fc.showers)
 
-    # Trọng số ban ngày khô ráo mượt
     day_w = smooth_weight(hour, 6.0, 9.0) * (1.0 - smooth_weight(hour, 16.5, 19.0))
     dry_w = 1.0 - smooth_weight(fc.relative_humidity_2m, 80.0, 90.0)
     rain_suppression = 1.0 - smooth_weight(rain_amount, 0.2, 1.0)
@@ -887,7 +958,6 @@ def calibrate_visibility_and_wind(
         target_vis = max(vis, min_clear_vis)
         vis = vis * (1.0 - day_clear_w) + target_vis * day_clear_w
 
-    # Hiệu chỉnh mù/sương hoặc độ thông thoáng theo spread mượt
     if rain_amount < 0.3:
         fog_risk_w = (1.0 - smooth_weight(spread, 0.6, 2.2)) * smooth_weight(fc.relative_humidity_2m, 82.0, 96.0)
         if terrain == "valley_basin":
@@ -919,7 +989,6 @@ def process_forecast_models(
         calibrate_visibility_and_wind(fc, cfg, wind_unit)
 
         rain_raw = max(fc.precipitation, fc.rain, fc.showers)
-        # Giảm mượt lượng mưa vết khi độ ẩm thấp
         trace_keep = smooth_weight(fc.relative_humidity_2m, 75.0, 90.0)
         if rain_raw < 0.35:
             scale = trace_keep if rain_raw >= 0.1 else 0.0
@@ -983,7 +1052,6 @@ def process_forecast_models(
         )
         prob = sigmoid(z) * 100.0
 
-        # Giới hạn trần/sàn mượt thay vì cắt bậc cứng
         if rain_amount < 0.1:
             dry_air_cap = 25.0 + 35.0 * smooth_weight(fc.relative_humidity_850hPa, 50.0, 85.0)
             low_cloud_cap = 20.0 + 45.0 * smooth_weight(fc.cloud_score, 20.0, 75.0)
@@ -1017,7 +1085,7 @@ def process_forecast_models(
                 else ("Trung bình" if fc.pop_calibrated >= 40 else "Thấp")
             )
         )
-        fc.confidence_note = "Open-Meteo (v4.37)"
+        fc.confidence_note = "Open-Meteo (v4.37.1)"
 
     return forecasts
 
@@ -1208,145 +1276,59 @@ def render_rp5_horizontal_table(
     else:
         active_keys = list(rows_by_key.keys())
 
-    body_rows_html = "\n".join(f"<tr>{''.join(rows_by_key[k])}</tr>" for k in active_keys)
+    body_rows_html = "".join(f"<tr>{''.join(rows_by_key[k])}</tr>" for k in active_keys)
+    headers_html = "".join(header_days)
 
-    return f"""
-    <style>
-        .rp5-container {{
-            width: 100%;
-            max-height: 580px;
-            overflow: auto;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            background: #ffffff;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-            cursor: grab;
-        }}
-        .rp5-table {{
-            border-collapse: separate;
-            border-spacing: 0;
-            width: max-content;
-            font-family: 'Inter', sans-serif;
-            font-size: 13px;
-            text-align: center;
-        }}
-        .rp5-table th, .rp5-table td {{
-            border-right: 1px solid #e2e8f0;
-            border-bottom: 1px solid #e2e8f0;
-            padding: 6px 10px;
-            white-space: nowrap;
-        }}
-        .day-start-col {{
-            border-left: 2.5px solid #475569 !important;
-        }}
-        .sticky-col {{
-            position: sticky;
-            left: 0;
-            background-color: #f1f5f9 !important;
-            z-index: 3;
-            text-align: left !important;
-            font-weight: 600;
-            color: #1e293b;
-            border-right: 2px solid #94a3b8 !important;
-        }}
-        .sticky-top-day {{
-            position: sticky;
-            top: 0;
-            z-index: 4;
-            height: 34px;
-            box-sizing: border-box;
-        }}
-        .sticky-col.sticky-top-day {{
-            z-index: 6 !important;
-        }}
-        .sticky-top-hour {{
-            position: sticky;
-            top: 34px;
-            z-index: 4;
-            border-bottom: 2px solid #94a3b8 !important;
-        }}
-        .sticky-col.sticky-top-hour {{
-            z-index: 6 !important;
-        }}
-        .day-header {{
-            background-color: #1e3a8a;
-            color: white;
-            font-size: 13px;
-            padding: 7px 8px;
-        }}
-        .hour-cell {{
-            background-color: #f8fafc;
-            font-weight: bold;
-            color: #334155;
-        }}
-    </style>
-    <div class="rp5-container">
-        <table class="rp5-table">
-            <thead><tr>{''.join(header_days)}</tr></thead>
-            <tbody>
-                {body_rows_html}
-            </tbody>
-        </table>
-    </div>
-    """
+    return (
+        '<div class="rp5-container">'
+        '<table class="rp5-table">'
+        f"<thead><tr>{headers_html}</tr></thead>"
+        f"<tbody>{body_rows_html}</tbody>"
+        "</table>"
+        "</div>"
+    )
 
 
 def enable_horizontal_drag_scroll(container_class: str = "rp5-container") -> None:
-    js_code = f"""
-    <script>
-    (function() {{
-        try {{
-            const parentDoc = window.parent.document;
-            function bindDragScroll() {{
-                const el = parentDoc.querySelector(".{container_class}");
-                if (!el || el.dataset.dragBound === "1") return;
-                el.dataset.dragBound = "1";
-                el.style.cursor = "grab";
-
-                let isDown = false;
-                let startX = 0;
-                let scrollLeft = 0;
-                let moved = false;
-
-                el.addEventListener("mousedown", (e) => {{
-                    if (e.button !== 0) return;
-                    isDown = true;
-                    moved = false;
-                    el.style.cursor = "grabbing";
-                    el.style.userSelect = "none";
-                    startX = e.pageX - el.offsetLeft;
-                    scrollLeft = el.scrollLeft;
-                }});
-
-                window.parent.addEventListener("mouseup", () => {{
-                    if (!isDown) return;
-                    isDown = false;
-                    el.style.cursor = "grab";
-                    el.style.removeProperty("user-select");
-                    setTimeout(() => {{ moved = false; }}, 0);
-                }});
-
-                el.addEventListener("mousemove", (e) => {{
-                    if (!isDown) return;
-                    const x = e.pageX - el.offsetLeft;
-                    if (Math.abs(x - startX) > 4) moved = true;
-                    if (!moved) return;
-                    e.preventDefault();
-                    el.scrollLeft = scrollLeft - (x - startX) * 1.25;
-                }});
-
-                el.addEventListener("click", (e) => {{
-                    if (moved) {{
-                        e.preventDefault();
-                        e.stopPropagation();
-                    }}
-                }}, true);
-            }}
-            bindDragScroll();
-        }} catch (err) {{}}
-    }})();
-    </script>
-    """
+    js_code = (
+        "<script>"
+        "(function() {"
+        "try {"
+        "const parentDoc = window.parent.document;"
+        "function bindDragScroll() {"
+        f"const el = parentDoc.querySelector('.{container_class}');"
+        "if (!el || el.dataset.dragBound === '1') return;"
+        "el.dataset.dragBound = '1';"
+        "el.style.cursor = 'grab';"
+        "let isDown = false, startX = 0, scrollLeft = 0, moved = false;"
+        "el.addEventListener('mousedown', (e) => {"
+        "if (e.button !== 0) return;"
+        "isDown = true; moved = false;"
+        "el.style.cursor = 'grabbing'; el.style.userSelect = 'none';"
+        "startX = e.pageX - el.offsetLeft; scrollLeft = el.scrollLeft;"
+        "});"
+        "window.parent.addEventListener('mouseup', () => {"
+        "if (!isDown) return; isDown = false;"
+        "el.style.cursor = 'grab'; el.style.removeProperty('user-select');"
+        "setTimeout(() => { moved = false; }, 0);"
+        "});"
+        "el.addEventListener('mousemove', (e) => {"
+        "if (!isDown) return;"
+        "const x = e.pageX - el.offsetLeft;"
+        "if (Math.abs(x - startX) > 4) moved = true;"
+        "if (!moved) return;"
+        "e.preventDefault();"
+        "el.scrollLeft = scrollLeft - (x - startX) * 1.25;"
+        "});"
+        "el.addEventListener('click', (e) => {"
+        "if (moved) { e.preventDefault(); e.stopPropagation(); }"
+        "}, true);"
+        "}"
+        "bindDragScroll();"
+        "} catch (err) {}"
+        "})();"
+        "</script>"
+    )
     components.html(js_code, height=0, width=0)
 
 
@@ -1362,7 +1344,6 @@ def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -
 
     shared_xaxis = dict(title="Thời gian địa phương", showspikes=True, spikemode="across", spikesnap="cursor")
 
-    # 1. Nhiệt độ
     fig_temp = go.Figure()
     fig_temp.add_trace(
         go.Scatter(
@@ -1393,7 +1374,6 @@ def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -
     )
     st.plotly_chart(fig_temp, use_container_width=True)
 
-    # 2. Tầm nhìn + đường ngưỡng tham chiếu
     fig_vis = go.Figure()
     fig_vis.add_trace(
         go.Scatter(
@@ -1430,7 +1410,6 @@ def render_aviation_charts(forecasts: List[HourlyForecast], airport_name: str) -
     )
     st.plotly_chart(fig_vis, use_container_width=True)
 
-    # 3. Lượng mưa
     fig_rain = go.Figure()
     fig_rain.add_trace(
         go.Bar(
@@ -1532,7 +1511,7 @@ next_cycle_dt = datetime.strptime(current_cycle, "%Y-%m-%d %H:%M").replace(tzinf
 col_title, col_action = st.columns([3.5, 1])
 with col_title:
     st.title("✈️ Dự báo Mưa, Dông & Khí tượng Sân bay Việt Nam")
-    st.caption(f"Phiên bản v4.37 • Giờ hệ thống: {now_vn.strftime('%H:%M %d/%m/%Y')} (UTC+7)")
+    st.caption(f"Phiên bản v4.37.1 • Giờ hệ thống: {now_vn.strftime('%H:%M %d/%m/%Y')} (UTC+7)")
 with col_action:
     st.write("")
     if st.button("📚 Thuyết trình Mô hình", use_container_width=True):
@@ -1669,14 +1648,12 @@ with col_tbl_flt:
     )
 
 st.markdown(
-    """
-    <div class="legend-strip">
-        <span class="legend-pill" style="background:#fef08a;">Tầm nhìn &lt; 5.0 km</span>
-        <span class="legend-pill" style="background:#fed7aa;">Tầm nhìn &lt; 1.6 km</span>
-        <span class="legend-pill" style="background:#fecaca;">Tầm nhìn &lt; 0.8 km / Chân mây &lt; 500 ft</span>
-        <span class="legend-pill" style="background:#ffedd5;">Gió giật đáng chú ý</span>
-    </div>
-    """,
+'<div class="legend-strip">'
+'<span class="legend-pill" style="background:#fef08a;">Tầm nhìn &lt; 5.0 km</span>'
+'<span class="legend-pill" style="background:#fed7aa;">Tầm nhìn &lt; 1.6 km</span>'
+'<span class="legend-pill" style="background:#fecaca;">Tầm nhìn &lt; 0.8 km / Chân mây &lt; 500 ft</span>'
+'<span class="legend-pill" style="background:#ffedd5;">Gió giật đáng chú ý</span>'
+'</div>',
     unsafe_allow_html=True,
 )
 
