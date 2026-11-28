@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-WEB APP DỰ BÁO MƯA & DÔNG HỆ THỐNG SÂN BAY VIỆT NAM - HOÀN CHỈNH v4.37.2
+WEB APP DỰ BÁO MƯA & DÔNG HỆ THỐNG SÂN BAY VIỆT NAM - HOÀN CHỈNH v4.37.3
 (Cache 3h theo mốc :30, đổi đơn vị mây ft/m & gió km/h - m/s,
-nhận diện hình thế hiện tại & biến đổi từng ngày, bản tin 3 phần đồng bộ khung thời gian,
+nhận diện hình thế hiện tại & gộp dải ngày biến đổi hình thế theo chuẩn synop,
+bản tin 3 phần đồng bộ khung thời gian,
 bảng ngang ghim Ngày/Giờ + phân tách ngày + cảnh báo ngưỡng + lọc nhóm thông số + kéo chuột ngang,
 3 biểu đồ tối ưu mobile + đồng bộ hover + đường tham chiếu tầm nhìn, thuật toán chuyển tiếp mượt & đặc thù sân bay)
 """
@@ -410,18 +411,31 @@ def _climate_zone_by_lat(lat: float) -> str:
     return "south"
 
 
-def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) -> List[str]:
+def _analyze_day_synoptic(slice_forecasts: List[HourlyForecast], lat: float) -> Dict[str, Any]:
+    """Phân tích cấu trúc hình thế trong một lát cắt thời gian (1 ngày hoặc ngắn hạn)."""
     if not slice_forecasts:
-        return ["Trường áp suy yếu, hoàn lưu gió nhẹ."]
+        return {
+            "main_system": "Trường áp suy yếu, hoàn lưu gió nhẹ",
+            "p_avg": 0.0,
+            "p_delta": 0.0,
+            "ne_ratio": 0.0,
+            "cold_surge_wet": 0,
+            "e_hits": 0,
+            "strong_hits": 0,
+            "fog_hits": 0,
+            "sw_hits": 0,
+            "hot_hits": 0,
+            "itcz_active": False,
+            "patterns": ["Trường áp suy yếu, hoàn lưu gió nhẹ."],
+        }
 
     months = [parse_local_dt(fc.forecast_time).month for fc in slice_forecasts]
     dominant_month = max(set(months), key=months.count)
     zone = _climate_zone_by_lat(lat)
     n = len(slice_forecasts)
-    synoptic_found: List[str] = []
-    local_found: List[str] = []
 
     pressures = [fc.surface_pressure for fc in slice_forecasts if fc.surface_pressure > 0]
+    p_avg = (sum(pressures) / len(pressures)) if pressures else 0.0
     p_delta = (pressures[-1] - pressures[0]) if len(pressures) >= 2 else 0.0
 
     ne_count = sum(1 for fc in slice_forecasts if 330.0 <= fc.wind_direction_10m or fc.wind_direction_10m <= 60.0)
@@ -435,38 +449,18 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
         and (fc.cloud_cover_low >= 60.0 or max(fc.precipitation, fc.rain, fc.showers) >= 0.3)
     )
 
-    if zone in ("north_central", "central_highlands") and dominant_month in (9, 10, 11, 12, 1, 2, 3, 4):
-        ne_min = 0.20 if zone == "north_central" else 0.25
-        p_high_min = 1014.0 if zone == "north_central" else 1013.0
-        if ne_ratio >= ne_min or (pressures and max(pressures) >= p_high_min):
-            if p_delta >= 1.0:
-                trend_txt = f"nội ngày áp tăng {p_delta:+.1f} hPa"
-            elif p_delta <= -1.0:
-                trend_txt = f"nội ngày áp giảm/suy yếu {p_delta:+.1f} hPa"
-            else:
-                trend_txt = f"nội ngày áp ổn định {p_delta:+.1f} hPa"
-            synoptic_found.append(f"KKL / Áp cao lục địa (gió B–ĐB ~{ne_ratio * 100:.0f}%, {trend_txt})")
-
-        if cold_surge_wet >= 2:
-            synoptic_found.append(f"KKL lệch Đông / gió ĐB ẩm ({cold_surge_wet} mốc mây thấp/mưa rải rác)")
-
-    if zone == "south" and dominant_month in (11, 12, 1, 2, 3) and ne_ratio >= 0.25:
-        synoptic_found.append(f"Gió Đông Bắc mùa khô (gió B–ĐB ~{ne_ratio * 100:.0f}%)")
-
     sw_hits = sum(
         1
         for fc in slice_forecasts
         if 195.0 <= fc.wind_direction_10m <= 265.0
         and (fc.relative_humidity_850hPa >= 72.0 or max(fc.precipitation, fc.rain, fc.showers) >= 0.2)
     )
-    if dominant_month in (5, 6, 7, 8, 9, 10) and sw_hits >= (2 if zone == "south" else 3):
-        synoptic_found.append(f"Gió mùa Tây Nam ({sw_hits} mốc ẩm/mưa chiều tối)")
 
+    hot_hits = 0
     if zone in ("north_central", "central_highlands"):
         temp_hot_min = 32.5 if zone == "north_central" else 33.0
         rh_hot_max = 70.0 if zone == "north_central" else 68.0
         spread_hot_min = 5.5 if zone == "north_central" else 6.0
-        hot_hits = 0
         for fc in slice_forecasts:
             dt_fc = parse_local_dt(fc.forecast_time)
             sp_day = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
@@ -481,8 +475,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
                 and (is_w_sw or fc.temperature_2m >= 35.0)
             ):
                 hot_hits += 1
-        if hot_hits >= 2:
-            synoptic_found.append(f"Áp thấp nóng phía Tây ({hot_hits} mốc nắng nóng, khô ban ngày)")
 
     e_hits = sum(
         1
@@ -491,8 +483,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
         and fc.relative_humidity_850hPa >= 76.0
         and (fc.vertical_velocity_700hPa <= -0.07 or max(fc.precipitation, fc.rain, fc.showers) >= 0.8)
     )
-    if e_hits >= 2:
-        synoptic_found.append(f"Nhiễu động đới gió Đông ({e_hits} mốc ẩm/nâng/mưa)")
 
     strong_hits = sum(
         1
@@ -500,8 +490,6 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
         if max(fc.precipitation, fc.rain, fc.showers) >= 2.5
         and (fc.wind_gusts_10m >= 38.0 or fc.relative_humidity_850hPa >= 85.0)
     )
-    if strong_hits >= 2:
-        synoptic_found.append(f"Mưa lớn / nhiễu động mạnh ({strong_hits} mốc mưa đáng kể)")
 
     itcz_hits = sum(
         1
@@ -511,10 +499,9 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
         and fc.vertical_velocity_700hPa <= -0.12
         and (fc.cape >= 400.0 or max(fc.precipitation, fc.rain, fc.showers) >= 1.0)
     )
-    if itcz_hits >= 2 or (
+    itcz_active = itcz_hits >= 2 or (
         dominant_month in (4, 5, 6, 7, 8, 9, 10) and any(fc.cape >= 750.0 for fc in slice_forecasts)
-    ):
-        synoptic_found.append("ITCZ / Đối lưu nhiệt ẩm mạnh (mưa rào, dông chiều tối)")
+    )
 
     rh_fog_min = 86.0 if zone in ("north_central", "central_highlands") else 88.0
     spread_fog_max = 1.5 if zone == "north_central" else 1.2
@@ -526,13 +513,98 @@ def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) ->
         and (fc.visibility_m / 1000.0) < 6.0
         and (parse_local_dt(fc.forecast_time).hour <= 8 or parse_local_dt(fc.forecast_time).hour >= 21)
     )
-    if fog_hits >= 2:
-        local_found.append(f"Sương mù / mù ẩm giảm tầm nhìn ({fog_hits} mốc đêm–sáng)")
+
+    synoptic_found: List[str] = []
+    main_system = "Trường áp suy yếu, hoàn lưu gió nhẹ"
+
+    if zone in ("north_central", "central_highlands") and dominant_month in (9, 10, 11, 12, 1, 2, 3, 4):
+        ne_min = 0.20 if zone == "north_central" else 0.25
+        p_high_min = 1014.0 if zone == "north_central" else 1013.0
+        if ne_ratio >= ne_min or (pressures and max(pressures) >= p_high_min):
+            if p_delta >= 1.2:
+                main_system = "KKL / Áp cao lục địa tăng cường"
+                trend_txt = f"nội ngày {p_delta:+.1f} hPa"
+            elif p_delta <= -1.2:
+                main_system = "KKL / Áp cao lục địa suy yếu dần"
+                trend_txt = f"nội ngày {p_delta:+.1f} hPa"
+            else:
+                main_system = "KKL / Áp cao lục địa duy trì ổn định"
+                trend_txt = f"nội ngày {p_delta:+.1f} hPa"
+
+            sub_parts = [f"gió B–ĐB ~{ne_ratio * 100:.0f}%", trend_txt]
+            if cold_surge_wet >= 2:
+                sub_parts.append(f"lệch Đông ẩm ({cold_surge_wet} mốc mây thấp/mưa rải rác)")
+            synoptic_found.append(f"{main_system} ({', '.join(sub_parts)})")
+        elif cold_surge_wet >= 2:
+            main_system = "KKL lệch Đông / gió ĐB ẩm"
+            synoptic_found.append(f"{main_system} ({cold_surge_wet} mốc mây thấp/mưa rải rác)")
+
+    if zone == "south" and dominant_month in (11, 12, 1, 2, 3) and ne_ratio >= 0.25:
+        if main_system == "Trường áp suy yếu, hoàn lưu gió nhẹ":
+            main_system = "Gió Đông Bắc mùa khô"
+        synoptic_found.append(f"Gió Đông Bắc mùa khô (gió B–ĐB ~{ne_ratio * 100:.0f}%)")
+
+    if dominant_month in (5, 6, 7, 8, 9, 10) and sw_hits >= (2 if zone == "south" else 3):
+        if main_system == "Trường áp suy yếu, hoàn lưu gió nhẹ":
+            main_system = "Gió mùa Tây Nam"
+        synoptic_found.append(f"Gió mùa Tây Nam ({sw_hits} mốc ẩm/mưa chiều tối)")
+
+    if hot_hits >= 2:
+        if main_system == "Trường áp suy yếu, hoàn lưu gió nhẹ":
+            main_system = "Áp thấp nóng phía Tây"
+        synoptic_found.append(f"Áp thấp nóng phía Tây ({hot_hits} mốc nắng nóng, khô ban ngày)")
+
+    if e_hits >= 2:
+        if main_system == "Trường áp suy yếu, hoàn lưu gió nhẹ":
+            main_system = "Nhiễu động đới gió Đông"
+        synoptic_found.append(f"Nhiễu động đới gió Đông ({e_hits} mốc ẩm/nâng/mưa)")
+
+    if strong_hits >= 2:
+        if main_system == "Trường áp suy yếu, hoàn lưu gió nhẹ":
+            main_system = "Mưa lớn / nhiễu động mạnh"
+        synoptic_found.append(f"Mưa lớn / nhiễu động mạnh ({strong_hits} mốc mưa đáng kể)")
+
+    if itcz_active:
+        if main_system == "Trường áp suy yếu, hoàn lưu gió nhẹ":
+            main_system = "ITCZ / Đối lưu nhiệt ẩm mạnh"
+        synoptic_found.append("ITCZ / Đối lưu nhiệt ẩm mạnh (mưa rào, dông chiều tối)")
 
     if not synoptic_found:
         synoptic_found.append("Trường áp suy yếu, hoàn lưu gió nhẹ")
 
-    return synoptic_found + local_found
+    if fog_hits >= 2:
+        synoptic_found.append(f"Sương mù / mù ẩm giảm tầm nhìn ({fog_hits} mốc đêm–sáng)")
+
+    return {
+        "main_system": main_system,
+        "p_avg": p_avg,
+        "p_delta": p_delta,
+        "ne_ratio": ne_ratio,
+        "cold_surge_wet": cold_surge_wet,
+        "e_hits": e_hits,
+        "strong_hits": strong_hits,
+        "fog_hits": fog_hits,
+        "sw_hits": sw_hits,
+        "hot_hits": hot_hits,
+        "itcz_active": itcz_active,
+        "patterns": synoptic_found,
+    }
+
+
+def _detect_slice_patterns(slice_forecasts: List[HourlyForecast], lat: float) -> List[str]:
+    return _analyze_day_synoptic(slice_forecasts, lat)["patterns"]
+
+
+def _format_day_span(day_keys: List[str]) -> str:
+    if not day_keys:
+        return ""
+    if len(day_keys) == 1:
+        return day_keys[0]
+    first_d, first_m = day_keys[0].split("/")
+    last_d, last_m = day_keys[-1].split("/")
+    if first_m == last_m:
+        return f"{first_d}–{last_d}/{first_m}"
+    return f"{day_keys[0]} – {day_keys[-1]}"
 
 
 def _summarize_horizon_transitions(forecasts: List[HourlyForecast], lat: float) -> str:
@@ -550,26 +622,27 @@ def _summarize_horizon_transitions(forecasts: List[HourlyForecast], lat: float) 
     prev_main: str | None = None
 
     for day_key, day_fcs in day_entries:
-        p_vals = [fc.surface_pressure for fc in day_fcs if fc.surface_pressure > 0]
-        p_avg = (sum(p_vals) / len(p_vals)) if p_vals else 0.0
-        pats = _detect_slice_patterns(day_fcs, lat)
-        curr_main = pats[0].split("(")[0].strip()
+        info = _analyze_day_synoptic(day_fcs, lat)
+        p_avg = info["p_avg"]
+        curr_main = info["main_system"]
 
         events: List[str] = []
         if prev_p_avg is not None and p_avg > 0 and prev_p_avg > 0:
             dp = p_avg - prev_p_avg
             if dp >= 1.5:
-                events.append(f"tăng áp +{dp:.1f} hPa")
+                events.append(f"tăng áp {dp:+.1f} hPa")
             elif dp <= -1.5:
-                events.append(f"giảm áp {dp:.1f} hPa")
+                events.append(f"giảm áp {dp:+.1f} hPa")
 
         if prev_main is not None and curr_main != prev_main:
-            events.append(f"đổi pha sang {curr_main}")
+            events.append(f"chuyển sang {curr_main}")
 
-        for p_txt in pats[1:]:
-            p_short = p_txt.split("(")[0].strip()
-            if any(k in p_short.lower() for k in ("mưa lớn", "nhiễu động", "itcz", "đối lưu", "tây nam", "nóng")):
-                events.append(f"xuất hiện {p_short}")
+        if info["strong_hits"] >= 2:
+            events.append("mưa lớn / nhiễu động mạnh")
+        elif info["e_hits"] >= 2:
+            events.append("kết hợp nhiễu động đới gió Đông")
+        elif info["itcz_active"]:
+            events.append("đối lưu / dông chiều tối")
 
         if events:
             highlights.append(f"<b>{day_key}</b> ({', '.join(events)})")
@@ -584,40 +657,120 @@ def _summarize_horizon_transitions(forecasts: List[HourlyForecast], lat: float) 
 
 
 def _build_pattern_evolution(forecasts: List[HourlyForecast], lat: float) -> str:
+    """Gộp các ngày liên tiếp có cùng hình thế chính thành dải ngày chuẩn synop."""
     days_map: Dict[str, List[HourlyForecast]] = {}
     for fc in forecasts:
         day_key = parse_local_dt(fc.forecast_time).strftime("%d/%m")
         days_map.setdefault(day_key, []).append(fc)
 
-    day_items: List[str] = []
-    prev_p_avg: float | None = None
-    prev_main: str | None = None
-
+    day_records: List[Dict[str, Any]] = []
     for day_key, day_fcs in list(days_map.items())[:10]:
-        p_vals = [fc.surface_pressure for fc in day_fcs if fc.surface_pressure > 0]
-        p_avg = (sum(p_vals) / len(p_vals)) if p_vals else 0.0
-        pats = _detect_slice_patterns(day_fcs, lat)
-        curr_main = pats[0].split("(")[0].strip()
+        info = _analyze_day_synoptic(day_fcs, lat)
+        info["day_key"] = day_key
+        day_records.append(info)
 
+    if not day_records:
+        return "▪ Chưa đủ dữ liệu."
+
+    # Gom các ngày liên tiếp có cùng main_system (tách riêng nếu có nhiễu động gió Đông hoặc mưa lớn đột biến)
+    groups: List[List[Dict[str, Any]]] = []
+    for rec in day_records:
+        if not groups:
+            groups.append([rec])
+            continue
+        last_rec = groups[-1][-1]
+        same_main = rec["main_system"] == last_rec["main_system"]
+        same_disturbance = (rec["e_hits"] >= 2) == (last_rec["e_hits"] >= 2)
+        same_heavy = (rec["strong_hits"] >= 2) == (last_rec["strong_hits"] >= 2)
+        if same_main and same_disturbance and same_heavy:
+            groups[-1].append(rec)
+        else:
+            groups.append([rec])
+
+    group_lines: List[str] = []
+    prev_group_p_end: float | None = None
+    prev_group_main: str | None = None
+
+    for grp in groups:
+        span_label = _format_day_span([r["day_key"] for r in grp])
+        main_sys = grp[0]["main_system"]
+
+        p_vals = [r["p_avg"] for r in grp if r["p_avg"] > 0]
+        if p_vals:
+            p_min, p_max = min(p_vals), max(p_vals)
+            if len(grp) == 1 or abs(p_max - p_min) < 0.8:
+                p_txt = f" [Áp TB ~{p_vals[-1]:.0f} hPa]"
+            else:
+                if p_vals[-1] < p_vals[0]:
+                    p_txt = f" [Áp TB giảm từ {p_vals[0]:.0f} xuống {p_vals[-1]:.0f} hPa]"
+                else:
+                    p_txt = f" [Áp TB {p_min:.0f}–{p_max:.0f} hPa]"
+        else:
+            p_txt = ""
+
+        detail_parts: List[str] = []
+        ne_vals = [r["ne_ratio"] * 100.0 for r in grp if r["ne_ratio"] > 0]
+        if ne_vals and ("KKL" in main_sys or "Đông Bắc" in main_sys):
+            if len(grp) == 1 or abs(max(ne_vals) - min(ne_vals)) < 4.0:
+                detail_parts.append(f"gió B–ĐB ~{ne_vals[0]:.0f}%")
+            else:
+                detail_parts.append(f"gió B–ĐB ~{min(ne_vals):.0f}–{max(ne_vals):.0f}%")
+
+        if len(grp) == 1 and abs(grp[0]["p_delta"]) >= 0.2 and "KKL" in main_sys:
+            detail_parts.append(f"nội ngày {grp[0]['p_delta']:+.1f} hPa")
+        elif len(grp) > 1 and len(p_vals) >= 2:
+            step_dp = (p_vals[-1] - p_vals[0]) / (len(grp) - 1)
+            if abs(step_dp) >= 0.8:
+                detail_parts.append(f"áp biến đổi {step_dp:+.1f} hPa/ngày")
+
+        # Kết hợp các yếu tố đi kèm gọn thành mệnh đề bổ sung
+        extras: List[str] = []
+        wet_list = [r["cold_surge_wet"] for r in grp if r["cold_surge_wet"] >= 2]
+        if wet_list and "lệch Đông" not in main_sys:
+            wet_txt = f"{wet_list[0]}" if len(wet_list) == 1 else f"{min(wet_list)}–{max(wet_list)}"
+            extras.append(f"đới gió ĐB ẩm gây mây thấp/mưa rải rác ({wet_txt} mốc)")
+
+        e_list = [r["e_hits"] for r in grp if r["e_hits"] >= 2]
+        if e_list and "Nhiễu động" not in main_sys:
+            e_txt = f"{e_list[0]}" if len(e_list) == 1 else f"{min(e_list)}–{max(e_list)}"
+            extras.append(f"kết hợp nhiễu động đới gió Đông ({e_txt} mốc ẩm/mưa)")
+
+        strong_list = [r["strong_hits"] for r in grp if r["strong_hits"] >= 2]
+        if strong_list and "Mưa lớn" not in main_sys:
+            s_txt = f"{strong_list[0]}" if len(strong_list) == 1 else f"{min(strong_list)}–{max(strong_list)}"
+            extras.append(f"có {s_txt} mốc mưa đáng kể")
+
+        if any(r["itcz_active"] for r in grp) and "ITCZ" not in main_sys:
+            extras.append("đối lưu nhiệt ẩm chiều tối")
+
+        fog_list = [r["fog_hits"] for r in grp if r["fog_hits"] >= 2]
+        if fog_list:
+            f_txt = f"{fog_list[0]}" if len(fog_list) == 1 else f"{min(fog_list)}–{max(fog_list)}"
+            extras.append(f"sương mù/mù ẩm đêm–sáng ({f_txt} mốc)")
+
+        # Ghi chú chuyển pha so với giai đoạn liền trước
         change_notes: List[str] = []
-        if prev_p_avg is not None and p_avg > 0 and prev_p_avg > 0:
-            dp = p_avg - prev_p_avg
-            if dp >= 1.5:
-                change_notes.append(f"so với hôm trước áp tăng {dp:+.1f} hPa")
-            elif dp <= -1.5:
-                change_notes.append(f"so với hôm trước áp giảm {dp:+.1f} hPa")
+        if prev_group_p_end is not None and p_vals:
+            dp_phase = p_vals[0] - prev_group_p_end
+            if dp_phase >= 1.5:
+                change_notes.append(f"so với hôm trước áp tăng {dp_phase:+.1f} hPa")
+            elif dp_phase <= -1.5:
+                change_notes.append(f"so với hôm trước áp giảm {dp_phase:+.1f} hPa")
 
-        if prev_main is not None and curr_main != prev_main:
-            change_notes.append(f"chuyển từ {prev_main} sang {curr_main}")
+        if prev_group_main is not None and main_sys != prev_group_main:
+            change_notes.append(f"chuyển từ {prev_group_main} sang {main_sys}")
 
+        head_str = f"<b>{main_sys}</b>" + (f" ({', '.join(detail_parts)})" if detail_parts else "")
+        extra_str = f", {', '.join(extras)}" if extras else ""
         change_str = f" — <i>Biến đổi: {', '.join(change_notes)}</i>" if change_notes else ""
-        p_txt = f" [Áp TB ~{p_avg:.0f} hPa]" if p_avg > 0 else ""
-        day_items.append(f"▪ <b>{day_key}{p_txt}:</b> {'; '.join(pats)}{change_str}")
 
-        prev_p_avg = p_avg if p_avg > 0 else prev_p_avg
-        prev_main = curr_main
+        group_lines.append(f"▪ <b>{span_label}{p_txt}:</b> {head_str}{extra_str}.{change_str}")
 
-    return "\n".join(day_items)
+        if p_vals:
+            prev_group_p_end = p_vals[-1]
+        prev_group_main = main_sys
+
+    return "\n".join(group_lines)
 
 
 def _summarize_weather_slice(slice_forecasts: List[HourlyForecast]) -> Dict[str, Any]:
@@ -695,7 +848,7 @@ def generate_synoptic_outlook(
         f"• <b>Hình thế hiện tại / ngắn hạn tới:</b>\n"
         f"{current_lines}\n"
         f"{transition_summary}\n"
-        f"• <b>Diễn biến &amp; thay đổi hình thế từng ngày trong khung {html.escape(horizon_label)}:</b>\n"
+        f"• <b>Diễn biến &amp; biến đổi hình thế theo giai đoạn trong khung {html.escape(horizon_label)}:</b>\n"
         f"{evolution_lines}"
     )
 
@@ -1085,7 +1238,7 @@ def process_forecast_models(
                 else ("Trung bình" if fc.pop_calibrated >= 40 else "Thấp")
             )
         )
-        fc.confidence_note = "Open-Meteo (v4.37.2)"
+        fc.confidence_note = "Open-Meteo (v4.37.3)"
 
     return forecasts
 
@@ -1530,7 +1683,7 @@ next_cycle_dt = datetime.strptime(current_cycle, "%Y-%m-%d %H:%M").replace(tzinf
 col_title, col_action = st.columns([3.5, 1])
 with col_title:
     st.title("✈️ Dự báo Mưa, Dông & Khí tượng Sân bay Việt Nam")
-    st.caption(f"Phiên bản v4.37.2 • Giờ hệ thống: {now_vn.strftime('%H:%M %d/%m/%Y')} (UTC+7)")
+    st.caption(f"Phiên bản v4.37.3 • Giờ hệ thống: {now_vn.strftime('%H:%M %d/%m/%Y')} (UTC+7)")
 with col_action:
     st.write("")
     if st.button("📚 Thuyết trình Mô hình", use_container_width=True):
