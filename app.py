@@ -88,13 +88,13 @@ if st.session_state["page_section"] == "intro":
             """
             <div class="hero-card">
                 <div class="hero-badge">✈️ HỆ THỐNG KHÍ TƯỢNG HÀNG KHÔNG VIỆT NAM • v4.41.0</div>
-                <div class="hero-heading">Chào mừng đến với Nền tảng Dự báo Thời tiết Sân bay</div>
+                <div class="hero-heading">Dự báo thời tiết sân bay</div>
                 <p class="hero-subtext">
                     Cung cấp bản tin dự báo chi tiết từng giờ về mưa, dông đối lưu, tầm nhìn,
                     trần mây và gió bề mặt phục vụ khai thác bay tại các cảng hàng không
                     trên toàn quốc.
                 </p>
-                <div class="hero-prompt">🎯 Bạn muốn dự báo cho sân bay nào?</div>
+                <div class="hero-prompt">Chọn sân bay</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -120,10 +120,11 @@ if st.session_state["page_section"] == "intro":
 # ==============================================================================
 # PHẦN 2: PHẦN DỰ BÁO CHỌN SÂN BAY
 # ==============================================================================
-col_hdr, col_switch, col_doc = st.columns([2.4, 2.0, 1.3])
+with st.container(key="sb_heading"):
+    col_hdr, col_switch, col_doc = st.columns([2.4, 2.0, 1.3])
 with col_hdr:
-    st.title("✈️ Dự báo Khí tượng Sân bay")
-    st.caption(f"Phiên bản v4.41.0 (Modular) • Giờ hệ thống: {now_vn.strftime('%H:%M %d/%m/%Y')} (UTC+7)")
+    st.title("Thời tiết sân bay")
+    st.caption(f"Giờ địa phương · {now_vn.strftime('%H:%M %d/%m/%Y')} (UTC+7)")
 with col_switch:
     current_idx = airport_list.index(st.session_state["selected_airport"])
     switched_airport = st.selectbox(
@@ -136,28 +137,28 @@ with col_switch:
         st.session_state["selected_airport"] = switched_airport
         st.rerun()
 with col_doc:
-    st.write("")
     if st.button("📚 KHÍ TƯỢNG KHÔNG QUÂN", use_container_width=True, key="btn_top_doc"):
         show_model_presentation_modal()
 
 selected_airport = st.session_state["selected_airport"]
 
-col_f1, col_f2, col_f3 = st.columns([1.4, 1.1, 1.2])
+with st.container(key="sb_units"):
+    col_f1, col_f2, col_f3 = st.columns([1.4, 1.1, 1.2])
 with col_f1:
     horizon_label = st.selectbox(
-        "Khoảng thời gian hiển thị",
+        "Thời hạn",
         options=list(HORIZON_OPTIONS.keys()),
         index=1,
     )
 with col_f2:
     wind_unit_label = st.selectbox(
-        "Đơn vị gió",
+        "Gió",
         options=["m/s", "km/h"],
         index=0,
     )
 with col_f3:
     cloud_unit_label = st.selectbox(
-        "Độ cao mây",
+        "Mây",
         options=["Mét (m)", "Feet (ft)"],
         index=0,
     )
@@ -223,7 +224,8 @@ current_fc = near_now[0] if near_now else filtered_forecasts[0]
 wind_fmt = f"{current_fc.wind_speed_10m:.1f}" if wind_unit_label == "m/s" else f"{current_fc.wind_speed_10m:.0f}"
 gust_fmt = f"{current_fc.wind_gusts_10m:.1f}" if wind_unit_label == "m/s" else f"{current_fc.wind_gusts_10m:.0f}"
 
-m1, m2, m3, m4, m5, m6 = st.columns(6)
+with st.container(key="sb_summary"):
+    m1, m2, m3, m4, m5, m6 = st.columns(6)
 m1.metric(
     "Nhiệt độ",
     format_temp_signed(current_fc.temperature_2m),
@@ -232,8 +234,10 @@ m1.metric(
 )
 m2.metric(
     "Tầm nhìn",
-    f"{current_fc.visibility_m / 1000:.1f} km",
-    f"Gốc {current_fc.visibility_raw / 1000:.1f} km",
+    ("≥10 km" if getattr(current_fc, "vvtx_calibrated", False) and current_fc.visibility_m >= 10000
+     else f"{current_fc.visibility_m:.0f} m" if current_fc.visibility_m < 1000
+     else f"{current_fc.visibility_m / 1000:.1f} km"),
+    f"Giờ {parse_local_dt(current_fc.forecast_time):%H:%M}",
     delta_color="off",
 )
 m3.metric(
@@ -249,13 +253,13 @@ m4.metric(
     delta_color="off",
 )
 m5.metric(
-    "PoP Hiệu chỉnh",
+    "Xác suất mưa",
     f"{current_fc.pop_calibrated:.0f}%",
     f"Mức: {current_fc.rain_level}",
     delta_color="off",
 )
 m6.metric(
-    "Nguy cơ Dông",
+    "Nguy cơ dông",
     f"{current_fc.thunder_probability:.0f}%",
     f"CAPE {current_fc.cape:.0f} J/kg",
     delta_color="off",
@@ -268,7 +272,8 @@ outlook_md = generate_synoptic_outlook(
     horizon_label=horizon_label,
 )
 outlook_html = outlook_md.replace("\r\n", "\n").replace("\n", "<br>")
-st.markdown(f'<div class="summary-box">{outlook_html}</div>', unsafe_allow_html=True)
+with st.expander("Nhận định thời tiết", expanded=False):
+    st.markdown(f'<div class="summary-box">{outlook_html}</div>', unsafe_allow_html=True)
 
 available_days_24h = get_available_days_24h(filtered_forecasts)
 query_day = get_selected_day_from_query()
@@ -280,23 +285,23 @@ if query_day:
     if target_opt in day_options:
         default_day_idx = day_options.index(target_opt)
 
-col_tbl_hdr, col_day_flt, col_tbl_flt = st.columns([2.2, 1.3, 1.3])
+with st.container(key="sb_filter"):
+    col_tbl_hdr, col_day_flt, col_tbl_flt = st.columns([2.2, 1.3, 1.3])
 with col_tbl_hdr:
-    st.subheader("📋 Bảng số liệu chi tiết từng giờ")
-    st.caption(
-        "💡 Chọn ngày 24h bên cạnh • "
-        "Nhấn giữ chuột trái và kéo ngang trực tiếp trên bảng."
-    )
+    st.subheader("Dự báo từng giờ")
+    st.markdown('<div class="sb-help">Chạm vào ngày để mở hoặc thu gọn. Chạm vào giờ để xem chi tiết.</div>'
+                '<div class="sb-wide-help">Giữ và kéo ngang trên bảng để xem thêm giờ.</div>',
+                unsafe_allow_html=True)
 with col_day_flt:
     selected_day_choice = st.selectbox(
-        "Chế độ xem ngày (24h)",
+        "Ngày",
         options=day_options,
         index=default_day_idx,
         key="rp5_day_24h_select",
     )
 with col_tbl_flt:
     table_group = st.selectbox(
-        "Nhóm chỉ tiêu hiển thị",
+        "Nhóm số liệu",
         options=TABLE_GROUP_OPTIONS,
         index=0,
     )
@@ -334,15 +339,16 @@ with col_past_toggle:
         st.session_state["show_past_hours"] = not st.session_state["show_past_hours"]
         st.rerun()
 
-st.markdown(
-    '<div class="legend-strip">'
-    '<span class="legend-pill" style="background:#fef08a;">Tầm nhìn &lt; 5.0 km</span>'
-    '<span class="legend-pill" style="background:#fed7aa;">Tầm nhìn &lt; 1.6 km</span>'
-    '<span class="legend-pill" style="background:#fecaca;">Tầm nhìn &lt; 0.8 km / Chân mây &lt; 500 ft / Cb cao</span>'
-    '<span class="legend-pill" style="background:#ffedd5;">Gió giật / Đối lưu mạnh</span>'
-    '</div>',
-    unsafe_allow_html=True,
-)
+with st.expander("Chú thích màu", expanded=False):
+    st.markdown(
+        '<div class="legend-strip">'
+        '<span class="legend-pill" style="background:#fef08a;">Tầm nhìn &lt; 5.0 km</span>'
+        '<span class="legend-pill" style="background:#fed7aa;">Tầm nhìn &lt; 1.6 km</span>'
+        '<span class="legend-pill" style="background:#fecaca;">Tầm nhìn &lt; 0.8 km / Chân mây &lt; 500 ft / Cb cao</span>'
+        '<span class="legend-pill" style="background:#ffedd5;">Gió giật / Đối lưu mạnh</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
 st.markdown(
     render_rp5_horizontal_table(
@@ -362,7 +368,7 @@ drag_nonce = (
 )
 enable_horizontal_drag_scroll("rp5-container", render_nonce=drag_nonce)
 
-st.subheader(f"📈 Biểu đồ Nhiệt độ, Tầm nhìn & Lượng mưa ({active_horizon_label})")
+st.subheader(f"Biểu đồ · {active_horizon_label}")
 render_aviation_charts(table_forecasts, airport_name=selected_airport)
 
 df_export = pd.DataFrame([

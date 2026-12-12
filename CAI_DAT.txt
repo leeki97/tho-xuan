@@ -1,0 +1,10 @@
+Bản cập nhật giao diện cho dự án SANBAY đang dùng SANBAY_VVTX_VIS_2.
+Sao lưu app.py, ui/styles.py và ui/charts_tables.py trước khi thay.
+Chép ba tệp trên vào đúng vị trí, giữ nguyên ui/presentation.py và các
+tệp còn lại của dự án. Khởi động lại Streamlit. Không cần thay mô hình.
+Thử trên Streamlit 1.68.0. Bản Streamlit cần hỗ trợ st.container(key=...).
+
+Màn hình rộng tối đa 760 px dùng danh sách giờ theo chiều dọc.
+Chạm thanh ngày để mở/thu gọn, chạm một giờ để xem các thông số của nhóm.
+Chọn Tất cả thông số để xem đầy đủ. Bấm Hiện giờ đã qua nếu cần xem từ 00h.
+Ảnh trong xem_truoc là minh họa trên trình duyệt giả lập, sử dụng dữ liệu đã lưu.
