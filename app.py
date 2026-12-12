@@ -43,7 +43,6 @@ from ui.charts_tables import (
 )
 from ui.presentation import show_model_presentation_modal
 from ui.styles import inject_app_styles
-from visibility_regions import REGIONS, describe
 import mos
 
 st.set_page_config(
@@ -205,26 +204,17 @@ st.caption(
 )
 
 mos_count = sum(bool(getattr(fc, "mos_values", None)) for fc in all_forecasts)
-ref = mos.reference(airport_code)
-uses_neighbor = bool(ref and ref[0] != mos.station(airport_code))
-if uses_neighbor and mos_count:
-    source, city, distance, weight = ref
-    st.caption(f"Tham chiếu {city} ({source}) · {distance:.1f} km · {mos_count}/{len(all_forecasts)} giờ")
-    with st.expander("Cách hiệu chỉnh từ sân bay gần nhất"):
-        st.write(f"Dùng {weight:.1%} phần hiệu chỉnh của mô hình {source} cho nhiệt độ, "
-                 "điểm sương, gió và tầm nhìn trên IFS tại sân bay đang chọn.")
-        st.caption("Hệ số học từ METAR lịch sử. Chưa kiểm định tại sân bay đích. "
-                   "Giờ thiếu dữ liệu dùng công thức dự phòng.")
-elif mos_count:
+if mos_count:
     st.caption(f"MOS {mos.station(airport_code)} · {mos_count}/{len(all_forecasts)} giờ hiệu chỉnh nhiệt độ và gió"
                + (" · tầm nhìn tại trạm" if mos.use_mos_visibility(airport_code) else ""))
-if airport_code in REGIONS and not (mos_count and mos.use_mos_visibility(airport_code)):
-    with st.expander("Tầm nhìn · hiệu chỉnh vùng thử nghiệm"):
-        st.write(describe(airport_code))
-        st.caption("Trọng số tối đa của trạm mẫu. Dữ liệu dự báo lấy tại sân bay đang chọn. "
-                   "Chưa kiểm định độc lập cho từng sân bay.")
-        count = sum(bool(getattr(fc, "station_calibrated", False)) for fc in all_forecasts)
-        st.caption(f"{count}/{len(all_forecasts)} giờ có dữ liệu IFS hợp lệ. Giờ thiếu dùng công thức SANBAY cũ.")
+else:
+    st.caption("Dự báo tại chỗ · Không dùng hệ số của sân bay khác")
+with st.expander("Nguồn dự báo theo giờ"):
+    from collections import Counter
+    for title, field in (("Nhiệt độ", "temp_source"), ("Gió", "wind_source"), ("Tầm nhìn", "vis_source")):
+        counts = Counter(getattr(fc, field, "Best Match") for fc in all_forecasts)
+        st.write(title + " · " + " · ".join(f"{k} ({v} giờ)" for k, v in counts.items()))
+    st.caption("Thống kê toàn kỳ dự báo. Xem từng giờ trong CSV. Tầm nhìn là ước tính tại sân bay.")
 
 horizon_hours = HORIZON_OPTIONS[horizon_label]
 today_str = now_vn.strftime("%Y-%m-%d")
@@ -399,8 +389,6 @@ render_aviation_charts(table_forecasts, airport_name=selected_airport)
 
 if mos_count:
     with st.expander("MOS thử nghiệm · mây, mưa và dông"):
-        if uses_neighbor:
-            st.caption(f"Mây, mưa, dông dùng trực tiếp mô hình thử nghiệm {ref[0]} với đầu vào IFS tại chỗ.")
         st.caption("Xác suất có mã hiện tượng tại giờ METAR. Chân mây và trần BKN/OVC là "
                    "độ cao ước tính khi có lớp tương ứng. Ô trống là thiếu dữ liệu hoặc mẫu học.")
         mos_rows = []
@@ -417,6 +405,9 @@ if mos_count:
 df_export = pd.DataFrame([
     {
         "thoi_gian": fc.forecast_time,
+        "nguon_nhiet_do": fc.temp_source,
+        "nguon_gio": fc.wind_source,
+        "nguon_tam_nhin": fc.vis_source,
         "tram_MOS": getattr(fc, "mos_source", ""),
         "nhiet_do_c": fc.temperature_2m,
         "diem_suong_c": fc.dew_point_2m,

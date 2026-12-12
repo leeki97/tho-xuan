@@ -1,42 +1,34 @@
-SANBAY • Hiệu chỉnh theo trạm gần nhất
+SANBAY | Dự báo tại chỗ
 
-Bản cập nhật cho dự án SANBAY hiện có. Sao lưu trước khi thay. Chép toàn
-bộ tệp .py và mos_models.json theo cấu trúc ZIP. Giữ airports.py,
-history_store.py, ui/presentation.py và dữ liệu lịch sử. Khởi động lại
-Streamlit để tải hệ số mới. Các CSV và TXT chỉ để tham khảo.
-PHU_LUC_MOS_11.txt mô tả riêng dữ liệu nền của bản cũ.
+Cài đặt
+Sao lưu dự án hiện tại. Giải nén vào thư mục chứa app.py, giữ nguyên thư mục
+ui và chép cả local_weather.py cùng mos_models.json. Giữ airports.py,
+history_store.py, ui/presentation.py và dữ liệu lịch sử sẵn có. Khởi động
+lại Streamlit. Bản này là gói cập nhật, cần có dự án SANBAY trước đó.
 
-12 sân bay có MOS riêng. Bộ dữ liệu Tân Sơn Nhất bổ sung 7.972 quan trắc
-giờ tròn từ 01/01 tới 30/11/2026 UTC (Iowa Environmental Mesonet),
-ghép được 7.823 cặp với Open-Meteo Single Runs ECMWF IFS 9 km.
-Nguồn https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py
-và https://single-runs-api.open-meteo.com/v1/forecast
-Học tháng 1–9, kiểm tra tháng 10–11. Số liệu chi tiết ở thư mục VVTS.
-Tại VVTS dùng MOS cho nhiệt độ, điểm sương, độ ẩm và gió. Tầm nhìn
-MOS ứng viên tại đây có MAE 1822 m so với 1619 m của IFS nên giữ
-công thức vùng cũ cho VIS chính tại VVTS. Các trạm có MOS ở bản
-trước giữ logic cũ. VVPK là mã METAR của Pleiku, khóa nội bộ VVPL.
+12 sân bay giữ nguyên bộ hệ số MOS của chính trạm cho nhiệt độ và gió.
+Tầm nhìn có cách xử lý riêng theo từng nhóm khi đủ dữ liệu
+• VVTX, VVDN, VVPC, VVCT dùng IFS và công thức từ METAR của chính trạm.
+• VVPK (mã cũ VVPL), VVBM, VVVH dùng MOS tầm nhìn của chính trạm.
+• VVNB, VVCI, VVTH, VVCR, VVTS dùng IFS tại chỗ, giới hạn hiển thị ≥10 km.
+Khi thiếu MOS tầm nhìn, dùng IFS nếu có. Khi thiếu IFS, dùng công thức
+SANBAY trên dữ liệu Best Match. Không lấy hệ số từ trạm khác.
 
-10 sân bay còn lại chọn trạm gần nhất trong 12 trạm đã có hệ số theo
-khoảng cách đường chim bay trên mặt cầu bán kính 6371 km. Tọa độ do
-airports.py cung cấp. Xem tram_tham_chieu.csv. Phần trăm là trọng số
-hiệu chỉnh, không phải độ tin cậy. Cấu hình được tính lại khi khởi động.
-Dự báo IFS vẫn lấy tại sân bay đích. Chỉ mượn hệ số học từ METAR lịch sử
-của trạm gần nhất, không sao chép thời tiết hoặc lấy METAR trực tiếp.
-Với nhiệt độ, điểm sương, tốc độ gió và VIS, dùng
-X = X_IFS + w × (X_MOS − X_IFS), w = 0,5/(1 + d_km/100).
-Nhân w với 0,6 nếu khác loại địa hình. Hướng gió dùng sai lệch góc ngắn
-nhất. Độ ẩm suy ra từ nhiệt độ và điểm sương. VIS giới hạn 10 km.
-Bảng phụ về mây, mưa và dông dùng mô hình tham chiếu trực tiếp trên
-IFS địa phương. Mất trường MOS sẽ quay về nhánh cũ nếu đủ dữ liệu.
-Trong ứng dụng xem dòng Tham chiếu, nhấn mở phần mô tả. CSV thêm
-cột tram_MOS cho biết nguồn mô hình. Bản ghi lịch sử cũ có thể để trống.
+10 sân bay chưa có MOS riêng
+VVMC, VVYB, VVKP, VNHL, VVGL, VVDH, VVCA, VVPR, VVPT, VVBH.
+Ghép IFS, ICON Global và GFS Global theo giờ Việt Nam tại tọa độ đã chọn.
+Dùng trung vị nhiệt độ và điểm sương từ các cặp hợp lệ rồi tính lại độ ẩm.
+Tốc độ gió dùng trung vị, hướng lấy theo tổng vectơ gió. Các trường khác
+như mưa và mây dùng Best Match. Tầm nhìn đầu vào ưu tiên IFS, sau đó ICON,
+GFS, Best Match theo từng giờ. Áp dụng công thức SANBAY theo địa hình,
+độ ẩm, gió, diễn biến sương, mưa phùn và mây thấp. Nếu tầm nhìn đầu vào
+dưới 5 km thì không hiệu chỉnh tăng. Không lấy trung bình tầm nhìn.
+Nếu truy vấn bổ sung lỗi thì giữ dữ liệu Best Match tại sân bay.
+Mở Nguồn dự báo theo giờ để xem thống kê, tải CSV để xem từng mốc.
 
-THỬ NGHIỆM
-thu_bo_tram.csv mô phỏng từng trạm trong 12 trạm không có mô hình riêng
-rồi dùng trạm khác gần nhất. So sánh với IFS giới hạn VIS 10 km, giai đoạn
-kiểm tra tháng 10–12/2026 (VVTS đến hết tháng 11). Đơn vị T và Td là °C,
-gió km/h và VIS mét. Sai số MAE giảm ở 12/12 trạm với T, 8/12 với Td,
-9/12 với tốc độ gió và 8/12 với VIS. Chưa kiểm chứng tại 10 sân bay đích.
-Đặc biệt, VIS chuyển từ VVTS sang Biên Hòa và Phan Thiết chỉ là thử nghiệm.
-Chưa chứng minh cải thiện sương mù dày, không sử dụng riêng cho quyết định bay.
+Kiểm tra chức năng
+Đã chạy luồng 240 giờ cho 22 mã với km/h và m/s, thử lỗi mạng ở nguồn
+bổ sung, thiếu nguồn tầm nhìn, đảo thứ tự giờ và sai đơn vị. Dùng dữ liệu
+dự báo của 10 sân bay chưa có MOS và mẫu IFS dùng chung để kiểm tra
+đường xử lý của 12 mã MOS. Đây chưa phải kiểm định độ chính xác dự báo
+với METAR độc lập. Không dùng thay bản tin khí tượng hàng không chính thức.
