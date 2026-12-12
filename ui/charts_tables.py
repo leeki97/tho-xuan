@@ -13,7 +13,6 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from airports import TIMEZONE
-from visibility_regions import describe, REGIONS
 from meteorology import (
     HourlyForecast,
     convert_cloud_ft,
@@ -439,25 +438,17 @@ def render_rp5_horizontal_table(
         )
         rows_by_key["rh"].append(f'<td class="{cell_cls}">{fc.relative_humidity_2m:.0f}%</td>')
         vis_text = f"{vis_km:.1f}"
-        source = "SANBAY"
-        if (getattr(fc, "visibility_station", "") or getattr(fc, "vvtx_site", False)):
-            if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)):
-                code = html.escape(getattr(fc, "visibility_station", "") or "VVTX")
-                source = f"{code} · IFS và METAR lịch sử · giới hạn 10 km"
-                if getattr(fc, "mos_visibility", False):
-                    target = "VVPK" if code == "VVPL" else code
-                    ref = html.escape(getattr(fc, "mos_source", "") or target)
-                    source = (target + " · MOS tại trạm" if ref == target else target + " · tham chiếu " + ref) + " · giới hạn 10 km"
-                elif code in REGIONS:
-                    source = code + " · " + describe(code) + " · giới hạn 10 km"
-                if code == "VVTX":
-                    source += " · ngày 6–10 chưa kiểm định"
-                if fc.visibility_m >= 10000:
-                    vis_text = "≥10"
-            else:
-                source = "SANBAY · thiếu dữ liệu hiệu chỉnh IFS"
-            if vis_km < 1:
-                vis_text = f"{vis_km:.3f}".rstrip("0").rstrip(".")
+        source = html.escape(getattr(fc, "vis_source", "Best Match"))
+        if getattr(fc, "station_calibrated", False):
+            source += " · tại trạm · giới hạn 10 km"
+            if getattr(fc, "vvtx_site", False):
+                source += " · ngày 6–10 chưa kiểm định"
+            if fc.visibility_m >= 10000:
+                vis_text = "≥10"
+        else:
+            source += " · công thức SANBAY tại chỗ"
+        if vis_km < 1:
+            vis_text = f"{vis_km:.3f}".rstrip("0").rstrip(".")
         rows_by_key["vis_cal"].append(
             f'<td class="{cell_cls}" title="{source}" style="background:{get_vis_bg(vis_km)};font-weight:600;">{vis_text}</td>'
         )
@@ -471,7 +462,7 @@ def render_rp5_horizontal_table(
 
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "cloud_base", "cloud_top", "wind", "gust", "vis_raw")
-    if any((getattr(fc, "visibility_station", "") or getattr(fc, "vvtx_site", False)) for fc in display_forecasts):
+    if any(hasattr(fc, "vis_source") for fc in display_forecasts):
         aviation_rows = tuple(key for key in aviation_rows if key != "vis_raw")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
