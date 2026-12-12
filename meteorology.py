@@ -68,6 +68,8 @@ class HourlyForecast:
     confidence_note: str = ""
     drizzle_risk: bool = False
     wind_unit: str = "kmh"
+    vvtx_ifs_m: float | None = None
+    vvtx_mean_m: float | None = None
 
 
 def _wind_in_kmh(speed: float, wind_unit: str) -> float:
@@ -2085,6 +2087,48 @@ def format_trough_latitude_summary(scan_result: Dict[str, Any]) -> str:
 
 
 @st.cache_data(ttl=10800, show_spinner=False)
+def _vvtx_ifs_hours(lat: float, lon: float, cycle_key: str) -> dict:
+    """Lấy riêng IFS cho 5 ngày đầu. Ghép theo giờ Việt Nam, không ghép theo chỉ số."""
+    params = {
+        "latitude": lat, "longitude": lon,
+        "hourly": "visibility,temperature_2m,dew_point_2m,cloud_cover_low,wind_speed_10m,precipitation",
+        "timezone": TIMEZONE, "forecast_days": min(5, FORECAST_DAYS),
+        "wind_speed_unit": "kmh", "precipitation_unit": "mm", "models": "ecmwf_ifs",
+    }
+    response = requests.get(OPEN_METEO_URL, params=params, timeout=8)
+    response.raise_for_status()
+    data = response.json()
+    units = data["hourly_units"]
+    if (data.get("utc_offset_seconds") != 25200 or units["visibility"] != "m"
+            or units["temperature_2m"] != "°C" or units["dew_point_2m"] != "°C"
+            or units["precipitation"] != "mm" or units["cloud_cover_low"] != "%"
+            or units["wind_speed_10m"] not in ("km/h", "m/s")):
+        return {}
+    h = data["hourly"]
+    from visibility_vvtx import estimate_vvtx
+
+    hours = {}
+    for i, stamp in enumerate(h["time"]):
+        try:
+            dt = parse_local_dt(stamp)
+            raw = float(h["visibility"][i])
+            if not math.isfinite(raw) or raw < 0:
+                continue
+            # Giữ VIS gốc kể cả khi thiếu một biến của công thức.
+            hours[dt] = (raw, None)
+            mean, _ = estimate_vvtx(
+                time_vn=dt, visibility_m=raw, temperature_c=h["temperature_2m"][i],
+                dewpoint_c=h["dew_point_2m"][i], low_cloud_pct=h["cloud_cover_low"][i],
+                wind_speed=h["wind_speed_10m"][i], wind_unit=units["wind_speed_10m"],
+                precipitation_mm=h["precipitation"][i],
+            )
+            hours[dt] = (raw, mean)
+        except (IndexError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
+            continue
+    return hours
+
+
+@st.cache_data(ttl=10800, show_spinner=False)
 def get_processed_airport_forecasts(
     lat: float,
     lon: float,
@@ -2115,5 +2159,12 @@ def get_processed_airport_forecasts(
 
     parsed = parse_forecasts(raw_data)
     processed = process_forecast_models(parsed, airport_cfg=airport_cfg)
+    if airport_code == "VVTX":
+        try:
+            hours = _vvtx_ifs_hours(lat, lon, current_cycle)
+        except (requests.RequestException, KeyError, ValueError, TypeError, ImportError, AttributeError):
+            hours = {}
+        for fc in processed:
+            fc.vvtx_ifs_m, fc.vvtx_mean_m = hours.get(parse_local_dt(fc.forecast_time), (None, None))
     fetched_at = str(raw_data.get("_fetched_at", current_cycle))
     return [convert_forecast_wind(fc, api_wind_unit) for fc in processed], fetched_at
