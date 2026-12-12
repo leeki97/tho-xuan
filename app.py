@@ -205,10 +205,20 @@ st.caption(
 )
 
 mos_count = sum(bool(getattr(fc, "mos_values", None)) for fc in all_forecasts)
-if mos_count:
+ref = mos.reference(airport_code)
+uses_neighbor = bool(ref and ref[0] != mos.station(airport_code))
+if uses_neighbor and mos_count:
+    source, city, distance, weight = ref
+    st.caption(f"Tham chiếu {city} ({source}) · {distance:.1f} km · {mos_count}/{len(all_forecasts)} giờ")
+    with st.expander("Cách hiệu chỉnh từ sân bay gần nhất"):
+        st.write(f"Dùng {weight:.1%} phần hiệu chỉnh của mô hình {source} cho nhiệt độ, "
+                 "điểm sương, gió và tầm nhìn trên IFS tại sân bay đang chọn.")
+        st.caption("Hệ số học từ METAR lịch sử. Chưa kiểm định tại sân bay đích. "
+                   "Giờ thiếu dữ liệu dùng công thức dự phòng.")
+elif mos_count:
     st.caption(f"MOS {mos.station(airport_code)} · {mos_count}/{len(all_forecasts)} giờ hiệu chỉnh nhiệt độ và gió"
-               + (" · tầm nhìn tại trạm" if mos.station(airport_code) in mos.VIS_SITES else ""))
-if airport_code in REGIONS and not (mos_count and mos.station(airport_code) in mos.VIS_SITES):
+               + (" · tầm nhìn tại trạm" if mos.use_mos_visibility(airport_code) else ""))
+if airport_code in REGIONS and not (mos_count and mos.use_mos_visibility(airport_code)):
     with st.expander("Tầm nhìn · hiệu chỉnh vùng thử nghiệm"):
         st.write(describe(airport_code))
         st.caption("Trọng số tối đa của trạm mẫu. Dữ liệu dự báo lấy tại sân bay đang chọn. "
@@ -389,6 +399,8 @@ render_aviation_charts(table_forecasts, airport_name=selected_airport)
 
 if mos_count:
     with st.expander("MOS thử nghiệm · mây, mưa và dông"):
+        if uses_neighbor:
+            st.caption(f"Mây, mưa, dông dùng trực tiếp mô hình thử nghiệm {ref[0]} với đầu vào IFS tại chỗ.")
         st.caption("Xác suất có mã hiện tượng tại giờ METAR. Chân mây và trần BKN/OVC là "
                    "độ cao ước tính khi có lớp tương ứng. Ô trống là thiếu dữ liệu hoặc mẫu học.")
         mos_rows = []
@@ -405,6 +417,7 @@ if mos_count:
 df_export = pd.DataFrame([
     {
         "thoi_gian": fc.forecast_time,
+        "tram_MOS": getattr(fc, "mos_source", ""),
         "nhiet_do_c": fc.temperature_2m,
         "diem_suong_c": fc.dew_point_2m,
         "do_am_2m_pct": fc.relative_humidity_2m,

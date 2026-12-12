@@ -78,6 +78,7 @@ class HourlyForecast:
     station_calibrated: bool = False
     mos_values: dict | None = None
     mos_visibility: bool = False
+    mos_source: str = ""
 
 
 def _wind_in_kmh(speed: float, wind_unit: str) -> float:
@@ -2139,7 +2140,7 @@ def _ifs_bundle(lat: float, lon: float, cycle_key: str, airport_code: str = "VVT
                     predicted = mos.applied(airport_code,dt,h,i,units)
                     if predicted:
                         corrections[dt] = predicted
-                        if mos.station(airport_code) in mos.VIS_SITES:
+                        if mos.use_mos_visibility(airport_code):
                             hours[dt] = predicted["vis"]
                             continue
                 except (ValueError, TypeError, KeyError, IndexError, OSError, ArithmeticError):
@@ -2206,7 +2207,7 @@ def get_processed_airport_forecasts(
     if airport_code in _LOCAL_VIS_CODES:
         for extended in (True, False):
             try:
-                hours, corrections = _ifs_bundle(lat,lon,current_cycle+"-mos1",airport_code,extended)
+                hours, corrections = _ifs_bundle(lat,lon,current_cycle+"-nearest1",airport_code,extended)
                 if hours:
                     break
             except (requests.RequestException, KeyError, ValueError, TypeError, ImportError, AttributeError):
@@ -2215,8 +2216,9 @@ def get_processed_airport_forecasts(
         result = corrections.get(parse_local_dt(fc.forecast_time))
         if not result:
             continue
+        fc.mos_source = mos.reference(airport_code)[0]
         fc.mos_values = result
-        fc.mos_visibility = mos.station(airport_code) in mos.VIS_SITES
+        fc.mos_visibility = mos.use_mos_visibility(airport_code)
         fc.temperature_2m = result["t"]
         fc.dew_point_2m = result["td"]
         fc.relative_humidity_2m = result["rh"]

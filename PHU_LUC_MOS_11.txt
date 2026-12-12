@@ -1,0 +1,72 @@
+SANBAY • MOS theo trạm • tháng 12/2026
+
+CÀI ĐẶT
+Đây là gói cập nhật cho SANBAY_22_SAN_BAY. Sao lưu trước khi chép đè.
+Chép các tệp Python và mos_models.json vào thư mục dự án theo đúng cấu trúc
+trong ZIP. Giữ airports.py, history_store.py, ui/presentation.py và cơ sở
+dữ liệu hiện có. Khởi động lại Streamlit. CSV chỉ dùng để đối chiếu.
+Không cần cài scikit-learn. Không sửa số liệu lịch sử đã lưu.
+Pleiku dùng mã METAR VVPK, giữ khóa nội bộ VVPL của dự án để đọc lịch sử.
+
+PHẠM VI
+7 trạm mới gồm VVNB Nội Bài, VVCI Cát Bi, VVVH Vinh, VVPK Pleiku,
+VVBM Buôn Ma Thuột, VVTH Tuy Hòa, VVCR Cam Ranh. Bổ sung VVTX Thọ Xuân,
+VVDN Đà Nẵng, VVPC Phù Cát, VVCT Cần Thơ. Ba PDF trùng nội dung
+(VVDN, VVPC, VVCT) chỉ tính một lần. Tệp cl là Cát Bi. Tệp không có hậu tố
+là Cam Ranh. Tệp Gia Lâm(2) là Phù Cát. Không có METAR VVTS trong đợt này.
+
+ÁP DỤNG
+Nhiệt độ và tốc độ gió 10 m dùng hiệu chỉnh theo trạm tại 11 sân bay.
+Điểm sương dùng MOS ở VVCT, VVDN, VVNB, VVTX, VVVH, nơi khác dùng IFS.
+Td không vượt T. Độ ẩm suy ra từ T và Td. Gió giật không hiệu chỉnh
+thống kê, chỉ giữ không thấp hơn tốc độ gió. Hướng gió sửa tối đa 45 độ
+ở 8 sân bay có cải thiện, với tốc độ IFS từ 3 km/h.
+VIS riêng thay công thức vùng cho Vinh, Pleiku, Buôn Ma Thuột. Giữ VIS
+IFS khi ≤1 km. Khi V<5 km, giới hạn mức nâng tối đa 80% khoảng cách tới
+5 km. Quy tắc giữ cả tín hiệu thấp nhầm. 19 nơi còn lại giữ nhánh VIS cũ.
+11 sân bay chưa có PDF riêng vẫn dùng logic SANBAY trước đây.
+Nếu một giờ thiếu biến IFS, giờ đó bỏ MOS và dùng nhánh cũ khi khả dụng.
+
+Mở mục MOS thử nghiệm ở dưới biểu đồ. Mưa là xác suất ghi RA hoặc DZ
+ở thời điểm METAR, dông là TS tại trạm, không tính VCTS. Mưa phùn DZ
+là tập con của mưa. BKN/OVC là khả năng có lớp mây thuộc hai nhóm đó.
+Chân mây là lớp FEW/SCT/BKN/OVC thấp nhất. Trần là BKN/OVC thấp nhất
+khi có, không gán giá trị trần cho CAVOK và không dùng VV thay độ cao
+lớp mây. Giá trị chiều cao trong bảng phụ là ước lượng có điều kiện.
+Ô trống khi thiếu đầu vào hoặc không đủ mẫu. Mô hình phụ không ghi đè
+trực tiếp các trường mưa, dông và mây chính. Thuật toán cũ có thể thay
+đổi kết quả gián tiếp do T, Td, ẩm, gió và VIS đã đổi.
+
+DỮ LIỆU VÀ KIỂM TRA
+Từ 01/01 đến 12/12/2026 theo UTC, suy tháng từ thứ tự lùi của bản tin
+và ngày in PDF vì nhóm DDHHMMZ không có tháng/năm. 90.281 METAR giờ
+tròn đọc được gió và VIS theo mẫu. Bỏ NIL, SPECI, các nhóm dự báo sau
+BECMG/TEMPO và các bản tin không giải mã được. CAVOK/9999 tính 10 km.
+Không xem AUTO không ghi hiện tượng là giờ khô để huấn luyện mưa/dông.
+Nguồn dự báo Open-Meteo Single Runs, ecmwf_ifs
+https://single-runs-api.open-meteo.com/v1/forecast
+39 lần chạy 00 UTC từ 31/12/2025, cách 9 ngày, hạn +6 đến +221 giờ.
+88.665 cặp không trùng trạm và giờ. 69.849 cặp tháng 1–9 để học và
+18.816 cặp từ 01/10 để đánh giá. Mỗi biến có thể ít mẫu hợp lệ hơn.
+Hệ số triển khai giữ từ tập học. Dùng kết quả hồi cứu để chọn trường
+áp dụng nên cần kiểm tra độc lập qua nhiều mùa. Chưa kiểm tra hạn +222
+đến +239 và +0 đến +5. Có 240 giờ đầu ra không đồng nghĩa đã kiểm định
+tất cả các hạn. Không sử dụng riêng MOS để ra quyết định khai thác bay.
+
+TỆP ĐỐI CHIẾU
+so_lieu.csv ghi số cặp, số mẫu học và kiểm tra. kiem_dinh.csv liệt kê
+kết quả ứng viên MOS theo trạm và hạn, kể cả ứng viên chưa triển khai.
+doi_chieu.csv gồm giá trị quan trắc và ứng viên theo giờ VN. tam_nhin.csv
+so sánh riêng 7 trạm mới với công thức vùng đã có. Mô hình vùng cũ sử
+dụng dữ liệu 2026 ở các trạm nguồn, nên so sánh này chỉ là hồi cứu.
+T, Td (°C), RH (%), wind (km/h), deg (độ, sai số góc ngắn nhất),
+vis (m) dùng MAE so với IFS. RH suy ra từ cặp nhiệt độ. Với deg chỉ
+chấm khi gió quan trắc ≥5 km/h và IFS ≥3 km/h. Base và ceiling (ft)
+dùng MAE so với trung vị trạm khi có lớp mây tương ứng. Wet, dz, ts, bkn
+dùng điểm Brier so với tần suất tập học, càng thấp càng tốt. Điểm
+thấp hơn không đảm bảo phát hiện tốt các hiện tượng hiếm.
+MOS dùng hồi quy Ridge cho sai lệch T, Td, tốc độ và hướng gió, log độ cao
+mây và VIS giới hạn 10 km. Giờ VIS dưới 5 km có trọng số 2. Xác suất
+dùng hồi quy logistic nếu có tối thiểu 25 ca mỗi lớp trong tập học.
+Các đặc trưng và ngưỡng cụ thể nằm trong mos.py. Không dùng METAR tương
+lai làm đầu vào. Không thay hệ số giữa các vùng khí hậu khác nhau.

@@ -62,14 +62,16 @@ def hourly_mos(code,dt,h,i):
     return infer(model,dt,[h[k][i] for k in FIELDS])
 
 VIS_SITES = {"VVPK","VVBM","VVVH"}
-DEW_SITES = {"VVCT","VVDN","VVNB","VVTX","VVVH"}
-DIR_SITES = {"VVBM","VVCI","VVDN","VVNB","VVPC","VVPK","VVTH","VVTX"}
+DEW_SITES = {"VVTS","VVCT","VVDN","VVNB","VVTX","VVVH"}
+DIR_SITES = {"VVTS","VVBM","VVCI","VVDN","VVNB","VVPC","VVPK","VVTH","VVTX"}
 
 
 def applied(code, dt, h, i, units):
     """Kết quả phụ dùng đơn vị gốc °C, km/h, ft, m và xác suất 0–1."""
-    code=station(code)
-    if code not in models():return {}
+    target=station(code)
+    ref=reference(target)
+    if not ref:return {}
+    code,_,_,weight=ref
     if units.get("pressure_msl")!="hPa" or units.get("wind_direction_10m")!="°":
         return {}
     row=[h[k][i] for k in FIELDS]
@@ -82,4 +84,51 @@ def applied(code, dt, h, i, units):
         p["td"]=min(p["t"],row[2])
         p["rh"]=humidity(p["t"],p["td"])
     if code not in DIR_SITES or row[4]<3:p["deg"]=row[7]
-    return p
+    return p if code==target else transfer(p,row,weight)
+
+
+def distance_km(a,b):
+    lat1,lat2=map(math.radians,(a["lat"],b["lat"]))
+    dy=lat2-lat1
+    dx=math.radians(b["lon"]-a["lon"])
+    v=math.sin(dy/2)**2+math.cos(lat1)*math.cos(lat2)*math.sin(dx/2)**2
+    return 12742*math.asin(math.sqrt(min(1.,max(0.,v))))
+
+
+@lru_cache(maxsize=64)
+def reference(code, exclude_self=False):
+    """Trả mã METAR, tên, khoảng cách (km), trọng số hiệu chỉnh."""
+    from airports import AIRPORT_DATABASE
+    code=station(code)
+    sites={station(a["code"]):(a,name.split(" (")[0].removeprefix("Sân bay "))
+           for name,a in AIRPORT_DATABASE.items()}
+    if code not in sites:
+        return None
+    site,_=sites[code]
+    options=[(distance_km(site,data),k) for k,(data,_) in sites.items()
+             if k in models() and (not exclude_self or k!=code)]
+    if not options:
+        return None
+    distance,source=min(options)
+    nearest,name=sites[source]
+    weight=1.0 if source==code else 0.5/(1+distance/100)
+    if nearest.get("terrain")!=site.get("terrain"):
+        weight*=0.6
+    return source,name,distance,weight
+
+
+def transfer(p,row,weight):
+    """Chỉ chuyển phần hiệu chỉnh của trạm mẫu sang IFS tại sân bay đích."""
+    v,t,td,_,w,_,_,direction,*_=row
+    q=p.copy()
+    for key,base in (("t",t),("td",td),("wind",w),("vis",min(v,10000.0))):
+        q[key]=base+weight*(p[key]-base)
+    q["deg"]=(direction+weight*((p["deg"]-direction+180)%360-180))%360
+    q["td"]=min(q["td"],q["t"])
+    q["rh"]=humidity(q["t"],q["td"])
+    return q
+
+
+def use_mos_visibility(code):
+    source=reference(code)
+    return bool(source and (source[0]!=station(code) or station(code) in VIS_SITES))
