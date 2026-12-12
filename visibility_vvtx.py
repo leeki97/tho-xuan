@@ -229,7 +229,7 @@ def refine_low_visibility(base, time_vn, x, adjacent_m=()):
     return min(base, 2 * 525 * vmin / (525 + vmin))
 
 
-def estimate_vvtx(*, adjacent_m=(), **inputs):
+def estimate_vvtx(*, adjacent_m=(), apply_local_fog=True, **inputs):
     """Trả về mét sau khi hiệu chỉnh tầm nhìn thấp theo giờ lân cận."""
     x = features(**inputs)
     raw = x[0]
@@ -247,4 +247,4 @@ def estimate_vvtx(*, adjacent_m=(), **inputs):
     fitted = (predict(TREES) + predict(NO_SEASON)) / 2
     weight = min(1, (raw - 1000) / 500)
     base = max(0, min(10000, raw + weight * (fitted - raw)))
-    return refine_low_visibility(base, inputs["time_vn"], x, adjacent_m)
+    return refine_low_visibility(base, inputs["time_vn"], x, adjacent_m) if apply_local_fog else base

@@ -43,6 +43,8 @@ from ui.charts_tables import (
 )
 from ui.presentation import show_model_presentation_modal
 from ui.styles import inject_app_styles
+from visibility_regions import REGIONS, describe
+import mos
 
 st.set_page_config(
     page_title="Thời tiết Sân bay Việt Nam",
@@ -104,6 +106,7 @@ if st.session_state["page_section"] == "intro":
         picked_airport = st.selectbox(
             "Chọn sân bay / khu vực",
             options=airport_list,
+            format_func=lambda name: name.replace("(VVPL)", "(VVPK)"),
             index=default_idx,
             label_visibility="collapsed",
             key="intro_airport_select",
@@ -130,6 +133,7 @@ with col_switch:
     switched_airport = st.selectbox(
         "Đổi sân bay dự báo",
         options=airport_list,
+        format_func=lambda name: name.replace("(VVPL)", "(VVPK)"),
         index=current_idx,
         key="forecast_airport_switcher",
     )
@@ -200,6 +204,18 @@ st.caption(
     f"(Tự động làm mới sau `{next_cycle_dt.strftime('%H:%M')}`) • *Chân/đỉnh mây là ước lượng mô hình NWP, không thay thế METAR/AWOS*"
 )
 
+mos_count = sum(bool(getattr(fc, "mos_values", None)) for fc in all_forecasts)
+if mos_count:
+    st.caption(f"MOS {mos.station(airport_code)} · {mos_count}/{len(all_forecasts)} giờ hiệu chỉnh nhiệt độ và gió"
+               + (" · tầm nhìn tại trạm" if mos.station(airport_code) in mos.VIS_SITES else ""))
+if airport_code in REGIONS and not (mos_count and mos.station(airport_code) in mos.VIS_SITES):
+    with st.expander("Tầm nhìn · hiệu chỉnh vùng thử nghiệm"):
+        st.write(describe(airport_code))
+        st.caption("Trọng số tối đa của trạm mẫu. Dữ liệu dự báo lấy tại sân bay đang chọn. "
+                   "Chưa kiểm định độc lập cho từng sân bay.")
+        count = sum(bool(getattr(fc, "station_calibrated", False)) for fc in all_forecasts)
+        st.caption(f"{count}/{len(all_forecasts)} giờ có dữ liệu IFS hợp lệ. Giờ thiếu dùng công thức SANBAY cũ.")
+
 horizon_hours = HORIZON_OPTIONS[horizon_label]
 today_str = now_vn.strftime("%Y-%m-%d")
 
@@ -234,7 +250,7 @@ m1.metric(
 )
 m2.metric(
     "Tầm nhìn",
-    ("≥10 km" if getattr(current_fc, "vvtx_calibrated", False) and current_fc.visibility_m >= 10000
+    ("≥10 km" if (getattr(current_fc, "station_calibrated", False) or getattr(current_fc, "vvtx_calibrated", False)) and current_fc.visibility_m >= 10000
      else f"{current_fc.visibility_m:.0f} m" if current_fc.visibility_m < 1000
      else f"{current_fc.visibility_m / 1000:.1f} km"),
     f"Giờ {parse_local_dt(current_fc.forecast_time):%H:%M}",
@@ -370,6 +386,21 @@ enable_horizontal_drag_scroll("rp5-container", render_nonce=drag_nonce)
 
 st.subheader("Diễn biến theo giờ")
 render_aviation_charts(table_forecasts, airport_name=selected_airport)
+
+if mos_count:
+    with st.expander("MOS thử nghiệm · mây, mưa và dông"):
+        st.caption("Xác suất có mã hiện tượng tại giờ METAR. Chân mây và trần BKN/OVC là "
+                   "độ cao ước tính khi có lớp tương ứng. Ô trống là thiếu dữ liệu hoặc mẫu học.")
+        mos_rows = []
+        for fc in table_forecasts:
+            values = getattr(fc, "mos_values", None) or {}
+            row = {"Giờ VN": parse_local_dt(fc.forecast_time).strftime("%d/%m %H:%M")}
+            for key, title in [("wet","Mưa"),("dz","Mưa phùn"),("ts","Dông"),("bkn","BKN/OVC")]:
+                row[title+" (%)"] = round(100*values[key],1) if key in values else None
+            for key,title in [("base","Chân mây"),("ceiling","Trần BKN/OVC")]:
+                row[f"{title} ({cloud_unit})"] = round(convert_cloud_ft(values[key],cloud_unit)) if key in values else None
+            mos_rows.append(row)
+        st.dataframe(pd.DataFrame(mos_rows), hide_index=True, use_container_width=True)
 
 df_export = pd.DataFrame([
     {
