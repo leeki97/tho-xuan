@@ -2115,6 +2115,13 @@ def _vvtx_ifs_hours(lat: float, lon: float, cycle_key: str) -> dict:
     h = data["hourly"]
     from visibility_vvtx import estimate_vvtx
 
+    # Tra theo thời gian thực để không nối nhầm hai mốc khi API thiếu giờ.
+    raw_by_hour = {}
+    for stamp, value in zip(h["time"], h["visibility"]):
+        try:
+            raw_by_hour[parse_local_dt(stamp)] = float(value)
+        except (TypeError, ValueError, AttributeError):
+            continue
     hours = {}
     for i, stamp in enumerate(h["time"]):
         try:
@@ -2124,8 +2131,10 @@ def _vvtx_ifs_hours(lat: float, lon: float, cycle_key: str) -> dict:
                 continue
             if raw <= 1000:
                 hours[dt] = raw
-                continue
+                if raw < 1000:
+                    continue
             hours[dt] = estimate_vvtx(
+                adjacent_m=[raw_by_hour.get(dt + timedelta(hours=k)) for k in (-1, 1)],
                 time_vn=dt, visibility_m=raw, temperature_c=h["temperature_2m"][i],
                 dewpoint_c=h["dew_point_2m"][i], low_cloud_pct=h["cloud_cover_low"][i],
                 wind_speed=h["wind_speed_10m"][i], wind_unit=units["wind_speed_10m"],
@@ -2169,7 +2178,7 @@ def get_processed_airport_forecasts(
     hours = {}
     if airport_code == "VVTX":
         try:
-            hours = _vvtx_ifs_hours(lat, lon, cycle_key=current_cycle)
+            hours = _vvtx_ifs_hours(lat, lon, cycle_key=current_cycle + "-vis2")
         except (requests.RequestException, KeyError, ValueError, TypeError, ImportError, AttributeError):
             hours = {}
     processed = process_forecast_models(parsed, airport_cfg=airport_cfg, vvtx_hours=hours)

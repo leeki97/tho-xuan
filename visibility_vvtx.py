@@ -212,11 +212,28 @@ NO_SEASON = (
 )
 
 
-def estimate_vvtx(**inputs):
-    """Trả về mét. Giữ IFS tới 1 km, chuyển tuyến tính sang mô hình ở 1,5 km."""
+def refine_low_visibility(base, time_vn, x, adjacent_m=()):
+    """Bù lệch thời điểm tối đa 1 giờ trong cùng lần dự báo IFS.
+    525 m là trung vị 54 METAR có VIS < 1 km của VVTX năm 2026.
+    Quy tắc thử nghiệm trên cùng tập dữ liệu, chưa kiểm định độc lập.
+    """
+    dt = time_vn.astimezone(VN) if time_vn.tzinfo else time_vn
+    raw, _, _, spread, _, wind, rain = x[:7]
+    if (raw < 1000 or 4 <= dt.month <= 9 or dt.hour > 8 or
+            spread > 1.5 or wind > 5 or rain > 0):
+        return base
+    vmin = min([raw] + [v for v in adjacent_m if isinstance(v, (float, int))
+                        and math.isfinite(v) and v >= 0])
+    if vmin > 2000:
+        return base
+    return min(base, 2 * 525 * vmin / (525 + vmin))
+
+
+def estimate_vvtx(*, adjacent_m=(), **inputs):
+    """Trả về mét sau khi hiệu chỉnh tầm nhìn thấp theo giờ lân cận."""
     x = features(**inputs)
     raw = x[0]
-    if raw <= 1000:
+    if raw < 1000:
         return raw
     def predict(trees):
         correction = 0.0
@@ -229,4 +246,5 @@ def estimate_vvtx(**inputs):
 
     fitted = (predict(TREES) + predict(NO_SEASON)) / 2
     weight = min(1, (raw - 1000) / 500)
-    return max(0, min(10000, raw + weight * (fitted - raw)))
+    base = max(0, min(10000, raw + weight * (fitted - raw)))
+    return refine_low_visibility(base, inputs["time_vn"], x, adjacent_m)
