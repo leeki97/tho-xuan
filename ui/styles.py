@@ -222,6 +222,12 @@ html, body, [class*="css"] {
  .st-key-sb_units [data-testid="stHorizontalBlock"] {grid-template-columns:repeat(2,minmax(0,1fr))}
  .st-key-sb_units [data-testid="stColumn"]:first-child {grid-column:1/-1}
 }
+.sb-stat {margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 10px;font-size:13px;padding:9px 12px;background:#f0f6fa;color:#425c75;border-radius:10px;font-variant-numeric:tabular-nums}
+.sb-stat strong {font-size:20px;color:#103857;letter-spacing:-.5px}
+.sb-stat span:last-child {margin-left:auto}
+.sb-lines {margin:5px 0 10px;display:flex;gap:18px;font-size:13px}
+.sb-lines span:before {content:"";display:inline-block;vertical-align:middle;width:20px;margin-right:6px;border-top:3px solid #dc592b}
+.sb-lines span+span:before {border-top:3px dashed #3473cb}
 </style>
 """
 

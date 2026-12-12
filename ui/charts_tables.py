@@ -581,114 +581,80 @@ def render_aviation_charts(
     forecasts: List[HourlyForecast],
     airport_name: str = "",
 ) -> None:
-    """Vẽ biểu đồ Nhiệt độ & Điểm sương, Tầm nhìn & Lượng mưa theo mốc giờ."""
+    """Mỗi thẻ dùng một đơn vị. Bộ lọc ngày chỉ tác động đến biểu đồ."""
     if not forecasts:
         st.info("Không có dữ liệu biểu đồ.")
         return
+    series = sorted(((parse_local_dt(fc.forecast_time).replace(tzinfo=None), fc)
+                     for fc in forecasts), key=lambda pair: pair[0])
+    days = sorted({dt.date() for dt, _ in series})
+    if len(days) > 1:
+        options = [d.strftime("%d/%m/%Y") for d in days] + ["Toàn kỳ"]
+        chosen = st.selectbox("Ngày trên biểu đồ", options, key="sb_chart_dates_" + days[0].isoformat())
+        if chosen != "Toàn kỳ":
+            series = [(dt, fc) for dt, fc in series if dt.strftime("%d/%m/%Y") == chosen]
 
-    local_hours: List[datetime] = []
-    temps: List[float] = []
-    dews: List[float] = []
-    vis_km: List[float] = []
-    rain_mm: List[float] = []
+    hours = [dt for dt, _ in series]
+    vis = [float(fc.visibility_m) / 1000 for _, fc in series]
+    rain = [max(fc.precipitation, fc.rain, fc.showers) for _, fc in series]
+    temp = [fc.temperature_2m for _, fc in series]
+    dew = [fc.dew_point_2m for _, fc in series]
+    multi = hours[0].date() != hours[-1].date()
+    def when(index):
+        return hours[index].strftime("%H:%M · %d/%m" if multi else "%H:%M")
 
-    for fc in forecasts:
-        local_hour = parse_local_dt(fc.forecast_time)
-        # Dữ liệu trục thời gian dùng giờ sân bay, độc lập múi giờ trình duyệt.
-        local_hours.append(local_hour.replace(tzinfo=None))
-        temps.append(float(fc.temperature_2m))
-        dews.append(float(fc.dew_point_2m))
-        vis_km.append(float(fc.visibility_m) / 1000.0)
-        rain_mm.append(float(max(fc.precipitation, fc.rain, fc.showers)))
-
-    fig_td = go.Figure()
-    fig_td.add_trace(
-        go.Scatter(
-            x=local_hours,
-            y=temps,
-            mode="lines+markers",
-            name="Nhiệt độ 2m (°C)",
-            line=dict(color="#dc2626", width=2.4),
-            marker=dict(size=4),
-            hovertemplate="%{y:.1f} °C",
-        )
-    )
-    fig_td.add_trace(
-        go.Scatter(
-            x=local_hours,
-            y=dews,
-            mode="lines+markers",
-            name="Điểm sương (°C)",
-            line=dict(color="#2563eb", width=2.1, dash="dash"),
-            marker=dict(size=4),
-            hovertemplate="%{y:.1f} °C",
-        )
-    )
-    fig_td.update_yaxes(title_text="°C")
-
-    fig_vr = go.Figure()
-    fig_vr.add_trace(
-        go.Bar(
-            x=local_hours,
-            y=rain_mm,
-            name="Mưa (mm)",
-            marker_color="#60a5fa",
-            opacity=0.72,
-            yaxis="y2",
-            hovertemplate="%{y:.1f} mm",
-        )
-    )
-    fig_vr.add_trace(
-        go.Scatter(
-            x=local_hours,
-            y=vis_km,
-            mode="lines+markers",
-            name="Tầm nhìn (km)",
-            line=dict(color="#0f766e", width=2.4),
-            marker=dict(size=4),
-            hovertemplate="%{y:.1f} km",
-        )
-    )
-    fig_vr.update_layout(
-        yaxis=dict(title="Tầm nhìn (km)", rangemode="tozero"),
-        yaxis2=dict(
-            title="Mưa (mm)",
-            overlaying="y",
-            side="right",
-            rangemode="tozero",
-            showgrid=False,
-            automargin=True,
-        ),
-        bargap=0.28,
-    )
-
-    airport_line = f"<br><sup>{html.escape(airport_name)}</sup>" if airport_name else ""
-    figures = (
-        (fig_td, "Nhiệt độ và điểm sương"),
-        (fig_vr, "Tầm nhìn và lượng mưa"),
-    )
-    for figure, title in figures:
-        figure.update_layout(
-            title=dict(text=f"{title}{airport_line}", x=0.03, font=dict(size=16)),
-            height=310,
-            margin=dict(l=12, r=12, t=85 if airport_line else 67, b=12),
-            legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", font=dict(size=11)),
+    def plot(lines, unit, bars=False):
+        fig = go.Figure()
+        for name, values, color, dash in lines:
+            points = dict(x=hours, y=values, name=name,
+                          hovertemplate=(name + " " if len(lines)>1 else "") + "%{y:.3~f} " + unit + "<extra></extra>")
+            if bars:
+                fig.add_bar(**points, marker_color=color, width=2700000)
+            else:
+                fig.add_scatter(**points, mode="lines" if len(hours)>1 else "markers",
+                                line=dict(color=color, width=2.5, dash=dash, simplify=False))
+        n = min(len(hours), 4 if multi else 5)
+        ticks = [hours[round(i*(len(hours)-1)/max(1,n-1))] for i in range(n)]
+        if not multi and len(hours)==24:
+            ticks = [hours[i] for i in (0,6,12,18,23)]
+        fig.update_layout(
+            height=244, margin=dict(l=8,r=19,t=12,b=8), showlegend=False,
             hovermode="x unified", dragmode=False,
+            hoverlabel=dict(font_size=12),
+            xaxis=dict(type="date", tickmode="array", tickvals=ticks,
+                       tickformat="%d/%m<br>%H:%M" if multi else "%Hh",
+                       hoverformat="%d/%m · %H:%M", tickangle=0,
+                       automargin=True, fixedrange=True, showgrid=False),
+            yaxis=dict(automargin=True, fixedrange=True, nticks=5,
+                       rangemode="normal" if unit=="°C" else "tozero",
+                       gridcolor="rgba(122,145,166,.22)", zeroline=False),
         )
-        figure.update_xaxes(
-            type="date",
-            tickformat="%H:%M<br>%d/%m",
-            hoverformat="%d/%m/%Y %H:%M",
-            nticks=4,
-            showgrid=False,
-            automargin=True,
-        )
-        figure.update_yaxes(gridcolor="rgba(100, 116, 139, 0.18)", automargin=True)
+        if bars and not any(rain):
+            fig.update_yaxes(range=[0,1])
+        st.plotly_chart(fig, use_container_width=True, config={
+            "displayModeBar":False, "scrollZoom":False, "responsive":True,
+        })
 
-    for column, (figure, _) in zip(st.columns(2), figures):
-        with column:
-            st.plotly_chart(
-                figure,
-                use_container_width=True,
-                config={"displaylogo": False, "displayModeBar": "hover", "scrollZoom": False},
-            )
+    def stat(label, value, detail):
+        st.markdown(f'<div class="sb-stat"><span>{label}</span><strong>{value}</strong>'
+                    f'<span>{detail}</span></div>', unsafe_allow_html=True)
+
+    visibility, rainfall, temperature = st.tabs(["Tầm nhìn", "Mưa", "Nhiệt độ"])
+    with visibility:
+        low = vis.index(min(vis))
+        value = f"{vis[low]:.3f}".rstrip("0").rstrip(".") if vis[low]<1 else f"{vis[low]:.1f}"
+        if vis[low] >= 10 and all(getattr(fc, "vvtx_calibrated", False) for _, fc in series):
+            value = "≥10"
+        stat("Thấp nhất", value+" km", when(low))
+        plot([("Tầm nhìn", vis, "#098078", "solid")], "km")
+    with rainfall:
+        peak = rain.index(max(rain))
+        stat("Tổng mưa", f"{sum(rain):.2f}".rstrip("0").rstrip(".")+" mm",
+             f"Đỉnh {rain[peak]:.2f} mm · {when(peak)}" if rain[peak] else "Không mưa")
+        plot([("Mưa", rain, "#3485d2", "solid")], "mm", bars=True)
+    with temperature:
+        stat("Nhiệt độ", f"{min(temp):.1f} – {max(temp):.1f} °C", "")
+        st.markdown('<div class="sb-lines"><span>Nhiệt độ</span><span>Điểm sương</span></div>',
+                    unsafe_allow_html=True)
+        plot([("Nhiệt độ", temp, "#dc592b", "solid"),
+              ("Điểm sương", dew, "#3473cb", "dash")], "°C")
