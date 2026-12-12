@@ -13,6 +13,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from airports import TIMEZONE
+from visibility_regions import describe, REGIONS
 from meteorology import (
     HourlyForecast,
     convert_cloud_ft,
@@ -268,7 +269,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
         else:
             km = fc.visibility_m / 1000
             vis = f"{km:.3f}".rstrip("0").rstrip(".") if km < 1 else f"{km:.1f}"
-            if getattr(fc, "vvtx_calibrated", False) and km >= 10:
+            if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) and km >= 10:
                 vis = "≥10"
             nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
                     f"{convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit):.0f}",
@@ -439,9 +440,16 @@ def render_rp5_horizontal_table(
         rows_by_key["rh"].append(f'<td class="{cell_cls}">{fc.relative_humidity_2m:.0f}%</td>')
         vis_text = f"{vis_km:.1f}"
         source = "SANBAY"
-        if getattr(fc, "vvtx_site", False):
-            if getattr(fc, "vvtx_calibrated", False):
-                source = "VVTX · IFS và METAR lịch sử · giới hạn 10 km · ngày 6–10 chưa kiểm định"
+        if (getattr(fc, "visibility_station", "") or getattr(fc, "vvtx_site", False)):
+            if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)):
+                code = html.escape(getattr(fc, "visibility_station", "") or "VVTX")
+                source = f"{code} · IFS và METAR lịch sử · giới hạn 10 km"
+                if getattr(fc, "mos_visibility", False):
+                    source = ("VVPK" if code == "VVPL" else code) + " · MOS tại trạm · giới hạn 10 km"
+                elif code in REGIONS:
+                    source = code + " · " + describe(code) + " · giới hạn 10 km"
+                if code == "VVTX":
+                    source += " · ngày 6–10 chưa kiểm định"
                 if fc.visibility_m >= 10000:
                     vis_text = "≥10"
             else:
@@ -461,7 +469,7 @@ def render_rp5_horizontal_table(
 
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "cloud_base", "cloud_top", "wind", "gust", "vis_raw")
-    if any(getattr(fc, "vvtx_site", False) for fc in display_forecasts):
+    if any((getattr(fc, "visibility_station", "") or getattr(fc, "vvtx_site", False)) for fc in display_forecasts):
         aviation_rows = tuple(key for key in aviation_rows if key != "vis_raw")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
@@ -699,7 +707,7 @@ def render_aviation_charts(
             if unit == "km":
                 if v < 1:
                     return f"{v * 1000:.0f} m"
-                if v >= 10 and getattr(series[i][1], "vvtx_calibrated", False):
+                if v >= 10 and (getattr(series[i][1], "station_calibrated", False) or getattr(series[i][1], "vvtx_calibrated", False)):
                     return "≥10 km"
                 return f"{v:.2f}".rstrip("0").rstrip(".") + " km"
             return f"{v:.1f} °C" if unit == "°C" else f"{v:.2f}".rstrip("0").rstrip(".") + " mm"
@@ -727,7 +735,7 @@ def render_aviation_charts(
     with visibility:
         low = vis.index(min(vis))
         value = f"{vis[low]*1000:.0f} m" if vis[low]<1 else f"{vis[low]:.2f}".rstrip("0").rstrip(".")+" km"
-        if vis[low] >= 10 and all(getattr(fc, "vvtx_calibrated", False) for _, fc in series):
+        if vis[low] >= 10 and all((getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) for _, fc in series):
             value = "≥10 km"
         stat("Thấp nhất", value, when(low))
         plot([("Tầm nhìn", vis, "#098078", "solid")], "km")
