@@ -62,3 +62,41 @@ if __name__ == "__main__":
                          temperature_c=18, dewpoint_c=17.5, low_cloud_pct=95,
                          wind_speed=2, wind_unit="m/s", precipitation_mm=0.2)
     print(f"Ví dụ giả định VVTX | {v/1000:.1f} km | Điểm nguy cơ dưới 5 km {p:.2f}")
+
+
+def visibility_watch(dt, raw, hourly, i, wind_unit):
+    """Theo dõi VIS <1 km, không xác nhận FG. Các giờ lân cận cùng lần dự báo."""
+    if raw < 1000:
+        return "IFS <1 km"
+    if dt.hour > 8:
+        return ""
+    def value(key, index):
+        try:
+            v = hourly[key][index]
+            return v if isinstance(v, (int, float)) and math.isfinite(v) else None
+        except (KeyError, TypeError, IndexError):
+            return None
+
+    t, td, speed = (value(k, i) for k in ("temperature_2m", "dew_point_2m", "wind_speed_10m"))
+    if None in (t, td, speed) or speed < 0:
+        return ""
+    wind = round(speed * (3.6 if wind_unit == "m/s" else 1), 8)
+    spread = round(t - td, 2)
+    if wind <= 5 and spread <= 1.5:
+        for j in range(max(0, i - 1), min(len(hourly["time"]), i + 2)):
+            vis = value("visibility", j)
+            if vis is None or not 0 <= vis <= 2000:
+                continue
+            try:
+                stamp = datetime.fromisoformat(hourly["time"][j])
+                if stamp.tzinfo is None:
+                    stamp = stamp.replace(tzinfo=VN)
+                if abs((stamp - dt).total_seconds()) <= 3600:
+                    return "Ẩm, gió yếu"
+            except (ValueError, TypeError):
+                continue
+    cloud = value("cloud_cover_low", i)
+    if (value("weather_code", i) in (51, 53, 55) and cloud is not None
+            and 90 <= cloud <= 100 and wind <= 10 and spread <= 2.5):
+        return "Mưa phùn"
+    return ""

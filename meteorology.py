@@ -70,6 +70,7 @@ class HourlyForecast:
     wind_unit: str = "kmh"
     vvtx_ifs_m: float | None = None
     vvtx_mean_m: float | None = None
+    vvtx_watch: str = ""
 
 
 def _wind_in_kmh(speed: float, wind_unit: str) -> float:
@@ -2091,7 +2092,7 @@ def _vvtx_ifs_hours(lat: float, lon: float, cycle_key: str) -> dict:
     """Lấy riêng IFS cho 5 ngày đầu. Ghép theo giờ Việt Nam, không ghép theo chỉ số."""
     params = {
         "latitude": lat, "longitude": lon,
-        "hourly": "visibility,temperature_2m,dew_point_2m,cloud_cover_low,wind_speed_10m,precipitation",
+        "hourly": "visibility,temperature_2m,dew_point_2m,cloud_cover_low,wind_speed_10m,precipitation,weather_code",
         "timezone": TIMEZONE, "forecast_days": min(5, FORECAST_DAYS),
         "wind_speed_unit": "kmh", "precipitation_unit": "mm", "models": "ecmwf_ifs",
     }
@@ -2105,7 +2106,7 @@ def _vvtx_ifs_hours(lat: float, lon: float, cycle_key: str) -> dict:
             or units["wind_speed_10m"] not in ("km/h", "m/s")):
         return {}
     h = data["hourly"]
-    from visibility_vvtx import estimate_vvtx
+    from visibility_vvtx import estimate_vvtx, visibility_watch
 
     hours = {}
     for i, stamp in enumerate(h["time"]):
@@ -2115,14 +2116,15 @@ def _vvtx_ifs_hours(lat: float, lon: float, cycle_key: str) -> dict:
             if not math.isfinite(raw) or raw < 0:
                 continue
             # Giữ VIS gốc kể cả khi thiếu một biến của công thức.
-            hours[dt] = (raw, None)
+            watch = visibility_watch(dt, raw, h, i, units["wind_speed_10m"])
+            hours[dt] = (raw, None, watch)
             mean, _ = estimate_vvtx(
                 time_vn=dt, visibility_m=raw, temperature_c=h["temperature_2m"][i],
                 dewpoint_c=h["dew_point_2m"][i], low_cloud_pct=h["cloud_cover_low"][i],
                 wind_speed=h["wind_speed_10m"][i], wind_unit=units["wind_speed_10m"],
                 precipitation_mm=h["precipitation"][i],
             )
-            hours[dt] = (raw, mean)
+            hours[dt] = (raw, mean, watch)
         except (IndexError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
             continue
     return hours
@@ -2165,6 +2167,8 @@ def get_processed_airport_forecasts(
         except (requests.RequestException, KeyError, ValueError, TypeError, ImportError, AttributeError):
             hours = {}
         for fc in processed:
-            fc.vvtx_ifs_m, fc.vvtx_mean_m = hours.get(parse_local_dt(fc.forecast_time), (None, None))
+            fc.vvtx_ifs_m, fc.vvtx_mean_m, fc.vvtx_watch = hours.get(
+                parse_local_dt(fc.forecast_time), (None, None, "")
+            )
     fetched_at = str(raw_data.get("_fetched_at", current_cycle))
     return [convert_forecast_wind(fc, api_wind_unit) for fc in processed], fetched_at
