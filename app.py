@@ -368,7 +368,7 @@ drag_nonce = (
 )
 enable_horizontal_drag_scroll("rp5-container", render_nonce=drag_nonce)
 
-st.subheader(f"Biểu đồ · {active_horizon_label}")
+st.subheader("Diễn biến theo giờ")
 render_aviation_charts(table_forecasts, airport_name=selected_airport)
 
 df_export = pd.DataFrame([
