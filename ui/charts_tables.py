@@ -241,6 +241,52 @@ def get_ceiling_bg(base_ft: float) -> str:
     return "#f8fafc; color:#0f172a;"
 
 
+def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_unit, group_filter):
+    """Danh sách dọc. Dùng cùng các ô dữ liệu đã định dạng của bảng rộng."""
+    rain_mode = group_filter == "Mưa & Dông"
+    cloud_mode = group_filter == "Mây, Tầm nhìn & Gió"
+    titles = ("Giờ", "Mưa|%", "Dông|%", "Mưa|mm", "Ẩm 850|%") if rain_mode else (
+        "Giờ", "Tầm nhìn|km", f"Chân mây|{cloud_unit}", f"Gió|{wind_unit}",
+        f"Giật|{wind_unit}" if cloud_mode else "Mưa|mm")
+    headings = "".join(f'<span>{t.partition("|")[0]}<small>{t.partition("|")[2]}</small></span>' for t in titles)
+    parts = ['<div class="sb-list">']
+    previous = None
+    wind_fmt = ".1f" if wind_unit == "m/s" else ".0f"
+    for i, fc in enumerate(forecasts, 1):
+        dt = parse_local_dt(fc.forecast_time)
+        if previous != dt.date():
+            if previous:
+                parts.append('</details>')
+            previous = dt.date()
+            weekday = "Chủ nhật" if dt.weekday() == 6 else f"Thứ {dt.weekday()+2}"
+            opened = ' open' if i == 1 else ''
+            parts.append(f'<details class="sb-day"{opened}><summary class="sb-date">{weekday} · {dt:%d/%m}</summary>'
+                         f'<div class="sb-grid sb-labels">{headings}</div>')
+        rain = max(fc.precipitation, fc.rain, fc.showers)
+        if rain_mode:
+            nums = [f"{fc.pop_calibrated:.0f}", f"{fc.thunder_probability:.0f}",
+                    f"{rain:.1f}", f"{fc.relative_humidity_850hPa:.0f}"]
+        else:
+            km = fc.visibility_m / 1000
+            vis = f"{km:.3f}".rstrip("0").rstrip(".") if km < 1 else f"{km:.1f}"
+            if getattr(fc, "vvtx_calibrated", False) and km >= 10:
+                vis = "≥10"
+            nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
+                    f"{convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit):.0f}",
+                    f"{fc.wind_speed_10m:{wind_fmt}}",
+                    f"{fc.wind_gusts_10m:{wind_fmt}}" if cloud_mode else f"{rain:.1f}"]
+        state = "now" if dt == cutoff else "past" if dt < cutoff else ""
+        parts.append(f'<details class="sb-hour {state}"><summary class="sb-grid"><strong>{dt:%H:%M}</strong>'
+                     + "".join(f"<span>{v}</span>" for v in nums) + '</summary><dl>')
+        for group in groups:
+            for key in group:
+                label, unit = labels[key]
+                value = cells[key][i].split(">", 1)[1].removesuffix("</td>")
+                parts.append(f'<div><dt>{label} <small>{unit}</small></dt><dd>{value}</dd></div>')
+        parts.append('</dl></details>')
+    return "".join(parts) + '</details></div>'
+
+
 def render_rp5_horizontal_table(
     forecasts: List[HourlyForecast],
     wind_unit_text: str,
@@ -440,7 +486,9 @@ def render_rp5_horizontal_table(
 
     return (
         f"{_RP5_TABLE_CSS}"
-        '<div class="rp5-container" role="region" aria-label="Bảng dự báo theo giờ" tabindex="0">'
+        + _portrait_hours(display_forecasts, row_groups, row_labels, rows_by_key,
+                          past_cutoff, wind_unit, cloud_unit, group_filter)
+        + '<div class="rp5-container" role="region" aria-label="Bảng dự báo theo giờ" tabindex="0">'
         '<table class="rp5-table">'
         f'<thead><tr>{"".join(header_days)}</tr><tr>{"".join(hour_headers)}</tr></thead>'
         f'<tbody>{"".join(body_rows)}</tbody>'
@@ -583,7 +631,7 @@ def render_aviation_charts(
         go.Bar(
             x=local_hours,
             y=rain_mm,
-            name="Lượng mưa (mm)",
+            name="Mưa (mm)",
             marker_color="#60a5fa",
             opacity=0.72,
             yaxis="y2",
@@ -625,13 +673,13 @@ def render_aviation_charts(
             height=310,
             margin=dict(l=12, r=12, t=85 if airport_line else 67, b=12),
             legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", font=dict(size=11)),
-            hovermode="x unified",
+            hovermode="x unified", dragmode=False,
         )
         figure.update_xaxes(
             type="date",
             tickformat="%H:%M<br>%d/%m",
             hoverformat="%d/%m/%Y %H:%M",
-            nticks=6,
+            nticks=4,
             showgrid=False,
             automargin=True,
         )
