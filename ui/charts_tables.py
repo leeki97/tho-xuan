@@ -315,6 +315,7 @@ def render_rp5_horizontal_table(
     }
     show_vvtx = any(getattr(fc, "vvtx_ifs_m", None) is not None for fc in display_forecasts)
     if show_vvtx:
+        row_labels["vvtx_watch"] = ("Theo dõi &lt;1 km", "")
         row_labels["vvtx_ifs"] = ("IFS gốc", "km")
         row_labels["vvtx_mean"] = ("VVTX thử nghiệm", "km")
     rows_by_key: Dict[str, List[str]] = {}
@@ -405,6 +406,16 @@ def render_rp5_horizontal_table(
             mean = getattr(fc, "vvtx_mean_m", None)
             low = raw is not None and raw < 1000
             raw_text = "—" if raw is None else (f"{raw/1000:.3f}" if low else f"{raw/1000:.1f}")
+            watch = getattr(fc, "vvtx_watch", "")
+            note = {"IFS <1 km": "IFS dự báo tầm nhìn dưới 1 km. Chưa xác định nguyên nhân.",
+                    "Ẩm, gió yếu": "Gần bão hòa, gió yếu và IFS có tầm nhìn ≤2 km trong khoảng ±1 giờ.",
+                    "Mưa phùn": "IFS dự báo mưa phùn và nhiều mây thấp."}.get(watch, "")
+            style = ("background:#fee2e2;color:#991b1b" if low else
+                     "background:#fef3c7;color:#92400e" if watch else "color:#94a3b8")
+            rows_by_key["vvtx_watch"].append(
+                f'<td class="{cell_cls}" title="{html.escape(note)}" style="{style};font-size:12px">'
+                f'{html.escape(watch) if watch else "—"}</td>'
+            )
             raw_style = "background:#fee2e2;color:#991b1b;font-weight:700" if low else "color:#475569"
             mean_text = "—" if mean is None else f"{mean/1000:.1f}"
             rows_by_key["vvtx_ifs"].append(
@@ -424,7 +435,7 @@ def render_rp5_horizontal_table(
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "cloud_base", "cloud_top", "wind", "gust", "vis_raw")
     if show_vvtx:
-        aviation_rows += ("vvtx_ifs", "vvtx_mean")
+        aviation_rows = ("vis_cal", "vvtx_watch", "vvtx_ifs", "vvtx_mean", *aviation_rows[1:])
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":
