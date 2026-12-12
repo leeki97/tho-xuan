@@ -445,7 +445,9 @@ def render_rp5_horizontal_table(
                 code = html.escape(getattr(fc, "visibility_station", "") or "VVTX")
                 source = f"{code} · IFS và METAR lịch sử · giới hạn 10 km"
                 if getattr(fc, "mos_visibility", False):
-                    source = ("VVPK" if code == "VVPL" else code) + " · MOS tại trạm · giới hạn 10 km"
+                    target = "VVPK" if code == "VVPL" else code
+                    ref = html.escape(getattr(fc, "mos_source", "") or target)
+                    source = (target + " · MOS tại trạm" if ref == target else target + " · tham chiếu " + ref) + " · giới hạn 10 km"
                 elif code in REGIONS:
                     source = code + " · " + describe(code) + " · giới hạn 10 km"
                 if code == "VVTX":
