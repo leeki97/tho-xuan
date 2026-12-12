@@ -9,7 +9,6 @@ from datetime import datetime
 from typing import Dict, List, Tuple
 from zoneinfo import ZoneInfo
 
-import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -577,6 +576,93 @@ def enable_horizontal_drag_scroll(
     )
 
 
+_CURSOR_HTML = r"""<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;font:13px system-ui,sans-serif;color:#193b56;background:#fff;border-radius:10px;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;justify-content:space-between;background:#edf5fb;border-radius:10px;padding:4px;gap:3px}
+button{border:1px solid #ccdee9;background:white;color:#174f70;width:42px;height:44px;font-size:24px;border-radius:9px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}button:focus-visible,svg:focus-visible{outline:2px solid #3577ba;outline-offset:-2px}
+output{text-align:center;line-height:1.5}#stamp{font-size:12px;color:#385975}
+#readings{display:flex;justify-content:center;gap:10px;font-weight:700;font-size:15px}
+svg{display:block;width:100%;height:210px;cursor:crosshair;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+text{font-size:11px;fill:#475e74}
+footer{text-align:center;font-size:12px;color:#546d82}
+</style></head><body>
+<header><button id="prev" aria-label="Giờ trước">‹</button>
+<output><div id="stamp"></div><div id="readings"></div></output>
+<button id="next" aria-label="Giờ sau">›</button></header>
+<svg role="slider" tabindex="0" aria-label="Giờ dự báo" aria-valuemin="0"></svg>
+<footer>Chạm hoặc rê ngang để xem từng giờ</footer>
+<script>
+const {times,series,unit,bars,labels,ticks,initial}=__DATA__;
+const svg=document.querySelector("svg"),stamp=document.querySelector("#stamp"),
+ readings=document.querySelector("#readings"),prev=document.querySelector("#prev"),next=document.querySelector("#next");
+const n=times.length, left=35,topY=15,bottom=178;
+let selected=initial, xs=[],cursor;
+svg.setAttribute("aria-valuemax",n-1);
+function add(tag,attrs,txt="",parent=svg){
+ const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+ for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+ el.textContent=txt;parent.appendChild(el);return el;
+}
+const values=series.flatMap(s=>s.values);
+const min=unit==="°C"?Math.min(...values):0,max=Math.max(...values);
+const range=Math.max(max-min,unit==="mm" ? .1 : 1);
+const power=10**Math.floor(Math.log10(range/4));
+const step=power*[1,2,2.5,5,10].find(k=>k*power>=range/4-1e-10);
+const low=Math.floor(min/step)*step,high=Math.max(low+step,Math.ceil(max/step)*step);
+const y=v=>bottom-(v-low)*(bottom-topY)/(high-low);
+function select(i){
+ selected=Math.max(0,Math.min(n-1,i));
+ const x=xs[selected];if(x===undefined)return;
+ prev.disabled=selected===0;next.disabled=selected===n-1;
+ stamp.textContent=times[selected].label;readings.replaceChildren();cursor.replaceChildren();
+ add("line",{x1:x,x2:x,y1:topY-4,y2:bottom+3,stroke:"#254967","stroke-width":1.6,"stroke-dasharray":"4 3"},"",cursor);
+ for(const s of series){
+  const v=s.values[selected],span=document.createElement("span");
+  span.textContent=s.strings[selected];span.style.color=s.ink;span.title=s.name;readings.append(span);
+  add("circle",{cx:x,cy:y(v),r:5.4,fill:s.color,stroke:"white","stroke-width":2},"",cursor);
+ }
+ svg.setAttribute("aria-valuenow",selected);
+ svg.setAttribute("aria-valuetext",stamp.textContent+" "+series.map(s=>s.name+" "+s.strings[selected]).join(", "));
+}
+function draw(){
+ const w=svg.clientWidth;if(w<90)return;
+ svg.replaceChildren();
+ const span=times[n-1].offset,right=w-17,dx=(right-left)/Math.max(1,span+(bars?1:0));
+ xs=times.map(t=>span?left+(t.offset+(bars ? .5 : 0))*dx:(left+right)/2);
+ for(let j=0;j<=Math.round((high-low)/step);j++){
+  const v=low+j*step,py=y(v);
+  add("line",{x1:left,x2:right,y1:py,y2:py,stroke:"#dce7ef"});
+  add("text",{x:left-6,y:py+4,"text-anchor":"end"},String(+v.toFixed(4)));
+ }
+ for(const i of ticks){
+  const x=Math.min(w-22,Math.max(xs[i],22));
+  add("text",{x,y:197,"text-anchor":"middle"},labels[i]);
+ }
+ for(const s of series){
+  if(bars)s.values.forEach((v,i)=>add("rect",{x:xs[i]-dx*.37,y:y(v),width:Math.max(.65,dx*.74),height:Math.max(0,bottom-y(v)),fill:s.color}));
+  else add("path",{d:s.values.map((v,i)=>(i&&times[i].offset-times[i-1].offset<=1?"L":"M")+xs[i]+","+y(v)).join(" "),
+    fill:"none",stroke:s.color,"stroke-width":2.45,"stroke-linejoin":"round","stroke-dasharray":s.dash?"6 4":"none"});
+ }
+ cursor=add("g",{});select(selected);
+}
+function track(e){
+ const px=e.clientX-svg.getBoundingClientRect().left;
+ let k=0;for(let i=1;i<n;i++)if(Math.abs(xs[i]-px)<Math.abs(xs[k]-px))k=i;
+ if(k!==selected)select(k);
+}
+svg.addEventListener("pointerdown",e=>{if(e.isPrimary){svg.setPointerCapture(e.pointerId);track(e)}});
+svg.addEventListener("pointermove",e=>{if(e.isPrimary&&(e.pointerType==="mouse"||svg.hasPointerCapture(e.pointerId)))track(e)});
+prev.onclick=()=>select(selected-1);next.onclick=()=>select(selected+1);
+svg.onkeydown=e=>{
+ const i={ArrowLeft:selected-1,ArrowRight:selected+1,Home:0,End:n-1}[e.key];
+ if(i!==undefined){e.preventDefault();select(i)}
+};
+new ResizeObserver(draw).observe(svg);draw();
+</script></body></html>"""
+
+
 def render_aviation_charts(
     forecasts: List[HourlyForecast],
     airport_name: str = "",
@@ -604,36 +690,34 @@ def render_aviation_charts(
         return hours[index].strftime("%H:%M · %d/%m" if multi else "%H:%M")
 
     def plot(lines, unit, bars=False):
-        fig = go.Figure()
-        for name, values, color, dash in lines:
-            points = dict(x=hours, y=values, name=name,
-                          hovertemplate=(name + " " if len(lines)>1 else "") + "%{y:.3~f} " + unit + "<extra></extra>")
-            if bars:
-                fig.add_bar(**points, marker_color=color, width=2700000)
-            else:
-                fig.add_scatter(**points, mode="lines" if len(hours)>1 else "markers",
-                                line=dict(color=color, width=2.5, dash=dash, simplify=False))
         n = min(len(hours), 4 if multi else 5)
-        ticks = [hours[round(i*(len(hours)-1)/max(1,n-1))] for i in range(n)]
-        if not multi and len(hours)==24:
-            ticks = [hours[i] for i in (0,6,12,18,23)]
-        fig.update_layout(
-            height=244, margin=dict(l=8,r=19,t=12,b=8), showlegend=False,
-            hovermode="x unified", dragmode=False,
-            hoverlabel=dict(font_size=12),
-            xaxis=dict(type="date", tickmode="array", tickvals=ticks,
-                       tickformat="%d/%m<br>%H:%M" if multi else "%Hh",
-                       hoverformat="%d/%m · %H:%M", tickangle=0,
-                       automargin=True, fixedrange=True, showgrid=False),
-            yaxis=dict(automargin=True, fixedrange=True, nticks=5,
-                       rangemode="normal" if unit=="°C" else "tozero",
-                       gridcolor="rgba(122,145,166,.22)", zeroline=False),
+        ticks = [round(i*(len(hours)-1)/max(1,n-1)) for i in range(n)]
+        if not multi and len(hours) == 24:
+            ticks = [0, 6, 12, 18, 23]
+
+        def reading(i, v):
+            if unit == "km":
+                if v < 1:
+                    return f"{v * 1000:.0f} m"
+                if v >= 10 and getattr(series[i][1], "vvtx_calibrated", False):
+                    return "≥10 km"
+                return f"{v:.2f}".rstrip("0").rstrip(".") + " km"
+            return f"{v:.1f} °C" if unit == "°C" else f"{v:.2f}".rstrip("0").rstrip(".") + " mm"
+
+        payload = dict(
+            times=[dict(label=dt.strftime("%H:%M · %d/%m"), offset=(dt-hours[0]).total_seconds()/3600)
+                   for dt in hours],
+            labels=[dt.strftime("%d/%m") if multi and len(days)>4 else
+                    dt.strftime("%Hh %d/%m") if multi else dt.strftime("%Hh") for dt in hours],
+            ticks=ticks, unit=unit, bars=bars,
+            initial=vis.index(min(vis)) if unit=="km" else rain.index(max(rain)) if bars else 0,
+            series=[dict(name=name, values=values, strings=[reading(i,v) for i,v in enumerate(values)],
+                         color=color, dash=dash=="dash",
+                         ink={"#dc592b":"#ab3d12","#3473cb":"#205da7","#3485d2":"#185793"}.get(color, "#09675d"))
+                    for name, values, color, dash in lines],
         )
-        if bars and not any(rain):
-            fig.update_yaxes(range=[0,1])
-        st.plotly_chart(fig, use_container_width=True, config={
-            "displayModeBar":False, "scrollZoom":False, "responsive":True,
-        })
+        data = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+        components.html(_CURSOR_HTML.replace("__DATA__", data), height=294)
 
     def stat(label, value, detail):
         st.markdown(f'<div class="sb-stat"><span>{label}</span><strong>{value}</strong>'
@@ -642,10 +726,10 @@ def render_aviation_charts(
     visibility, rainfall, temperature = st.tabs(["Tầm nhìn", "Mưa", "Nhiệt độ"])
     with visibility:
         low = vis.index(min(vis))
-        value = f"{vis[low]:.3f}".rstrip("0").rstrip(".") if vis[low]<1 else f"{vis[low]:.1f}"
+        value = f"{vis[low]*1000:.0f} m" if vis[low]<1 else f"{vis[low]:.2f}".rstrip("0").rstrip(".")+" km"
         if vis[low] >= 10 and all(getattr(fc, "vvtx_calibrated", False) for _, fc in series):
-            value = "≥10"
-        stat("Thấp nhất", value+" km", when(low))
+            value = "≥10 km"
+        stat("Thấp nhất", value, when(low))
         plot([("Tầm nhìn", vis, "#098078", "solid")], "km")
     with rainfall:
         peak = rain.index(max(rain))
