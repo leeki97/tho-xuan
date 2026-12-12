@@ -313,11 +313,6 @@ def render_rp5_horizontal_table(
         "rh850": ("Độ ẩm 850 hPa", "%"),
         "press": ("Áp suất", "hPa"),
     }
-    show_vvtx = any(getattr(fc, "vvtx_ifs_m", None) is not None for fc in display_forecasts)
-    if show_vvtx:
-        row_labels["vvtx_watch"] = ("Theo dõi &lt;1 km", "")
-        row_labels["vvtx_ifs"] = ("IFS gốc", "km")
-        row_labels["vvtx_mean"] = ("VVTX thử nghiệm", "km")
     rows_by_key: Dict[str, List[str]] = {}
     for key, (label, unit) in row_labels.items():
         unit_label = f' <span class="rp5-unit">({unit})</span>' if unit else ""
@@ -397,34 +392,21 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_gust_bg(fc.wind_gusts_10m, wind_unit_text)}">{fc.wind_gusts_10m:{fmt_wind}}</td>'
         )
         rows_by_key["rh"].append(f'<td class="{cell_cls}">{fc.relative_humidity_2m:.0f}%</td>')
+        vis_text = f"{vis_km:.1f}"
+        source = "SANBAY"
+        if getattr(fc, "vvtx_site", False):
+            if getattr(fc, "vvtx_calibrated", False):
+                source = "VVTX · IFS và METAR lịch sử · giới hạn 10 km · ngày 6–10 chưa kiểm định"
+                if fc.visibility_m >= 10000:
+                    vis_text = "≥10"
+            else:
+                source = "SANBAY · thiếu dữ liệu hiệu chỉnh IFS"
+            if vis_km < 1:
+                vis_text = f"{vis_km:.3f}".rstrip("0").rstrip(".")
         rows_by_key["vis_cal"].append(
-            f'<td class="{cell_cls}" style="background:{get_vis_bg(vis_km)};font-weight:600;">{vis_km:.1f}</td>'
+            f'<td class="{cell_cls}" title="{source}" style="background:{get_vis_bg(vis_km)};font-weight:600;">{vis_text}</td>'
         )
         rows_by_key["vis_raw"].append(f'<td class="{cell_cls}" style="color:#64748b;">{fc.visibility_raw/1000:.1f}</td>')
-        if show_vvtx:
-            raw = getattr(fc, "vvtx_ifs_m", None)
-            mean = getattr(fc, "vvtx_mean_m", None)
-            low = raw is not None and raw < 1000
-            raw_text = "—" if raw is None else (f"{raw/1000:.3f}" if low else f"{raw/1000:.1f}")
-            watch = getattr(fc, "vvtx_watch", "")
-            note = {"IFS <1 km": "IFS dự báo tầm nhìn dưới 1 km. Chưa xác định nguyên nhân.",
-                    "Ẩm, gió yếu": "Gần bão hòa, gió yếu và IFS có tầm nhìn ≤2 km trong khoảng ±1 giờ.",
-                    "Mưa phùn": "IFS dự báo mưa phùn và nhiều mây thấp."}.get(watch, "")
-            style = ("background:#fee2e2;color:#991b1b" if low else
-                     "background:#fef3c7;color:#92400e" if watch else "color:#94a3b8")
-            rows_by_key["vvtx_watch"].append(
-                f'<td class="{cell_cls}" title="{html.escape(note)}" style="{style};font-size:12px">'
-                f'{html.escape(watch) if watch else "—"}</td>'
-            )
-            raw_style = "background:#fee2e2;color:#991b1b;font-weight:700" if low else "color:#475569"
-            mean_text = "—" if mean is None else f"{mean/1000:.1f}"
-            rows_by_key["vvtx_ifs"].append(
-                f'<td class="{cell_cls}" style="{raw_style}">{raw_text}</td>'
-            )
-            rows_by_key["vvtx_mean"].append(
-                f'<td class="{cell_cls}" title="Ước lượng giới hạn 10 km, có thể bỏ sót tầm nhìn dưới 1 km" '
-                f'style="color:#075985;background:#f0f9ff">{mean_text}</td>'
-            )
         rows_by_key["cloud_total"].append(f'<td class="{cell_cls}">{fc.cloud_cover:.0f}%</td>')
         rows_by_key["cloud_low"].append(f'<td class="{cell_cls}">{fc.cloud_cover_low:.0f}%</td>')
         rows_by_key["cloud_mid"].append(f'<td class="{cell_cls}">{fc.cloud_cover_mid:.0f}%</td>')
@@ -434,8 +416,8 @@ def render_rp5_horizontal_table(
 
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "cloud_base", "cloud_top", "wind", "gust", "vis_raw")
-    if show_vvtx:
-        aviation_rows = ("vis_cal", "vvtx_watch", "vvtx_ifs", "vvtx_mean", *aviation_rows[1:])
+    if any(getattr(fc, "vvtx_site", False) for fc in display_forecasts):
+        aviation_rows = tuple(key for key in aviation_rows if key != "vis_raw")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":
