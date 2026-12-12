@@ -313,6 +313,10 @@ def render_rp5_horizontal_table(
         "rh850": ("Độ ẩm 850 hPa", "%"),
         "press": ("Áp suất", "hPa"),
     }
+    show_vvtx = any(getattr(fc, "vvtx_ifs_m", None) is not None for fc in display_forecasts)
+    if show_vvtx:
+        row_labels["vvtx_ifs"] = ("IFS gốc", "km")
+        row_labels["vvtx_mean"] = ("VVTX thử nghiệm", "km")
     rows_by_key: Dict[str, List[str]] = {}
     for key, (label, unit) in row_labels.items():
         unit_label = f' <span class="rp5-unit">({unit})</span>' if unit else ""
@@ -396,6 +400,20 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_vis_bg(vis_km)};font-weight:600;">{vis_km:.1f}</td>'
         )
         rows_by_key["vis_raw"].append(f'<td class="{cell_cls}" style="color:#64748b;">{fc.visibility_raw/1000:.1f}</td>')
+        if show_vvtx:
+            raw = getattr(fc, "vvtx_ifs_m", None)
+            mean = getattr(fc, "vvtx_mean_m", None)
+            low = raw is not None and raw < 1000
+            raw_text = "—" if raw is None else (f"{raw/1000:.3f}" if low else f"{raw/1000:.1f}")
+            raw_style = "background:#fee2e2;color:#991b1b;font-weight:700" if low else "color:#475569"
+            mean_text = "—" if mean is None else f"{mean/1000:.1f}"
+            rows_by_key["vvtx_ifs"].append(
+                f'<td class="{cell_cls}" style="{raw_style}">{raw_text}</td>'
+            )
+            rows_by_key["vvtx_mean"].append(
+                f'<td class="{cell_cls}" title="Ước lượng giới hạn 10 km, có thể bỏ sót tầm nhìn dưới 1 km" '
+                f'style="color:#075985;background:#f0f9ff">{mean_text}</td>'
+            )
         rows_by_key["cloud_total"].append(f'<td class="{cell_cls}">{fc.cloud_cover:.0f}%</td>')
         rows_by_key["cloud_low"].append(f'<td class="{cell_cls}">{fc.cloud_cover_low:.0f}%</td>')
         rows_by_key["cloud_mid"].append(f'<td class="{cell_cls}">{fc.cloud_cover_mid:.0f}%</td>')
@@ -405,6 +423,8 @@ def render_rp5_horizontal_table(
 
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "cloud_base", "cloud_top", "wind", "gust", "vis_raw")
+    if show_vvtx:
+        aviation_rows += ("vvtx_ifs", "vvtx_mean")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":
