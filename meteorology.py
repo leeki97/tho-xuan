@@ -15,7 +15,6 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 import streamlit as st
-import mos
 
 from airports import (
     AIRPORT_DATABASE,
@@ -25,10 +24,6 @@ from airports import (
     REQUEST_TIMEOUT,
     TIMEZONE,
 )
-
-
-import local_weather
-from visibility_regions import LOCAL_CODES, SUPPORTED as _LOCAL_VIS_CODES, predict as predict_visibility
 
 
 @dataclass
@@ -73,16 +68,6 @@ class HourlyForecast:
     confidence_note: str = ""
     drizzle_risk: bool = False
     wind_unit: str = "kmh"
-    vvtx_site: bool = False
-    vvtx_calibrated: bool = False
-    visibility_station: str = ""
-    station_calibrated: bool = False
-    mos_values: dict | None = None
-    mos_visibility: bool = False
-    mos_source: str = ""
-    temp_source: str = "Best Match"
-    wind_source: str = "Best Match"
-    vis_source: str = "Best Match"
 
 
 def _wind_in_kmh(speed: float, wind_unit: str) -> float:
@@ -1537,7 +1522,7 @@ def calibrate_visibility_and_wind(
     gust_kmh = _wind_in_kmh(fc.wind_gusts_10m, fc.wind_unit)
     no_strong_gust = 1.0 - smooth_weight(gust_kmh, 25.0, 40.0)
     calm_w = night_w * rh_w * no_strong_gust * (1.2 if is_nom_season else 1.0)
-    if calm_w > 0.05 and not fc.mos_values:
+    if calm_w > 0.05:
         blend_factor = min(calm_w, 0.85)
         blended_cap = wind_kmh * (1.0 - blend_factor) + min(wind_kmh, wind_cap_kmh) * blend_factor
         fc.wind_speed_10m = _wind_from_kmh(round(blended_cap, 2), fc.wind_unit)
@@ -1616,7 +1601,6 @@ def process_forecast_models(
     forecasts: List[HourlyForecast],
     wind_unit: str | None = None,
     airport_cfg: Dict[str, Any] | None = None,
-    vvtx_hours: dict | None = None,
 ) -> List[HourlyForecast]:
     cfg = airport_cfg or {"terrain": "delta", "fog_bias_km": 0.0, "wind_cap_kmh": 6.0, "lat": 20.0}
     terrain = cfg.get("terrain", "delta")
@@ -1630,19 +1614,6 @@ def process_forecast_models(
               for i in range(len(forecasts))]
     for fc, trend in zip(forecasts, trends):
         calibrate_visibility_and_wind(fc, cfg, wind_unit, fog_trend=trend)
-        if cfg.get("code") in _LOCAL_VIS_CODES:
-            fc.visibility_station = cfg["code"]
-            fc.vvtx_site = cfg["code"] == "VVTX"
-            estimate = (vvtx_hours or {}).get(parse_local_dt(fc.forecast_time))
-            fc.station_calibrated = estimate is not None
-            fc.vvtx_calibrated = fc.vvtx_site and fc.station_calibrated
-            if estimate is not None:
-                fc.visibility_m = estimate
-                fc.vis_source = "MOS" if fc.mos_visibility else (
-                    "IFS + METAR" if cfg["code"] in LOCAL_CODES else "IFS")
-        elif 0 <= fc.visibility_raw < 5000:
-            fc.visibility_m = min(fc.visibility_m, fc.visibility_raw)
-
 
         fc.precipitation, fc.rain, fc.showers = _filter_trace_rain(
             fc.precipitation, fc.rain, fc.showers, fc.relative_humidity_2m,
@@ -2114,74 +2085,6 @@ def format_trough_latitude_summary(scan_result: Dict[str, Any]) -> str:
 
 
 @st.cache_data(ttl=10800, show_spinner=False)
-def _ifs_bundle(lat: float, lon: float, cycle_key: str, airport_code: str = "VVTX", extended: bool = True) -> tuple:
-    """Lấy riêng IFS cho toàn bộ kỳ dự báo. Ghép theo giờ Việt Nam, không ghép theo chỉ số."""
-    if airport_code not in _LOCAL_VIS_CODES:
-        return {}, {}
-    params = {
-        "latitude": lat, "longitude": lon,
-        "hourly": ",".join(mos.FIELDS if extended else mos.FIELDS[:7]),
-        "timezone": TIMEZONE, "forecast_days": FORECAST_DAYS,
-        "wind_speed_unit": "kmh", "precipitation_unit": "mm", "models": "ecmwf_ifs",
-    }
-    response = requests.get(OPEN_METEO_URL, params=params, timeout=15)
-    response.raise_for_status()
-    data = response.json()
-    units = data["hourly_units"]
-    if (data.get("utc_offset_seconds") != 25200 or units["visibility"] != "m"
-            or units["temperature_2m"] != "°C" or units["dew_point_2m"] != "°C"
-            or units["precipitation"] != "mm" or units["cloud_cover_low"] != "%"
-            or units["wind_speed_10m"] not in ("km/h", "m/s")):
-        return {}, {}
-    h = data["hourly"]
-    # Tra theo thời gian thực để không nối nhầm hai mốc khi API thiếu giờ.
-    raw_by_hour = {}
-    for stamp, value in zip(h["time"], h["visibility"]):
-        try:
-            raw_by_hour[parse_local_dt(stamp)] = float(value)
-        except (TypeError, ValueError, AttributeError):
-            continue
-    hours, corrections = {}, {}
-    for i, stamp in enumerate(h["time"]):
-        try:
-            dt = parse_local_dt(stamp)
-            if extended:
-                try:
-                    predicted = mos.applied(airport_code,dt,h,i,units)
-                    if predicted:
-                        corrections[dt] = predicted
-                        if mos.use_mos_visibility(airport_code):
-                            hours[dt] = predicted["vis"]
-                            continue
-                except (ValueError, TypeError, KeyError, IndexError, OSError, ArithmeticError):
-                    pass
-            raw = float(h["visibility"][i])
-            if not math.isfinite(raw) or raw < 0:
-                continue
-            if raw <= 1000:
-                hours[dt] = raw
-                if raw < 1000:
-                    continue
-            inputs = dict(
-                time_vn=dt, visibility_m=raw, temperature_c=h["temperature_2m"][i],
-                dewpoint_c=h["dew_point_2m"][i], low_cloud_pct=h["cloud_cover_low"][i],
-                wind_speed=h["wind_speed_10m"][i], wind_unit=units["wind_speed_10m"],
-                precipitation_mm=h["precipitation"][i],
-            )
-            hours[dt] = predict_visibility(
-                airport_code, [raw_by_hour.get(dt + timedelta(hours=k)) for k in (-1, 1)],
-                **inputs,
-            )
-        except (IndexError, KeyError, TypeError, ValueError, AttributeError, OverflowError):
-            continue
-    return hours, corrections
-
-
-def _vvtx_ifs_hours(lat: float, lon: float, cycle_key: str, airport_code: str = "VVTX") -> dict:
-    return _ifs_bundle(lat,lon,cycle_key,airport_code)[0]
-
-
-@st.cache_data(ttl=10800, show_spinner=False)
 def get_processed_airport_forecasts(
     lat: float,
     lon: float,
@@ -2189,8 +2092,6 @@ def get_processed_airport_forecasts(
     api_wind_unit: str,
     current_cycle: str,
 ) -> tuple[List[HourlyForecast], str]:
-    if airport_code == "VVPK":
-        airport_code = "VVPL"
     airport_cfg = dict(
         next(
             (cfg for cfg in AIRPORT_DATABASE.values() if cfg.get("code") == airport_code),
@@ -2212,45 +2113,7 @@ def get_processed_airport_forecasts(
     if not raw_data or "hourly" not in raw_data:
         return [], current_cycle
 
-    sources = {}
-    if airport_code not in _LOCAL_VIS_CODES:
-        try:
-            response = requests.get(OPEN_METEO_URL, params={
-                "latitude": lat, "longitude": lon, "timezone": TIMEZONE,
-                "forecast_days": FORECAST_DAYS, "wind_speed_unit": "kmh",
-                "hourly": local_weather.FIELDS, "models": ",".join(local_weather.MODELS),
-            }, timeout=15)
-            response.raise_for_status()
-            raw_data, sources = local_weather.merge_local(raw_data, response.json())
-        except (requests.RequestException, ValueError, TypeError, KeyError, IndexError, AttributeError):
-            # Giữ nguyên Best Match nếu nguồn bổ sung lỗi.
-            pass
     parsed = parse_forecasts(raw_data)
-    hours, corrections = {}, {}
-    if airport_code in _LOCAL_VIS_CODES:
-        for extended in (True, False):
-            try:
-                hours, corrections = _ifs_bundle(lat,lon,current_cycle+"-local1",airport_code,extended)
-                if hours:
-                    break
-            except (requests.RequestException, KeyError, ValueError, TypeError, ImportError, AttributeError):
-                continue
-    for fc in parsed:
-        if fc.forecast_time in sources:
-            fc.temp_source, fc.wind_source, fc.vis_source = sources[fc.forecast_time]
-        result = corrections.get(parse_local_dt(fc.forecast_time))
-        if not result:
-            continue
-        fc.mos_source = mos.station(airport_code)
-        fc.temp_source = fc.wind_source = "MOS"
-        fc.mos_values = result
-        fc.mos_visibility = mos.use_mos_visibility(airport_code)
-        fc.temperature_2m = result["t"]
-        fc.dew_point_2m = result["td"]
-        fc.relative_humidity_2m = result["rh"]
-        fc.wind_speed_10m = result["wind"]
-        fc.wind_gusts_10m = max(fc.wind_speed_10m,fc.wind_gusts_10m)
-        fc.wind_direction_10m = result["deg"]
-    processed = process_forecast_models(parsed, airport_cfg=airport_cfg, vvtx_hours=hours)
+    processed = process_forecast_models(parsed, airport_cfg=airport_cfg)
     fetched_at = str(raw_data.get("_fetched_at", current_cycle))
     return [convert_forecast_wind(fc, api_wind_unit) for fc in processed], fetched_at
