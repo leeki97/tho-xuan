@@ -35,6 +35,7 @@ from meteorology import (
     wind_deg_to_dir,
 )
 from saved_weather import station_key
+from visibility_context import adjust_visibility
 from ui.charts_tables import (
     enable_horizontal_drag_scroll,
     filter_forecasts_by_day_24h,
@@ -218,7 +219,10 @@ except SourceError as exc:
     st.stop()
 
 _refresh_when_newer(run.captured_at)
-all_forecasts = [convert_forecast_wind(fc, api_wind_unit) for fc in run.data]
+all_forecasts = [
+    convert_forecast_wind(fc, api_wind_unit)
+    for fc in adjust_visibility(run.data, airport_cfg)
+]
 if not all_forecasts:
     st.warning("Không có dữ liệu dự báo hợp lệ.")
     st.stop()
