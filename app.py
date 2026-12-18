@@ -195,6 +195,17 @@ def _fetch_station(series: str):
     return _read_station(url, series, key)
 
 
+@st.fragment(run_every="5m")
+def _refresh_when_newer(displayed_at: datetime | None) -> None:
+    """Cập nhật trang đang mở khi có bản hợp lệ mới cho sân bay đang chọn."""
+    try:
+        latest = resolve(name, datetime.now(ZoneInfo(TIMEZONE)), _fetch_station)
+    except SourceError:
+        return
+    if displayed_at is None or latest.captured_at > displayed_at:
+        st.rerun()
+
+
 try:
     with st.spinner(f"Đang tải và xử lý dữ liệu khí tượng cho {selected_airport}..."):
         run = resolve(name, now_vn, _fetch_station)
@@ -203,8 +214,10 @@ except SourceError as exc:
     if st.button("Thử lại"):
         _read_station.clear(url, name, key)
         st.rerun()
+    _refresh_when_newer(None)
     st.stop()
 
+_refresh_when_newer(run.captured_at)
 all_forecasts = [convert_forecast_wind(fc, api_wind_unit) for fc in run.data]
 if not all_forecasts:
     st.warning("Không có dữ liệu dự báo hợp lệ.")
