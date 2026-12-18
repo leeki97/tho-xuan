@@ -283,11 +283,18 @@ m1.metric(
     f"Điểm sương {current_fc.dew_point_2m:.1f}°C",
     delta_color="off",
 )
+current_visibility = current_fc.visibility_m
+calibrated = current_fc.station_calibrated or current_fc.vvtx_calibrated
+if current_visibility is None:
+    visibility_label = "—"
+elif calibrated and current_visibility >= 10000:
+    visibility_label = "≥10 km"
+elif current_visibility < 1000:
+    visibility_label = f"{current_visibility:.0f} m"
+else:
+    visibility_label = f"{current_visibility / 1000:.1f} km"
 m2.metric(
-    "Tầm nhìn",
-    ("≥10 km" if (getattr(current_fc, "station_calibrated", False) or getattr(current_fc, "vvtx_calibrated", False)) and current_fc.visibility_m >= 10000
-     else f"{current_fc.visibility_m:.0f} m" if current_fc.visibility_m < 1000
-     else f"{current_fc.visibility_m / 1000:.1f} km"),
+    "Tầm nhìn", visibility_label,
     f"Giờ {parse_local_dt(current_fc.forecast_time):%H:%M}",
     delta_color="off",
 )
@@ -455,7 +462,7 @@ df_export = pd.DataFrame([
         f"dinh_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_top_ft, cloud_unit),
         "dang_may_goi_y": fc.cloud_type_hint,
         "canh_bao_doi_luu": fc.convection_alert,
-        "tam_nhin_hieu_chinh_km": round(fc.visibility_m / 1000.0, 2),
+        "tam_nhin_hieu_chinh_km": round(fc.visibility_m / 1000.0, 2) if fc.visibility_m is not None else None,
         f"gio_{wind_unit_label}": fc.wind_speed_10m,
         f"gio_giat_{wind_unit_label}": fc.wind_gusts_10m,
     }

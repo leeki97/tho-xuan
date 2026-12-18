@@ -41,8 +41,8 @@ class HourlyForecast:
     cloud_cover_low: float
     cloud_cover_mid: float
     cloud_cover_high: float
-    visibility_raw: float
-    visibility_m: float
+    visibility_raw: float | None
+    visibility_m: float | None
     surface_pressure: float
     cape: float
     wind_speed_10m: float
@@ -68,6 +68,16 @@ class HourlyForecast:
     confidence_note: str = ""
     drizzle_risk: bool = False
     wind_unit: str = "kmh"
+    vvtx_site: bool = False
+    vvtx_calibrated: bool = False
+    visibility_station: str = ""
+    station_calibrated: bool = False
+    mos_values: dict | None = None
+    mos_visibility: bool = False
+    mos_source: str = ""
+    temp_source: str = "Best Match"
+    wind_source: str = "Best Match"
+    vis_source: str = "Best Match"
 
 
 def _wind_in_kmh(speed: float, wind_unit: str) -> float:
@@ -232,7 +242,7 @@ def wind_deg_to_dir(deg: float) -> str:
 
 
 def _fog_or_mist_code(fc: HourlyForecast, lat: float | None = None) -> str | None:
-    if fc.visibility_m > 5000.0:
+    if fc.visibility_m is None or fc.visibility_m > 5000.0:
         return None
     model_fog = fc.weather_code in (45, 48)
     model_drizzle = fc.weather_code in (51, 53, 55, 56, 57)
@@ -268,7 +278,10 @@ def detect_drizzle_condition(
 
     spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
     base_m = fc.estimated_cloud_base_ft * 0.3048
-    vis_km = (fc.visibility_m if visibility_m is None else visibility_m) / 1000.0
+    distance = fc.visibility_m if visibility_m is None else visibility_m
+    if distance is None:
+        return False, ""
+    vis_km = distance / 1000.0
     dt = parse_local_dt(fc.forecast_time)
 
     is_north_central = lat is None or lat >= 17.5
@@ -996,7 +1009,7 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
     rains = [max(fc.precipitation, fc.rain, fc.showers) for fc in slice_forecasts]
     pops = [fc.pop_calibrated for fc in slice_forecasts]
     thunders = [fc.thunder_probability for fc in slice_forecasts]
-    vis_km_list = [fc.visibility_m / 1000.0 for fc in slice_forecasts]
+    vis_km_list = [fc.visibility_m / 1000.0 for fc in slice_forecasts if fc.visibility_m is not None]
 
     rainy_slots: List[str] = []
     drizzle_slots: List[str] = []
@@ -1009,7 +1022,7 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
         dt = parse_local_dt(fc.forecast_time)
         rain_val = max(fc.precipitation, fc.rain, fc.showers)
         has_rain = rain_val > 0.0
-        vis_km = fc.visibility_m / 1000.0
+        vis_km = None if fc.visibility_m is None else fc.visibility_m / 1000.0
         is_dz = getattr(fc, "drizzle_risk", False) or detect_drizzle_condition(fc, lat)[0]
 
         if fc.cloud_type_hint:
@@ -1028,7 +1041,7 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
                 f"{dt.strftime('%d/%m %H:%M')} (dông {fc.thunder_probability:.0f}%, mưa {rain_val:.1f}mm, PoP {fc.pop_calibrated:.0f}%)"
             )
 
-        if vis_km < 6.0:
+        if vis_km is not None and vis_km < 6.0:
             fog_tag = " - mù/sương" if is_mist_or_fog_condition(fc, lat) else ""
             low_vis_candidates.append((vis_km, f"{dt.strftime('%d/%m %H:%M')} ({vis_km:.1f}km{fog_tag})"))
 
@@ -1053,8 +1066,8 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
         "rainy_slots": rainy_slots,
         "drizzle_slots": drizzle_slots,
         "conv_dry_slots": conv_dry_slots,
-        "min_vis_km": min(vis_km_list),
-        "avg_vis_km": sum(vis_km_list) / len(vis_km_list),
+        "min_vis_km": min(vis_km_list, default=None),
+        "avg_vis_km": sum(vis_km_list) / len(vis_km_list) if vis_km_list else None,
         "low_vis_slots": low_vis_slots,
         "cloud_hints": top_clouds[:3],
         "conv_alerts": conv_alerts[:3],
@@ -1131,7 +1144,9 @@ def generate_synoptic_outlook(
         f"biên độ <b>{td['amp_temp']:.1f}°C</b>)."
     )
 
-    if td["low_vis_slots"]:
+    if td["min_vis_km"] is None:
+        td_vis_line = "• <b>Tầm nhìn:</b> Thiếu số liệu."
+    elif td["low_vis_slots"]:
         vis_preview = ", ".join(td["low_vis_slots"][:4])
         more_vis = f" (+{len(td['low_vis_slots']) - 4} mốc)" if len(td["low_vis_slots"]) > 4 else ""
         td_vis_line = (
@@ -1166,7 +1181,7 @@ def generate_synoptic_outlook(
         dt = parse_local_dt(fc.forecast_time)
         day_str = dt.strftime("%d/%m")
         rain_val = max(fc.precipitation, fc.rain, fc.showers)
-        vis_km = fc.visibility_m / 1000.0
+        vis_km = None if fc.visibility_m is None else fc.visibility_m / 1000.0
         is_dz = getattr(fc, "drizzle_risk", False) or detect_drizzle_condition(fc, lat)[0]
 
         b = daily_summary.setdefault(
@@ -1185,7 +1200,8 @@ def generate_synoptic_outlook(
         b["pops"].append(fc.pop_calibrated)
         b["thunders"].append(fc.thunder_probability)
         b["rains"].append(rain_val)
-        b["min_vis_km"] = min(b["min_vis_km"], vis_km)
+        if vis_km is not None:
+            b["min_vis_km"] = min(b["min_vis_km"], vis_km)
 
         if fc.pop_calibrated >= 45 or rain_val >= 0.5:
             b["rain_hours"].append(f"{dt.strftime('%H:%M')} ({rain_val:.1f}mm)")
@@ -1194,7 +1210,7 @@ def generate_synoptic_outlook(
         elif fc.thunder_probability >= 35:
             b["dry_thunder_hours"].append(f"{dt.strftime('%H:%M')} (dông {fc.thunder_probability:.0f}%, mưa {rain_val:.1f}mm)")
 
-        if vis_km < 6.0:
+        if vis_km is not None and vis_km < 6.0:
             fog_tag = " - mù/sương" if is_mist_or_fog_condition(fc, lat) else ""
             b["low_vis_items"].append((vis_km, f"{dt.strftime('%H:%M')} ({vis_km:.1f}km{fog_tag})"))
 
@@ -1255,7 +1271,9 @@ def generate_synoptic_outlook(
         f"biên độ lớn nhất <b>{hor_d['amp_temp']:.1f}°C</b>)."
     )
 
-    if low_vis_day_notes:
+    if hor_d["min_vis_km"] is None:
+        d10_vis_line = "• <b>Tầm nhìn:</b> Thiếu số liệu."
+    elif low_vis_day_notes:
         d10_vis_line = (
             f"• <b>Tầm nhìn:</b> Trung bình ~<b>{hor_d['avg_vis_km']:.1f} km</b>, thấp nhất ~<b>{hor_d['min_vis_km']:.1f} km</b> — "
             f"các ngày giảm tầm nhìn:\n" + "\n".join(low_vis_day_notes[:5])
