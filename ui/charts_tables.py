@@ -213,7 +213,9 @@ def get_pop_bg(pop: float) -> str:
     return "#ffffff; color:#64748b;"
 
 
-def get_vis_bg(vis_km: float) -> str:
+def get_vis_bg(vis_km: float | None) -> str:
+    if vis_km is None:
+        return "#f1f5f9"
     if vis_km < 0.8:
         return "#fecaca; font-weight:700; color:#7f1d1d;"
     if vis_km < 1.6:
@@ -266,9 +268,9 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
             nums = [f"{fc.pop_calibrated:.0f}", f"{fc.thunder_probability:.0f}",
                     f"{rain:.1f}", f"{fc.relative_humidity_850hPa:.0f}"]
         else:
-            km = fc.visibility_m / 1000
-            vis = f"{km:.3f}".rstrip("0").rstrip(".") if km < 1 else f"{km:.1f}"
-            if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) and km >= 10:
+            km = None if fc.visibility_m is None else fc.visibility_m / 1000
+            vis = "—" if km is None else (f"{km:.3f}".rstrip("0").rstrip(".") if km < 1 else f"{km:.1f}")
+            if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) and km is not None and km >= 10:
                 vis = "≥10"
             nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
                     f"{convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit):.0f}",
@@ -378,7 +380,7 @@ def render_rp5_horizontal_table(
         cell_cls = f"{sep_cls}{past_cls}".strip()
 
         rain_val = max(fc.precipitation, fc.rain, fc.showers)
-        vis_km = fc.visibility_m / 1000.0
+        vis_km = None if fc.visibility_m is None else fc.visibility_m / 1000.0
         wind_dir = wind_deg_to_dir(fc.wind_direction_10m)
 
         if cloud_unit == "ft":
@@ -437,22 +439,23 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_gust_bg(fc.wind_gusts_10m, wind_unit_text)}">{fc.wind_gusts_10m:{fmt_wind}}</td>'
         )
         rows_by_key["rh"].append(f'<td class="{cell_cls}">{fc.relative_humidity_2m:.0f}%</td>')
-        vis_text = f"{vis_km:.1f}"
+        vis_text = "—" if vis_km is None else f"{vis_km:.1f}"
         source = html.escape(getattr(fc, "vis_source", "Best Match"))
         if getattr(fc, "station_calibrated", False):
             source += " · tại trạm · giới hạn 10 km"
             if getattr(fc, "vvtx_site", False):
                 source += " · ngày 6–10 chưa kiểm định"
-            if fc.visibility_m >= 10000:
+            if vis_km is not None and vis_km >= 10:
                 vis_text = "≥10"
         else:
             source += " · công thức SANBAY tại chỗ"
-        if vis_km < 1:
+        if vis_km is not None and vis_km < 1:
             vis_text = f"{vis_km:.3f}".rstrip("0").rstrip(".")
         rows_by_key["vis_cal"].append(
             f'<td class="{cell_cls}" title="{source}" style="background:{get_vis_bg(vis_km)};font-weight:600;">{vis_text}</td>'
         )
-        rows_by_key["vis_raw"].append(f'<td class="{cell_cls}" style="color:#64748b;">{fc.visibility_raw/1000:.1f}</td>')
+        vis_raw_text = "—" if fc.visibility_raw is None else f"{fc.visibility_raw / 1000:.1f}"
+        rows_by_key["vis_raw"].append(f'<td class="{cell_cls}" style="color:#64748b;">{vis_raw_text}</td>')
         rows_by_key["cloud_total"].append(f'<td class="{cell_cls}">{fc.cloud_cover:.0f}%</td>')
         rows_by_key["cloud_low"].append(f'<td class="{cell_cls}">{fc.cloud_cover_low:.0f}%</td>')
         rows_by_key["cloud_mid"].append(f'<td class="{cell_cls}">{fc.cloud_cover_mid:.0f}%</td>')
@@ -606,7 +609,7 @@ function add(tag,attrs,txt="",parent=svg){
  for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
  el.textContent=txt;parent.appendChild(el);return el;
 }
-const values=series.flatMap(s=>s.values);
+const values=series.flatMap(s=>s.values).filter(v=>v!==null);
 const min=unit==="°C"?Math.min(...values):0,max=Math.max(...values);
 const range=Math.max(max-min,unit==="mm" ? .1 : 1);
 const power=10**Math.floor(Math.log10(range/4));
@@ -622,7 +625,7 @@ function select(i){
  for(const s of series){
   const v=s.values[selected],span=document.createElement("span");
   span.textContent=s.strings[selected];span.style.color=s.ink;span.title=s.name;readings.append(span);
-  add("circle",{cx:x,cy:y(v),r:5.4,fill:s.color,stroke:"white","stroke-width":2},"",cursor);
+  if(v!==null)add("circle",{cx:x,cy:y(v),r:5.4,fill:s.color,stroke:"white","stroke-width":2},"",cursor);
  }
  svg.setAttribute("aria-valuenow",selected);
  svg.setAttribute("aria-valuetext",stamp.textContent+" "+series.map(s=>s.name+" "+s.strings[selected]).join(", "));
@@ -643,7 +646,7 @@ function draw(){
  }
  for(const s of series){
   if(bars)s.values.forEach((v,i)=>add("rect",{x:xs[i]-dx*.37,y:y(v),width:Math.max(.65,dx*.74),height:Math.max(0,bottom-y(v)),fill:s.color}));
-  else add("path",{d:s.values.map((v,i)=>(i&&times[i].offset-times[i-1].offset<=1?"L":"M")+xs[i]+","+y(v)).join(" "),
+  else add("path",{d:s.values.map((v,i)=>v===null?"":(i&&s.values[i-1]!==null&&times[i].offset-times[i-1].offset<=1?"L":"M")+xs[i]+","+y(v)).join(" "),
     fill:"none",stroke:s.color,"stroke-width":2.45,"stroke-linejoin":"round","stroke-dasharray":s.dash?"6 4":"none"});
  }
  cursor=add("g",{});select(selected);
@@ -682,7 +685,8 @@ def render_aviation_charts(
             series = [(dt, fc) for dt, fc in series if dt.strftime("%d/%m/%Y") == chosen]
 
     hours = [dt for dt, _ in series]
-    vis = [float(fc.visibility_m) / 1000 for _, fc in series]
+    vis = [None if fc.visibility_m is None else fc.visibility_m / 1000 for _, fc in series]
+    visibility_values = [(value, i) for i, value in enumerate(vis) if value is not None]
     rain = [max(fc.precipitation, fc.rain, fc.showers) for _, fc in series]
     temp = [fc.temperature_2m for _, fc in series]
     dew = [fc.dew_point_2m for _, fc in series]
@@ -697,6 +701,8 @@ def render_aviation_charts(
             ticks = [0, 6, 12, 18, 23]
 
         def reading(i, v):
+            if v is None:
+                return "—"
             if unit == "km":
                 if v < 1:
                     return f"{v * 1000:.0f} m"
@@ -711,7 +717,7 @@ def render_aviation_charts(
             labels=[dt.strftime("%d/%m") if multi and len(days)>4 else
                     dt.strftime("%Hh %d/%m") if multi else dt.strftime("%Hh") for dt in hours],
             ticks=ticks, unit=unit, bars=bars,
-            initial=vis.index(min(vis)) if unit=="km" else rain.index(max(rain)) if bars else 0,
+            initial=min(visibility_values)[1] if unit=="km" else rain.index(max(rain)) if bars else 0,
             series=[dict(name=name, values=values, strings=[reading(i,v) for i,v in enumerate(values)],
                          color=color, dash=dash=="dash",
                          ink={"#dc592b":"#ab3d12","#3473cb":"#205da7","#3485d2":"#185793"}.get(color, "#09675d"))
@@ -726,12 +732,16 @@ def render_aviation_charts(
 
     visibility, rainfall, temperature = st.tabs(["Tầm nhìn", "Mưa", "Nhiệt độ"])
     with visibility:
-        low = vis.index(min(vis))
-        value = f"{vis[low]*1000:.0f} m" if vis[low]<1 else f"{vis[low]:.2f}".rstrip("0").rstrip(".")+" km"
-        if vis[low] >= 10 and all((getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) for _, fc in series):
-            value = "≥10 km"
-        stat("Thấp nhất", value, when(low))
-        plot([("Tầm nhìn", vis, "#098078", "solid")], "km")
+        if visibility_values:
+            lowest, low = min(visibility_values)
+            value = f"{lowest * 1000:.0f} m" if lowest < 1 else f"{lowest:.2f}".rstrip("0").rstrip(".") + " km"
+            if lowest >= 10 and all(series[i][1].station_calibrated or series[i][1].vvtx_calibrated
+                                    for _, i in visibility_values):
+                value = "≥10 km"
+            stat("Thấp nhất", value, when(low))
+            plot([("Tầm nhìn", vis, "#098078", "solid")], "km")
+        else:
+            st.info("Thiếu số liệu tầm nhìn.")
     with rainfall:
         peak = rain.index(max(rain))
         stat("Tổng mưa", f"{sum(rain):.2f}".rstrip("0").rstrip(".")+" mm",
