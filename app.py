@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import os
+from math import floor
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -23,7 +24,7 @@ from history_store import (
     init_history_db,
     save_forecast_snapshots_once_per_hour,
 )
-from central import Repository, SourceError, resolve
+from central import Repository, SourceError, resolve, run_revision
 from meteorology import (
     convert_cloud_ft,
     convert_forecast_wind,
@@ -35,7 +36,7 @@ from meteorology import (
     wind_deg_to_dir,
 )
 from saved_weather import station_key
-from visibility_context import adjust_visibility
+from canonical_forecast import canonical_rows, ceiling_ft, risk_label, visibility_km_text, forecast_window
 from ui.charts_tables import (
     enable_horizontal_drag_scroll,
     filter_forecasts_by_day_24h,
@@ -101,7 +102,7 @@ if st.session_state["page_section"] == "intro":
         st.markdown(
             """
             <div class="hero-card">
-                <div class="hero-badge">✈️ HỆ THỐNG KHÍ TƯỢNG HÀNG KHÔNG VIỆT NAM • v4.41.0</div>
+                <div class="hero-badge">✈️ HỆ THỐNG KHÍ TƯỢNG HÀNG KHÔNG VIỆT NAM • SANBAY đồng bộ</div>
                 <div class="hero-heading">Dự báo thời tiết sân bay</div>
                 <p class="hero-subtext">
                     Cung cấp bản tin dự báo chi tiết từng giờ về mưa, dông đối lưu, tầm nhìn,
@@ -197,13 +198,15 @@ def _fetch_station(series: str):
 
 
 @st.fragment(run_every="5m")
-def _refresh_when_newer(displayed_at: datetime | None) -> None:
+def _refresh_when_newer(displayed_at: datetime | None, displayed_revision: str = "") -> None:
     """Cập nhật trang đang mở khi có bản hợp lệ mới cho sân bay đang chọn."""
     try:
         latest = resolve(name, datetime.now(ZoneInfo(TIMEZONE)), _fetch_station)
     except SourceError:
         return
-    if displayed_at is None or latest.captured_at > displayed_at:
+    if displayed_at is None or latest.captured_at > displayed_at or (
+            not latest.local and latest.captured_at == displayed_at
+            and run_revision(name, latest) != displayed_revision):
         st.rerun()
 
 
@@ -218,11 +221,9 @@ except SourceError as exc:
     _refresh_when_newer(None)
     st.stop()
 
-_refresh_when_newer(run.captured_at)
-all_forecasts = [
-    convert_forecast_wind(fc, api_wind_unit)
-    for fc in adjust_visibility(run.data, airport_cfg)
-]
+revision = run_revision(name, run)
+_refresh_when_newer(run.captured_at, revision)
+all_forecasts = canonical_rows(run.data, api_wind_unit, convert_forecast_wind)
 if not all_forecasts:
     st.warning("Không có dữ liệu dự báo hợp lệ.")
     st.stop()
@@ -237,10 +238,15 @@ save_forecast_snapshots_once_per_hour(
 
 st.caption(
     f"🕒 Bản dự báo SANBAY DATA lúc **{run.captured_at:%H:%M %d/%m/%Y}** (UTC+7) "
-    "• *Chân/đỉnh mây là ước lượng mô hình NWP, không thay thế METAR/AWOS*"
+    f"• Cùng kết quả SANBAY · mã bản {revision[:12]} · Không hiệu chỉnh lần hai. "
+    "Chân/đỉnh mây và trần BKN/OVC là ước tính; không thay thế METAR/AWOS."
 )
 if run.message:
     st.caption(run.message)
+if st.button("Tải lại bản dự báo từ SANBAY", key="refresh_canonical_run"):
+    _read_station.clear(url, name, key)
+    st.rerun()
+st.caption("Số liệu dự báo từ giờ hiện tại dùng bản kho chung. Giờ đã qua là lịch sử cục bộ; có thể khác SANBAY.")
 
 mos_count = sum(bool(getattr(fc, "mos_values", None)) for fc in all_forecasts)
 if mos_count:
@@ -265,16 +271,14 @@ today_24h_forecasts = get_seamless_24h_forecasts(
     now_dt=now_vn,
     live_forecasts=all_forecasts,
 )
-later_forecasts = [
-    fc for fc in all_forecasts if parse_local_dt(fc.forecast_time).strftime("%Y-%m-%d") > today_str
-]
-combined_forecasts = (today_24h_forecasts + later_forecasts)[:horizon_hours]
-filtered_forecasts = combined_forecasts if combined_forecasts else all_forecasts[:horizon_hours]
-
-near_now = [
-    fc for fc in filtered_forecasts if parse_local_dt(fc.forecast_time) >= (now_vn - timedelta(hours=1))
-]
-current_fc = near_now[0] if near_now else filtered_forecasts[0]
+current_hour = now_vn.replace(minute=0, second=0, microsecond=0)
+prior_today = [fc for fc in today_24h_forecasts if parse_local_dt(fc.forecast_time) < current_hour]
+future = forecast_window(all_forecasts, now_vn, horizon_hours, parse_local_dt)
+filtered_forecasts = prior_today + future
+if not filtered_forecasts:
+    st.warning("Không có giờ dự báo trong thời hạn đã chọn.")
+    st.stop()
+current_fc = future[0] if future else filtered_forecasts[-1]
 
 wind_fmt = f"{current_fc.wind_speed_10m:.1f}" if wind_unit_label == "m/s" else f"{current_fc.wind_speed_10m:.0f}"
 gust_fmt = f"{current_fc.wind_gusts_10m:.1f}" if wind_unit_label == "m/s" else f"{current_fc.wind_gusts_10m:.0f}"
@@ -287,27 +291,21 @@ m1.metric(
     f"Điểm sương {current_fc.dew_point_2m:.1f}°C",
     delta_color="off",
 )
-current_visibility = current_fc.visibility_m
-calibrated = current_fc.station_calibrated or current_fc.vvtx_calibrated
-if current_visibility is None:
-    visibility_label = "—"
-elif calibrated and current_visibility >= 10000:
-    visibility_label = "≥10 km"
-elif current_visibility < 1000:
-    visibility_label = f"{current_visibility:.0f} m"
-else:
-    visibility_label = f"{current_visibility / 1000:.1f} km"
+vtext = visibility_km_text(current_fc)
+visibility_label = (f"{floor(current_fc.visibility_m)} m" if current_fc.visibility_m is not None and current_fc.visibility_m < 1000 else vtext + " km") if vtext != "—" else "—"
 m2.metric(
     "Tầm nhìn", visibility_label,
     f"Giờ {parse_local_dt(current_fc.forecast_time):%H:%M}",
     delta_color="off",
 )
+ceiling = ceiling_ft(current_fc, airport_code)
 m3.metric(
-    "Chân mây",
-    format_cloud_height(current_fc.estimated_cloud_base_ft, cloud_unit),
-    f"Đỉnh {format_cloud_height(current_fc.estimated_cloud_top_ft, cloud_unit)}",
+    "Trần mây BKN/OVC",
+    "—" if ceiling is None else f"{ceiling:.0f} ft AGL",
+    ("Chân mây —" if current_fc.estimated_cloud_base_ft is None else f"Chân mây {format_cloud_height(current_fc.estimated_cloud_base_ft, cloud_unit)}"),
     delta_color="off",
 )
+
 m4.metric(
     "Gió 10m",
     f"{wind_deg_to_dir(current_fc.wind_direction_10m)} {wind_fmt} {wind_unit_label}",
@@ -380,7 +378,7 @@ else:
 
     try:
         day_part, month_part = [int(x) for x in selected_day_24h.split("/")]
-        iso_day_str = f"{now_vn.year:04d}-{month_part:02d}-{day_part:02d}"
+        iso_day_str = next((parse_local_dt(fc.forecast_time).strftime("%Y-%m-%d") for fc in filtered_forecasts if parse_local_dt(fc.forecast_time).strftime("%d/%m") == selected_day_24h), f"{now_vn.year:04d}-{month_part:02d}-{day_part:02d}")
         day_seamless = get_seamless_24h_forecasts(
             airport_code=airport_code,
             wind_unit=api_wind_unit,
@@ -421,6 +419,7 @@ st.markdown(
         selected_day=selected_day_24h,
         reference_now=now_vn,
         show_past_hours=st.session_state["show_past_hours"],
+        airport_code=airport_code,
     ),
     unsafe_allow_html=True,
 )
@@ -444,7 +443,8 @@ if mos_count:
             for key, title in [("wet","Mưa"),("dz","Mưa phùn"),("ts","Dông"),("bkn","BKN/OVC")]:
                 row[title+" (%)"] = round(100*values[key],1) if key in values else None
             for key,title in [("base","Chân mây"),("ceiling","Trần BKN/OVC")]:
-                row[f"{title} ({cloud_unit})"] = round(convert_cloud_ft(values[key],cloud_unit)) if key in values else None
+                value = ceiling_ft(fc, airport_code) if key == "ceiling" else values.get(key)
+                row[f"{title} ({cloud_unit})"] = round(convert_cloud_ft(value,cloud_unit)) if value is not None else None
             mos_rows.append(row)
         st.dataframe(pd.DataFrame(mos_rows), hide_index=True, use_container_width=True)
 
@@ -462,11 +462,17 @@ df_export = pd.DataFrame([
         "pop_hieu_chinh_pct": fc.pop_calibrated,
         "nguy_co_dong_pct": fc.thunder_probability,
         "luong_mua_mm": max(fc.precipitation, fc.rain, fc.showers),
-        f"chan_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit),
-        f"dinh_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_top_ft, cloud_unit),
+        f"chan_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit) if fc.estimated_cloud_base_ft is not None else None,
+        f"dinh_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_top_ft, cloud_unit) if fc.estimated_cloud_top_ft is not None else None,
         "dang_may_goi_y": fc.cloud_type_hint,
         "canh_bao_doi_luu": fc.convection_alert,
-        "tam_nhin_hieu_chinh_km": round(fc.visibility_m / 1000.0, 2) if fc.visibility_m is not None else None,
+        "tam_nhin_hieu_chinh_m": fc.visibility_m,
+        "tam_nhin_hieu_chinh_km": fc.visibility_m / 1000.0 if fc.visibility_m is not None else None,
+        "tran_may_bkn_ovc_ft_agl": ceiling_ft(fc, airport_code),
+        "fog_tin_hieu_duoi_3000m": risk_label(fc, "visibility_3km_signal"),
+        "fog_tin_hieu_duoi_1000m": risk_label(fc, "visibility_1km_signal"),
+        "fog_tin_hieu_tran_may_duoi_3000ft": risk_label(fc, "ceiling_3000ft_signal"),
+        "fog_tin_hieu_tran_may_duoi_1000ft": risk_label(fc, "ceiling_1000ft_signal"),
         f"gio_{wind_unit_label}": fc.wind_speed_10m,
         f"gio_giat_{wind_unit_label}": fc.wind_gusts_10m,
     }
@@ -487,3 +493,4 @@ st.download_button(
     mime="text/csv",
     use_container_width=True,
 )
+

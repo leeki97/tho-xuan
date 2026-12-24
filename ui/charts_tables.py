@@ -2,6 +2,7 @@
 """Bảng số liệu từng giờ, kéo chuột ngang và biểu đồ khí tượng hàng không."""
 
 from __future__ import annotations
+from canonical_forecast import ceiling_ft, risk_label, visibility_km_text
 
 import html
 import json
@@ -255,12 +256,12 @@ def get_ceiling_bg(base_ft: float | None) -> str:
     return "#f8fafc; color:#0f172a;"
 
 
-def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_unit, group_filter):
+def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_unit, group_filter, airport_code):
     """Danh sách dọc. Dùng cùng các ô dữ liệu đã định dạng của bảng rộng."""
     rain_mode = group_filter == "Mưa & Dông"
     cloud_mode = group_filter == "Mây, Tầm nhìn & Gió"
     titles = ("Giờ", "Mưa|%", "Dông|%", "Mưa|mm", "Ẩm 850|%") if rain_mode else (
-        "Giờ", "Tầm nhìn|km", f"Chân mây|{cloud_unit}", f"Gió|{wind_unit}",
+        "Giờ", "Tầm nhìn|km", "Trần mây|ft AGL", f"Gió|{wind_unit}",
         f"Giật|{wind_unit}" if cloud_mode else "Mưa|mm")
     headings = "".join(f'<span>{t.partition("|")[0]}<small>{t.partition("|")[2]}</small></span>' for t in titles)
     parts = ['<div class="sb-list">']
@@ -282,11 +283,9 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
                     f"{rain:.1f}", f"{fc.relative_humidity_850hPa:.0f}"]
         else:
             km = None if fc.visibility_m is None else fc.visibility_m / 1000
-            vis = "—" if km is None else (f"{km:.3f}".rstrip("0").rstrip(".") if km < 1 else f"{km:.1f}")
-            if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) and km is not None and km >= 10:
-                vis = "≥10"
-            base_ft = _cloud_ft_or_none(fc.estimated_cloud_base_ft)
-            base_str = "—" if base_ft is None else f"{convert_cloud_ft(base_ft, cloud_unit):.0f}"
+            vis = visibility_km_text(fc)
+            ceiling = ceiling_ft(fc, airport_code)
+            base_str = "—" if ceiling is None else f"{ceiling:.0f}"
             nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
                     base_str,
                     f"{fc.wind_speed_10m:{wind_fmt}}",
@@ -311,6 +310,7 @@ def render_rp5_horizontal_table(
     selected_day: str | None = None,
     reference_now: datetime | None = None,
     show_past_hours: bool = False,
+    airport_code: str = "",
 ) -> str:
     if not forecasts:
         return "<p>Không có dữ liệu hiển thị.</p>"
@@ -362,6 +362,11 @@ def render_rp5_horizontal_table(
         "temp": ("Nhiệt độ 2 m", "°C"),
         "dew": ("Điểm sương", "°C"),
         "cloud_base": ("Chân mây", unit_label_pair),
+        "ceiling": ("Trần mây BKN/OVC", "ft AGL"),
+        "vis3": ("Tầm nhìn dưới 3 km", ""),
+        "vis1": ("Tầm nhìn dưới 1 km", ""),
+        "ceil3": ("Trần mây dưới 3000 ft", ""),
+        "ceil1": ("Trần mây dưới 1000 ft", ""),
         "cloud_top": ("Đỉnh mây", unit_label_pair),
         "wind": ("Gió duy trì", wind_unit),
         "gust": ("Gió giật", wind_unit),
@@ -455,6 +460,16 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}">'
             f'<div>{base_main}</div><div class="rp5-unit">{base_sub}</div></td>'
         )
+        ceiling = ceiling_ft(fc, airport_code)
+        ceiling_text = "—" if ceiling is None else f"{ceiling:.0f}"
+        rows_by_key["ceiling"].append(
+            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(ceiling)}">{ceiling_text}</td>'
+        )
+        for key, field in (("vis3", "visibility_3km_signal"), ("vis1", "visibility_1km_signal"),
+                           ("ceil3", "ceiling_3000ft_signal"), ("ceil1", "ceiling_1000ft_signal")):
+            text = html.escape(risk_label(fc, field))
+            bg = "#fecaca" if text == "Dưới ngưỡng" else "#fed7aa" if text == "Tín hiệu rõ" else "#fef9c3" if text == "Theo dõi" else "#f8fafc"
+            rows_by_key[key].append(f'<td class="{cell_cls}" style="background:{bg}">{text}</td>')
         rows_by_key["cloud_top"].append(
             f'<td class="{cell_cls}" style="background:#f8fafc;color:#0f172a;">'
             f'<div>{top_main}</div><div class="rp5-unit">{top_sub}</div></td>'
@@ -464,7 +479,7 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_gust_bg(fc.wind_gusts_10m, wind_unit_text)}">{fc.wind_gusts_10m:{fmt_wind}}</td>'
         )
         rows_by_key["rh"].append(f'<td class="{cell_cls}">{fc.relative_humidity_2m:.0f}%</td>')
-        vis_text = "—" if vis_km is None else f"{vis_km:.1f}"
+        vis_text = visibility_km_text(fc)
         source = html.escape(getattr(fc, "vis_source", "Best Match"))
         if getattr(fc, "station_calibrated", False):
             source += " · tại trạm · giới hạn 10 km"
@@ -473,9 +488,7 @@ def render_rp5_horizontal_table(
             if vis_km is not None and vis_km >= 10:
                 vis_text = "≥10"
         else:
-            source += " · công thức SANBAY tại chỗ"
-        if vis_km is not None and vis_km < 1:
-            vis_text = f"{vis_km:.3f}".rstrip("0").rstrip(".")
+            source += " · kết quả kho SANBAY"
         rows_by_key["vis_cal"].append(
             f'<td class="{cell_cls}" title="{source}" style="background:{get_vis_bg(vis_km)};font-weight:600;">{vis_text}</td>'
         )
@@ -489,7 +502,7 @@ def render_rp5_horizontal_table(
         rows_by_key["press"].append(f'<td class="{cell_cls}">{fc.surface_pressure:.0f}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
-    aviation_rows = ("vis_cal", "cloud_base", "cloud_top", "wind", "gust", "vis_raw")
+    aviation_rows = ("vis_cal", "vis3", "vis1", "ceiling", "ceil3", "ceil1", "cloud_base", "cloud_top", "wind", "gust", "vis_raw")
     if any(hasattr(fc, "vis_source") for fc in display_forecasts):
         aviation_rows = tuple(key for key in aviation_rows if key != "vis_raw")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
@@ -515,7 +528,7 @@ def render_rp5_horizontal_table(
     return (
         f"{_RP5_TABLE_CSS}"
         + _portrait_hours(display_forecasts, row_groups, row_labels, rows_by_key,
-                          past_cutoff, wind_unit, cloud_unit, group_filter)
+                          past_cutoff, wind_unit, cloud_unit, group_filter, airport_code)
         + '<div class="rp5-container" role="region" aria-label="Bảng dự báo theo giờ" tabindex="0">'
         '<table class="rp5-table">'
         f'<thead><tr>{"".join(header_days)}</tr><tr>{"".join(hour_headers)}</tr></thead>'
@@ -777,3 +790,4 @@ def render_aviation_charts(
                     unsafe_allow_html=True)
         plot([("Nhiệt độ", temp, "#dc592b", "solid"),
               ("Điểm sương", dew, "#3473cb", "dash")], "°C")
+

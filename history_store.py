@@ -191,7 +191,8 @@ def get_seamless_24h_forecasts(
         for fc in live_forecasts:
             dt_local = parse_local_dt(fc.forecast_time)
             ep = int(dt_local.timestamp())
-            if dt_local.strftime("%Y-%m-%d") == day_str and ep >= now_epoch:
+            if dt_local.strftime("%Y-%m-%d") == day_str and ep >= hour_bucket_epoch:
                 by_epoch[ep] = fc
 
     return [by_epoch[ep] for ep in sorted(by_epoch.keys())]
+

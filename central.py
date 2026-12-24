@@ -1,5 +1,6 @@
 """Kho dự báo SANBAY. Chỉ truyền dữ liệu JSON đã nén."""
 import base64
+import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import sqlite3
@@ -22,6 +23,11 @@ class ForecastRun:
     captured_at: datetime
     local: bool = False
     message: str = ""
+
+
+def run_revision(name, run):
+    """Detect revised products even when the raw-run capture stamp is unchanged."""
+    return hashlib.sha256(store.encode(name, run.data)).hexdigest()
 
 
 class Repository:
@@ -78,7 +84,7 @@ def resolve(name, now, fetch, db=store.DB):
             raise SourceError("Bản trong kho không còn giờ dự báo hợp lệ.")
         if old and old[1] > stamp and store.current(name, old[0], now):
             return ForecastRun(*old, local=True, message="Đang dùng bản cục bộ mới hơn bản trong kho.")
-        if not old or stamp > old[1]:
+        if not old or stamp > old[1] or (stamp == old[1] and data != old[0]):
             try:
                 store.write(name, data, stamp, db)
             except (OSError, sqlite3.Error):
@@ -89,3 +95,4 @@ def resolve(name, now, fetch, db=store.DB):
         if old and store.current(name, old[0], now):
             return ForecastRun(*old, local=True, message=msg + " Đang dùng bản lưu cục bộ.")
         raise SourceError(msg) from None
+
