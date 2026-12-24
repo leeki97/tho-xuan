@@ -111,6 +111,12 @@ def _wind_from_kmh(speed: float, wind_unit: str) -> float:
     return speed / 3.6 if wind_unit in ("ms", "m/s") else speed
 
 
+def _has_calm_or_missing_wind(fc: Any) -> bool:
+    speed = safe_float(_get_field(fc, "wind_speed_10m", 0.0), 0.0)
+    unit = str(_get_field(fc, "wind_unit", "kmh") or "kmh")
+    return _wind_in_kmh(speed, unit) <= 0.1
+
+
 def convert_forecast_wind(fc: HourlyForecast, wind_unit: str) -> HourlyForecast:
     """Đổi đơn vị gió 10 m để hiển thị hoặc lưu lịch sử."""
     if fc.wind_unit == wind_unit:
@@ -248,13 +254,25 @@ def _fog_or_mist_code(fc: HourlyForecast, lat: float | None = None) -> str | Non
     spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
     rh_min = 85.0 if (lat is None or lat >= 12.0) else 88.0
     spread_max = 1.6 if (lat is None or lat >= 12.0) else 1.3
-    if spread > spread_max or fc.relative_humidity_2m < rh_min:
-        return None
     if fc.visibility_m < 1000.0:
+        if spread > spread_max or fc.relative_humidity_2m < rh_min:
+            return None
         if fc.relative_humidity_2m >= 90.0 and (model_fog or rain_amount < 0.2):
             return "FG"
         return None
-    return "BR"
+
+    # Mù ẩm / sương nhẹ (BR): giữ ngưỡng độ bão hòa chặt cho FG, tách nhánh mù cục bộ cuối chiều.
+    if spread <= spread_max and fc.relative_humidity_2m >= rh_min:
+        return "BR"
+
+    try:
+        hour = parse_local_dt(fc.forecast_time).hour
+    except Exception:
+        hour = 12
+    is_vvtx_winter = bool(getattr(fc, "vvtx_site", False)) and (14 <= hour <= 18)
+    if (is_vvtx_winter or fc.cloud_cover_low >= 60.0) and fc.relative_humidity_2m >= 78.0 and spread <= 4.0:
+        return "HZ"
+    return None
 
 
 def is_mist_or_fog_condition(fc: HourlyForecast, lat: float | None = None) -> bool:
@@ -309,8 +327,10 @@ def detect_drizzle_condition(
     rh_threshold = 88.0 if is_north_central else 91.0
     spread_threshold = 1.6 if is_north_central else 1.1
     wind_kmh = _wind_in_kmh(wind_speed, wind_unit)
+    has_active_wind = not _has_calm_or_missing_wind(fc)
     moist_onshore_wind = (
-        (345.0 <= wind_dir or wind_dir <= 130.0)
+        has_active_wind
+        and (345.0 <= wind_dir or wind_dir <= 130.0)
         and wind_kmh <= 28.0
     )
     low_stratus_deck = (
@@ -323,7 +343,7 @@ def detect_drizzle_condition(
     has_drizzle_signal = (
         rh_2m >= rh_threshold
         and spread <= spread_threshold
-        and (low_stratus_deck or (vis_km <= 6.5 and cloud_low >= 50.0))
+        and (low_stratus_deck or (favorable_hour and vis_km <= 6.5 and cloud_low >= 50.0))
         and (moist_onshore_wind or rh_850 >= 75.0)
     )
 
@@ -434,6 +454,7 @@ def classify_cloud_and_convection(
         and fc.cape < (450.0 if is_cold_season else 300.0)
         and fc.weather_code not in (95, 96, 99)
     )
+    vvtx_low_deck = bool(getattr(fc, "vvtx_site", False)) and low_pct >= 60.0 and fc.cape < 220.0
 
     has_convective_cloud = (
         fc.weather_code in (95, 96, 99)
@@ -459,6 +480,7 @@ def classify_cloud_and_convection(
     is_cu_con = (
         not is_cb
         and not low_stratus_regime
+        and not vvtx_low_deck
         and has_convective_cloud
         and (
             (
@@ -502,7 +524,7 @@ def classify_cloud_and_convection(
             conv_alert = "Cu con phát triển — có thể dông/mưa rào cục bộ hoặc ít mưa tại điểm"
         else:
             conv_alert = "Cu con phát triển mạnh — thường kèm mưa rào/dông"
-    elif has_convective_cloud and fc.cape >= (350.0 if is_cold_season else 200.0) and lift >= 0.07 and not low_stratus_regime:
+    elif has_convective_cloud and fc.cape >= (350.0 if is_cold_season else 200.0) and lift >= 0.07 and not low_stratus_regime and not vvtx_low_deck:
         conv_alert = "Đối lưu vừa (Cu / Cumed — chú ý dòng thăng giáng)"
     else:
         conv_alert = "Ít đối lưu"
@@ -519,7 +541,12 @@ def classify_cloud_and_convection(
             else:
                 cloud_hint = "Tổ hợp mây Cu con phát triển (nguy cơ dông)"
     elif fog_or_mist:
-        cloud_hint = "Sương mù (FG)" if fog_or_mist == "FG" else "Mù ẩm (BR)"
+        if fog_or_mist == "FG":
+            cloud_hint = "Sương mù (FG)"
+        elif fog_or_mist == "HZ":
+            cloud_hint = "Mù / khói mù nhẹ (HZ)"
+        else:
+            cloud_hint = "Mù ẩm (BR)"
         if has_cufra_signal:
             cloud_hint += " kèm mây Cufra thấp"
         elif has_low_cloud_deck:
@@ -545,6 +572,8 @@ def classify_cloud_and_convection(
             if has_mid_cloud
             else "Nghi mây Cu con (phát triển đối lưu, thường kèm dông)"
         )
+    elif vvtx_low_deck:
+        cloud_hint = "Nghi mây Sc / Cu thấp (trần khai thác, không mưa)" if not has_rain else "Nghi mây St / Sc thấp"
     elif has_rain and (
         (base_m <= 140.0 and low_pct >= 60.0 and fc.cloud_cover >= 75.0 and fc.relative_humidity_2m >= 88.0 and spread <= 2.0)
         or (base_m <= 140.0 and low_pct >= 70.0 and fc.relative_humidity_2m >= 90.0 and spread <= 1.6 and (fc.visibility_m or 0.0) <= 4000.0)
@@ -647,13 +676,19 @@ def _analyze_day_synoptic(slice_forecasts: List[HourlyForecast], lat: float) -> 
     p_avg = (sum(pressures) / len(pressures)) if pressures else 0.0
     p_delta = (pressures[-1] - pressures[0]) if len(pressures) >= 2 else 0.0
 
-    ne_count = sum(1 for fc in slice_forecasts if 330.0 <= fc.wind_direction_10m or fc.wind_direction_10m <= 60.0)
+    ne_count = sum(
+        1
+        for fc in slice_forecasts
+        if not _has_calm_or_missing_wind(fc)
+        and (330.0 <= fc.wind_direction_10m or fc.wind_direction_10m <= 60.0)
+    )
     ne_ratio = ne_count / n
 
     cold_surge_wet = sum(
         1
         for fc in slice_forecasts
-        if (20.0 <= fc.wind_direction_10m <= 115.0)
+        if not _has_calm_or_missing_wind(fc)
+        and (20.0 <= fc.wind_direction_10m <= 115.0)
         and fc.relative_humidity_850hPa >= 78.0
         and (fc.cloud_cover_low >= 60.0 or max(fc.precipitation, fc.rain, fc.showers) >= 0.3)
     )
@@ -663,7 +698,8 @@ def _analyze_day_synoptic(slice_forecasts: List[HourlyForecast], lat: float) -> 
     sw_hits = sum(
         1
         for fc in slice_forecasts
-        if 195.0 <= fc.wind_direction_10m <= 265.0
+        if not _has_calm_or_missing_wind(fc)
+        and 195.0 <= fc.wind_direction_10m <= 265.0
         and (fc.relative_humidity_850hPa >= 72.0 or max(fc.precipitation, fc.rain, fc.showers) >= 0.2)
     )
 
@@ -675,7 +711,7 @@ def _analyze_day_synoptic(slice_forecasts: List[HourlyForecast], lat: float) -> 
         for fc in slice_forecasts:
             dt_fc = parse_local_dt(fc.forecast_time)
             sp_day = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
-            is_w_sw = 180.0 <= fc.wind_direction_10m <= 295.0
+            is_w_sw = (not _has_calm_or_missing_wind(fc)) and (180.0 <= fc.wind_direction_10m <= 295.0)
             if (
                 dt_fc.month in (4, 5, 6, 7, 8)
                 and 9 <= dt_fc.hour <= 17
@@ -690,7 +726,8 @@ def _analyze_day_synoptic(slice_forecasts: List[HourlyForecast], lat: float) -> 
     e_hits = sum(
         1
         for fc in slice_forecasts
-        if (60.0 <= fc.wind_direction_10m <= 135.0)
+        if not _has_calm_or_missing_wind(fc)
+        and (60.0 <= fc.wind_direction_10m <= 135.0)
         and fc.relative_humidity_850hPa >= 76.0
         and (fc.vertical_velocity_700hPa >= 0.07 or max(fc.precipitation, fc.rain, fc.showers) >= 0.8)
     )
@@ -719,14 +756,15 @@ def _analyze_day_synoptic(slice_forecasts: List[HourlyForecast], lat: float) -> 
     se_s_sw_hits = sum(
         1
         for fc in slice_forecasts
-        if (115.0 <= fc.wind_direction_10m <= 255.0)
+        if not _has_calm_or_missing_wind(fc)
+        and (115.0 <= fc.wind_direction_10m <= 255.0)
         and (fc.relative_humidity_2m >= 72.0 or fc.relative_humidity_850hPa >= 70.0)
     )
     trough_hits = sum(
         1
         for fc in slice_forecasts
         if (fc.surface_pressure <= 1015.0)
-        and not (335.0 <= fc.wind_direction_10m or fc.wind_direction_10m <= 45.0)
+        and (_has_calm_or_missing_wind(fc) or not (335.0 <= fc.wind_direction_10m or fc.wind_direction_10m <= 45.0))
         and (
             fc.vertical_velocity_700hPa >= 0.03
             or fc.relative_humidity_700hPa >= 62.0
@@ -1658,6 +1696,7 @@ def process_forecast_models(
     cfg = airport_cfg or {"terrain": "delta", "fog_bias_km": 0.0, "wind_cap_kmh": 6.0, "lat": 20.0}
     terrain = cfg.get("terrain", "delta")
     lat = float(cfg.get("lat", 20.0))
+    is_vvtx_cfg = str(cfg.get("code", "")).upper() == "VVTX"
 
     # Đọc gió gốc trước khi hiệu chỉnh gió tại từng giờ.
     if wind_unit is not None:
@@ -1666,6 +1705,8 @@ def process_forecast_models(
     trends = [_fog_trend_strength(forecasts[max(0, i - 2):i + 1], terrain)
               for i in range(len(forecasts))]
     for fc, trend in zip(forecasts, trends):
+        if is_vvtx_cfg:
+            fc.vvtx_site = True
         calibrate_visibility_and_wind(fc, cfg, wind_unit, fog_trend=trend)
 
         fc.precipitation, fc.rain, fc.showers = _filter_trace_rain(
@@ -1691,9 +1732,9 @@ def process_forecast_models(
         moisture = moisture + spread_wet_bonus - spread_dry_penalty
 
         wind_kmh = _wind_in_kmh(fc.wind_speed_10m, fc.wind_unit)
-        if 30 <= fc.wind_direction_10m <= 130 and wind_kmh >= 5:
+        if not _has_calm_or_missing_wind(fc) and 30 <= fc.wind_direction_10m <= 130 and wind_kmh >= 5:
             moisture += 5.0 * smooth_weight(wind_kmh, 5.0, 18.0)
-        elif 200 <= fc.wind_direction_10m <= 260 and spread > 3.5:
+        elif not _has_calm_or_missing_wind(fc) and 200 <= fc.wind_direction_10m <= 260 and spread > 3.5:
             moisture -= 8.0 * smooth_weight(spread, 3.5, 8.0)
 
         fc.moisture_score = clamp(moisture)
@@ -2152,6 +2193,7 @@ def get_processed_airport_forecasts(
         )
     )
     airport_cfg["lat"] = lat
+    airport_cfg.setdefault("code", airport_code)
     try:
         raw_data = fetch_open_meteo(
             lat=lat,
