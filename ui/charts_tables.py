@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import json
+import math
 from datetime import datetime
 from typing import Dict, List, Tuple
 from zoneinfo import ZoneInfo
@@ -20,6 +21,16 @@ from meteorology import (
     parse_local_dt,
     wind_deg_to_dir,
 )
+
+
+def _cloud_ft_or_none(value: object) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if math.isfinite(parsed) else None
 
 
 _RP5_TABLE_CSS = """<style>
@@ -234,7 +245,9 @@ def get_gust_bg(gust: float, wind_unit_text: str) -> str:
     return "#ffffff; color:#334155;"
 
 
-def get_ceiling_bg(base_ft: float) -> str:
+def get_ceiling_bg(base_ft: float | None) -> str:
+    if base_ft is None:
+        return "#f8fafc; color:#64748b;"
     if base_ft < 500:
         return "#fecaca; font-weight:700; color:#7f1d1d;"
     if base_ft < 1000:
@@ -272,8 +285,10 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
             vis = "—" if km is None else (f"{km:.3f}".rstrip("0").rstrip(".") if km < 1 else f"{km:.1f}")
             if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) and km is not None and km >= 10:
                 vis = "≥10"
+            base_ft = _cloud_ft_or_none(fc.estimated_cloud_base_ft)
+            base_str = "—" if base_ft is None else f"{convert_cloud_ft(base_ft, cloud_unit):.0f}"
             nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
-                    f"{convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit):.0f}",
+                    base_str,
                     f"{fc.wind_speed_10m:{wind_fmt}}",
                     f"{fc.wind_gusts_10m:{wind_fmt}}" if cloud_mode else f"{rain:.1f}"]
         state = "now" if dt == cutoff else "past" if dt < cutoff else ""
@@ -383,16 +398,26 @@ def render_rp5_horizontal_table(
         vis_km = None if fc.visibility_m is None else fc.visibility_m / 1000.0
         wind_dir = wind_deg_to_dir(fc.wind_direction_10m)
 
-        if cloud_unit == "ft":
-            base_main = f"{fc.estimated_cloud_base_ft:.0f} ft"
-            base_sub = f"{int(round(fc.estimated_cloud_base_ft * 0.3048))} m"
-            top_main = f"{fc.estimated_cloud_top_ft:.0f} ft"
-            top_sub = f"{int(round(fc.estimated_cloud_top_ft * 0.3048))} m"
+        base_ft = _cloud_ft_or_none(fc.estimated_cloud_base_ft)
+        top_ft = _cloud_ft_or_none(fc.estimated_cloud_top_ft)
+
+        if base_ft is None:
+            base_main, base_sub = "—", "—"
+        elif cloud_unit == "ft":
+            base_main = f"{base_ft:.0f} ft"
+            base_sub = f"{int(round(base_ft * 0.3048))} m"
         else:
-            base_main = f"{convert_cloud_ft(fc.estimated_cloud_base_ft, 'm'):.0f} m"
-            base_sub = f"{fc.estimated_cloud_base_ft:.0f} ft"
-            top_main = f"{convert_cloud_ft(fc.estimated_cloud_top_ft, 'm'):.0f} m"
-            top_sub = f"{fc.estimated_cloud_top_ft:.0f} ft"
+            base_main = f"{convert_cloud_ft(base_ft, 'm'):.0f} m"
+            base_sub = f"{base_ft:.0f} ft"
+
+        if top_ft is None:
+            top_main, top_sub = "—", "—"
+        elif cloud_unit == "ft":
+            top_main = f"{top_ft:.0f} ft"
+            top_sub = f"{int(round(top_ft * 0.3048))} m"
+        else:
+            top_main = f"{convert_cloud_ft(top_ft, 'm'):.0f} m"
+            top_sub = f"{top_ft:.0f} ft"
 
         if "Cb cao" in fc.convection_alert:
             hint_bg = "#fee2e2; color:#7f1d1d; font-weight:600;"
@@ -427,7 +452,7 @@ def render_rp5_horizontal_table(
         )
         rows_by_key["dew"].append(f'<td class="{cell_cls}">{fc.dew_point_2m:.1f}</td>')
         rows_by_key["cloud_base"].append(
-            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(fc.estimated_cloud_base_ft)}">'
+            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}">'
             f'<div>{base_main}</div><div class="rp5-unit">{base_sub}</div></td>'
         )
         rows_by_key["cloud_top"].append(
@@ -497,7 +522,6 @@ def render_rp5_horizontal_table(
         f'<tbody>{"".join(body_rows)}</tbody>'
         '</table></div>'
     )
-
 
 
 def enable_horizontal_drag_scroll(
