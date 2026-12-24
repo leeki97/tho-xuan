@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import os
+import sqlite3
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -56,12 +57,6 @@ st.set_page_config(
 inject_app_styles()
 
 
-@st.cache_resource
-def _ensure_history_db_ready() -> bool:
-    init_history_db()
-    return True
-
-
 def _setting(name: str) -> str:
     value = os.getenv(name)
     if value:
@@ -76,8 +71,6 @@ def _setting(name: str) -> str:
 def _read_station(url: str, name: str, private: bool, _key: str):
     return RawRepository(url, _key, private=private).latest(name)
 
-
-_ensure_history_db_ready()
 
 now_vn = datetime.now(ZoneInfo(TIMEZONE))
 
@@ -225,13 +218,42 @@ if not all_forecasts:
     st.warning("Không có dữ liệu dự báo hợp lệ.")
     st.stop()
 
-save_forecast_snapshots_once_per_hour(
-    forecasts=all_forecasts,
-    airport_code=airport_code,
-    wind_unit=api_wind_unit,
-    captured_at=run.captured_at,
-    record_type="snapshot",
-)
+# The runtime may preserve Streamlit's resource cache across a code reload,
+# even after the DB filename changes. Ensure the independent history schema
+# exists on this run. History is optional; never suppress a valid raw forecast.
+history_ready = False
+try:
+    init_history_db()
+    save_forecast_snapshots_once_per_hour(
+        forecasts=all_forecasts,
+        airport_code=airport_code,
+        wind_unit=api_wind_unit,
+        captured_at=run.captured_at,
+        record_type="snapshot",
+    )
+    history_ready = True
+except sqlite3.Error:
+    st.warning("Chưa lưu được lịch sử riêng của THO-XUAN. Dự báo NWP hiện tại vẫn hoạt động; giờ đã qua có thể thiếu.")
+
+
+def _day_forecasts(day_str: str):
+    if history_ready:
+        try:
+            return get_seamless_24h_forecasts(
+                airport_code=airport_code,
+                wind_unit=api_wind_unit,
+                day_str=day_str,
+                now_dt=now_vn,
+                live_forecasts=all_forecasts,
+            )
+        except (sqlite3.Error, pd.errors.DatabaseError):
+            st.warning("Không đọc được lịch sử riêng. Chỉ hiển thị dự báo NWP hiện tại.")
+    # Never read old SANBAY data, and never pretend past forecasts are observations.
+    hour_start = now_vn.replace(minute=0, second=0, microsecond=0)
+    return sorted((fc for fc in all_forecasts
+                   if parse_local_dt(fc.forecast_time).strftime("%Y-%m-%d") == day_str
+                   and parse_local_dt(fc.forecast_time) >= hour_start),
+                  key=lambda fc: parse_local_dt(fc.forecast_time))
 
 st.caption(
     f"🕒 SANBAY_DATA gốc · thu **{run.captured_at:%H:%M %d/%m/%Y}** (UTC+7) "
@@ -264,13 +286,7 @@ with st.expander("Nguồn dự báo theo giờ"):
 horizon_hours = HORIZON_OPTIONS[horizon_label]
 today_str = now_vn.strftime("%Y-%m-%d")
 
-today_24h_forecasts = get_seamless_24h_forecasts(
-    airport_code=airport_code,
-    wind_unit=api_wind_unit,
-    day_str=today_str,
-    now_dt=now_vn,
-    live_forecasts=all_forecasts,
-)
+today_24h_forecasts = _day_forecasts(today_str)
 current_hour = now_vn.replace(minute=0, second=0, microsecond=0)
 end_hour = current_hour + timedelta(hours=horizon_hours)
 past_today = [fc for fc in today_24h_forecasts if parse_local_dt(fc.forecast_time) < current_hour]
@@ -387,13 +403,7 @@ else:
     try:
         day_part, month_part = [int(x) for x in selected_day_24h.split("/")]
         iso_day_str = next((parse_local_dt(fc.forecast_time).strftime("%Y-%m-%d") for fc in filtered_forecasts if parse_local_dt(fc.forecast_time).strftime("%d/%m") == selected_day_24h), f"{now_vn.year:04d}-{month_part:02d}-{day_part:02d}")
-        day_seamless = get_seamless_24h_forecasts(
-            airport_code=airport_code,
-            wind_unit=api_wind_unit,
-            day_str=iso_day_str,
-            now_dt=now_vn,
-            live_forecasts=all_forecasts,
-        )
+        day_seamless = _day_forecasts(iso_day_str)
         table_forecasts = day_seamless if day_seamless else filter_forecasts_by_day_24h(filtered_forecasts, selected_day_24h)
     except Exception:
         table_forecasts = filter_forecasts_by_day_24h(filtered_forecasts, selected_day_24h)
