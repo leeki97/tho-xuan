@@ -13,7 +13,7 @@ import streamlit as st
 from airports import TIMEZONE
 from meteorology import HourlyForecast, convert_forecast_wind, parse_local_dt
 
-DB_PATH = "weather_history_24h.db"
+DB_PATH = "tho_xuan_raw_history_v1.db"
 _FORECAST_FIELD_NAMES = {f.name for f in fields(HourlyForecast)}
 
 
@@ -191,7 +191,8 @@ def get_seamless_24h_forecasts(
         for fc in live_forecasts:
             dt_local = parse_local_dt(fc.forecast_time)
             ep = int(dt_local.timestamp())
-            if dt_local.strftime("%Y-%m-%d") == day_str and ep >= now_epoch:
+            if dt_local.strftime("%Y-%m-%d") == day_str and ep >= hour_bucket_epoch:
                 by_epoch[ep] = fc
 
     return [by_epoch[ep] for ep in sorted(by_epoch.keys())]
+
