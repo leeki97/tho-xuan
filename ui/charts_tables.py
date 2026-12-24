@@ -473,7 +473,7 @@ def render_rp5_horizontal_table(
             if vis_km is not None and vis_km >= 10:
                 vis_text = "≥10"
         else:
-            source += " · công thức SANBAY tại chỗ"
+            source += " · công thức độc lập THO-XUAN"
         if vis_km is not None and vis_km < 1:
             vis_text = f"{vis_km:.3f}".rstrip("0").rstrip(".")
         rows_by_key["vis_cal"].append(
@@ -777,3 +777,4 @@ def render_aviation_charts(
                     unsafe_allow_html=True)
         plot([("Nhiệt độ", temp, "#dc592b", "solid"),
               ("Điểm sương", dew, "#3473cb", "dash")], "°C")
+

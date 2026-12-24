@@ -23,7 +23,8 @@ from history_store import (
     init_history_db,
     save_forecast_snapshots_once_per_hour,
 )
-from central import Repository, SourceError, resolve
+from raw_source import RawRepository, SourceError, resolve_raw, station_key
+from independent_forecast import calculate_independent, VERSION
 from meteorology import (
     convert_cloud_ft,
     convert_forecast_wind,
@@ -34,8 +35,6 @@ from meteorology import (
     slugify_airport_filename,
     wind_deg_to_dir,
 )
-from saved_weather import station_key
-from visibility_context import adjust_visibility
 from ui.charts_tables import (
     enable_horizontal_drag_scroll,
     filter_forecasts_by_day_24h,
@@ -46,7 +45,6 @@ from ui.charts_tables import (
 )
 from ui.presentation import show_model_presentation_modal
 from ui.styles import inject_app_styles
-import mos
 
 st.set_page_config(
     page_title="Thời tiết Sân bay Việt Nam",
@@ -75,8 +73,8 @@ def _setting(name: str) -> str:
 
 
 @st.cache_data(ttl=300, max_entries=48, show_spinner=False)
-def _read_station(url: str, name: str, _key: str):
-    return Repository(url, _key).latest(name)
+def _read_station(url: str, name: str, private: bool, _key: str):
+    return RawRepository(url, _key, private=private).latest(name)
 
 
 _ensure_history_db_ready()
@@ -101,7 +99,7 @@ if st.session_state["page_section"] == "intro":
         st.markdown(
             """
             <div class="hero-card">
-                <div class="hero-badge">✈️ HỆ THỐNG KHÍ TƯỢNG HÀNG KHÔNG VIỆT NAM • v4.41.0</div>
+                <div class="hero-badge">✈️ HỆ THỐNG KHÍ TƯỢNG HÀNG KHÔNG VIỆT NAM • THO-XUAN · ĐỘC LẬP</div>
                 <div class="hero-heading">Dự báo thời tiết sân bay</div>
                 <p class="hero-subtext">
                     Cung cấp bản tin dự báo chi tiết từng giờ về mưa, dông đối lưu, tầm nhìn,
@@ -185,44 +183,44 @@ lat = float(airport_cfg["lat"])
 airport_code = str(airport_cfg.get("code", "VN"))
 api_wind_unit = "ms" if wind_unit_label == "m/s" else "kmh"
 
-url = _setting("SUPABASE_URL")
-key = _setting("SUPABASE_PUBLISHABLE_KEY")
+# Only the raw-data project is used. The existing URL/key is a valid
+# read-only default when the owner enables the restricted latest raw mirror.
+url = _setting("SANBAY_RAW_SUPABASE_URL") or _setting("SUPABASE_URL")
+private_key = _setting("SANBAY_RAW_SUPABASE_SECRET_KEY")
+private = bool(private_key)
+key = private_key or _setting("SANBAY_RAW_SUPABASE_READ_KEY") or _setting("SUPABASE_PUBLISHABLE_KEY")
 name = station_key(airport_code, airport_cfg)
 
-
 def _fetch_station(series: str):
-    if not key or key.startswith("sb_secret_"):
-        raise SourceError("Cần cấu hình khóa đọc Supabase cho SANBAY.")
-    return _read_station(url, series, key)
-
+    if not key or (not private and key.startswith("sb_secret_")):
+        raise SourceError("Cần cấu hình quyền đọc SANBAY_DATA gốc. Không dùng sản phẩm SANBAY.")
+    return _read_station(url, series, private, key)
 
 @st.fragment(run_every="5m")
-def _refresh_when_newer(displayed_at: datetime | None) -> None:
-    """Cập nhật trang đang mở khi có bản hợp lệ mới cho sân bay đang chọn."""
+def _refresh_when_newer(displayed_at: datetime | None, body_hash: str = "") -> None:
     try:
-        latest = resolve(name, datetime.now(ZoneInfo(TIMEZONE)), _fetch_station)
+        latest = resolve_raw(name, datetime.now(ZoneInfo(TIMEZONE)), _fetch_station)
     except SourceError:
         return
-    if displayed_at is None or latest.captured_at > displayed_at:
+    if (displayed_at is None or latest.captured_at > displayed_at
+            or (not latest.local and latest.captured_at == displayed_at and latest.body_hash != body_hash)):
         st.rerun()
 
-
 try:
-    with st.spinner(f"Đang tải và xử lý dữ liệu khí tượng cho {selected_airport}..."):
-        run = resolve(name, now_vn, _fetch_station)
-except SourceError as exc:
+    with st.spinner(f"Đang tải NWP gốc và tự tính dự báo {selected_airport}..."):
+        run = resolve_raw(name, now_vn, _fetch_station)
+        independent, qc_report = calculate_independent(run.inputs, airport_cfg, cycle=run.cycle)
+except (SourceError, ValueError) as exc:
     st.error(f"{airport_code} · {exc}")
     if st.button("Thử lại"):
-        _read_station.clear(url, name, key)
+        _read_station.clear(url, name, private, key)
         st.rerun()
     _refresh_when_newer(None)
     st.stop()
 
-_refresh_when_newer(run.captured_at)
-all_forecasts = [
-    convert_forecast_wind(fc, api_wind_unit)
-    for fc in adjust_visibility(run.data, airport_cfg)
-]
+_refresh_when_newer(run.captured_at, run.body_hash)
+all_forecasts = [convert_forecast_wind(fc, api_wind_unit) for fc in independent]
+
 if not all_forecasts:
     st.warning("Không có dữ liệu dự báo hợp lệ.")
     st.stop()
@@ -236,24 +234,32 @@ save_forecast_snapshots_once_per_hour(
 )
 
 st.caption(
-    f"🕒 Bản dự báo SANBAY DATA lúc **{run.captured_at:%H:%M %d/%m/%Y}** (UTC+7) "
-    "• *Chân/đỉnh mây là ước lượng mô hình NWP, không thay thế METAR/AWOS*"
+    f"🕒 SANBAY_DATA gốc · thu **{run.captured_at:%H:%M %d/%m/%Y}** (UTC+7) "
+    f"· Phiên {run.cycle:%H:%M %d/%m} · {VERSION} · THO-XUAN tự tính, không đọc sản phẩm SANBAY. "
+    "Chân/đỉnh mây là ước lượng NWP, không thay thế METAR/AWOS."
 )
 if run.message:
     st.caption(run.message)
 
-mos_count = sum(bool(getattr(fc, "mos_values", None)) for fc in all_forecasts)
-if mos_count:
-    st.caption(f"MOS {mos.station(airport_code)} · {mos_count}/{len(all_forecasts)} giờ hiệu chỉnh nhiệt độ và gió"
-               + (" · tầm nhìn tại trạm" if mos.use_mos_visibility(airport_code) else ""))
-else:
-    st.caption("Dự báo tại chỗ · Không dùng hệ số của sân bay khác")
+if (now_vn - run.captured_at).total_seconds() >= 10800:
+    st.warning("Bản NWP gốc đã thu từ 3 giờ trở lên.")
+if st.button("Tải lại số liệu gốc", key="refresh_nwp_raw"):
+    _read_station.clear(url, name, private, key)
+    st.rerun()
+st.caption(f"Kiểm tra chất lượng: {qc_report['valid_hours']}/{qc_report['raw_hours']} giờ đủ biến. "
+           f"{qc_report['skipped_hours']} giờ không đủ điều kiện tính.")
 with st.expander("Nguồn dự báo theo giờ"):
     from collections import Counter
     for title, field in (("Nhiệt độ", "temp_source"), ("Gió", "wind_source"), ("Tầm nhìn", "vis_source")):
         counts = Counter(getattr(fc, field, "Best Match") for fc in all_forecasts)
         st.write(title + " · " + " · ".join(f"{k} ({v} giờ)" for k, v in counts.items()))
-    st.caption("Thống kê toàn kỳ dự báo. Xem từng giờ trong CSV. Tầm nhìn là ước tính tại sân bay.")
+    st.caption("Mô hình gốc: Best Match; IFS/ICON/GFS (nếu có) chỉ bổ sung biến thiếu cùng giờ. "
+               "Công thức độc lập của THO-XUAN, không lấy MOS/SANBAY V10. "
+               "Tầm nhìn là ước tính tại sân bay; không phải bản tin chính thức.")
+    cycles = run.inputs.get("_model_cycles") or {}
+    if cycles:
+        st.write("Phiên nguồn", cycles)
+    st.write("Mã SHA256 bản NWP gốc:", run.body_hash[:16])
 
 horizon_hours = HORIZON_OPTIONS[horizon_label]
 today_str = now_vn.strftime("%Y-%m-%d")
@@ -265,16 +271,16 @@ today_24h_forecasts = get_seamless_24h_forecasts(
     now_dt=now_vn,
     live_forecasts=all_forecasts,
 )
-later_forecasts = [
-    fc for fc in all_forecasts if parse_local_dt(fc.forecast_time).strftime("%Y-%m-%d") > today_str
-]
-combined_forecasts = (today_24h_forecasts + later_forecasts)[:horizon_hours]
-filtered_forecasts = combined_forecasts if combined_forecasts else all_forecasts[:horizon_hours]
-
-near_now = [
-    fc for fc in filtered_forecasts if parse_local_dt(fc.forecast_time) >= (now_vn - timedelta(hours=1))
-]
-current_fc = near_now[0] if near_now else filtered_forecasts[0]
+current_hour = now_vn.replace(minute=0, second=0, microsecond=0)
+end_hour = current_hour + timedelta(hours=horizon_hours)
+past_today = [fc for fc in today_24h_forecasts if parse_local_dt(fc.forecast_time) < current_hour]
+future = sorted((fc for fc in all_forecasts if current_hour <= parse_local_dt(fc.forecast_time) < end_hour),
+                key=lambda fc: parse_local_dt(fc.forecast_time))
+filtered_forecasts = past_today + future
+if not future:
+    st.warning("Không có giờ NWP đủ điều kiện trong thời hạn dự báo đã chọn.")
+    st.stop()
+current_fc = future[0]
 
 wind_fmt = f"{current_fc.wind_speed_10m:.1f}" if wind_unit_label == "m/s" else f"{current_fc.wind_speed_10m:.0f}"
 gust_fmt = f"{current_fc.wind_gusts_10m:.1f}" if wind_unit_label == "m/s" else f"{current_fc.wind_gusts_10m:.0f}"
@@ -304,8 +310,8 @@ m2.metric(
 )
 m3.metric(
     "Chân mây",
-    format_cloud_height(current_fc.estimated_cloud_base_ft, cloud_unit),
-    f"Đỉnh {format_cloud_height(current_fc.estimated_cloud_top_ft, cloud_unit)}",
+    "—" if current_fc.estimated_cloud_base_ft is None else format_cloud_height(current_fc.estimated_cloud_base_ft, cloud_unit),
+    "Đỉnh —" if current_fc.estimated_cloud_top_ft is None else f"Đỉnh {format_cloud_height(current_fc.estimated_cloud_top_ft, cloud_unit)}",
     delta_color="off",
 )
 m4.metric(
@@ -380,7 +386,7 @@ else:
 
     try:
         day_part, month_part = [int(x) for x in selected_day_24h.split("/")]
-        iso_day_str = f"{now_vn.year:04d}-{month_part:02d}-{day_part:02d}"
+        iso_day_str = next((parse_local_dt(fc.forecast_time).strftime("%Y-%m-%d") for fc in filtered_forecasts if parse_local_dt(fc.forecast_time).strftime("%d/%m") == selected_day_24h), f"{now_vn.year:04d}-{month_part:02d}-{day_part:02d}")
         day_seamless = get_seamless_24h_forecasts(
             airport_code=airport_code,
             wind_unit=api_wind_unit,
@@ -433,28 +439,20 @@ enable_horizontal_drag_scroll("rp5-container", render_nonce=drag_nonce)
 st.subheader("Diễn biến theo giờ")
 render_aviation_charts(table_forecasts, airport_name=selected_airport)
 
-if mos_count:
-    with st.expander("MOS thử nghiệm · mây, mưa và dông"):
-        st.caption("Xác suất có mã hiện tượng tại giờ METAR. Chân mây và trần BKN/OVC là "
-                   "độ cao ước tính khi có lớp tương ứng. Ô trống là thiếu dữ liệu hoặc mẫu học.")
-        mos_rows = []
-        for fc in table_forecasts:
-            values = getattr(fc, "mos_values", None) or {}
-            row = {"Giờ VN": parse_local_dt(fc.forecast_time).strftime("%d/%m %H:%M")}
-            for key, title in [("wet","Mưa"),("dz","Mưa phùn"),("ts","Dông"),("bkn","BKN/OVC")]:
-                row[title+" (%)"] = round(100*values[key],1) if key in values else None
-            for key,title in [("base","Chân mây"),("ceiling","Trần BKN/OVC")]:
-                row[f"{title} ({cloud_unit})"] = round(convert_cloud_ft(values[key],cloud_unit)) if key in values else None
-            mos_rows.append(row)
-        st.dataframe(pd.DataFrame(mos_rows), hide_index=True, use_container_width=True)
-
+with st.expander("Công thức độc lập THO-XUAN"):
+    st.caption("Nhiệt độ / độ ẩm / gió / tầm nhìn mô hình gốc đọc từ SANBAY_DATA. "
+               "Tính lại bằng vật lý địa phương của repo tho-xuan; không nạp hiệu chỉnh SANBAY. "
+               "Chân mây LCL không đồng nghĩa với trần mây BKN/OVC. "
+               "Chưa kiểm chứng độ chính xác của công thức này theo METAR.")
 df_export = pd.DataFrame([
     {
         "thoi_gian": fc.forecast_time,
         "nguon_nhiet_do": fc.temp_source,
         "nguon_gio": fc.wind_source,
         "nguon_tam_nhin": fc.vis_source,
-        "tram_MOS": getattr(fc, "mos_source", ""),
+        "nguon_du_lieu": "SANBAY_DATA raw",
+        "phien_cong_thuc": VERSION,
+        "raw_cycle": run.cycle.isoformat(),
         "nhiet_do_c": fc.temperature_2m,
         "diem_suong_c": fc.dew_point_2m,
         "do_am_2m_pct": fc.relative_humidity_2m,
@@ -462,11 +460,13 @@ df_export = pd.DataFrame([
         "pop_hieu_chinh_pct": fc.pop_calibrated,
         "nguy_co_dong_pct": fc.thunder_probability,
         "luong_mua_mm": max(fc.precipitation, fc.rain, fc.showers),
-        f"chan_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit),
-        f"dinh_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_top_ft, cloud_unit),
+        f"chan_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit) if fc.estimated_cloud_base_ft is not None else None,
+        f"dinh_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_top_ft, cloud_unit) if fc.estimated_cloud_top_ft is not None else None,
         "dang_may_goi_y": fc.cloud_type_hint,
         "canh_bao_doi_luu": fc.convection_alert,
-        "tam_nhin_hieu_chinh_km": round(fc.visibility_m / 1000.0, 2) if fc.visibility_m is not None else None,
+        "tam_nhin_goc_m": fc.visibility_raw,
+        "tam_nhin_hieu_chinh_m": fc.visibility_m,
+        "tam_nhin_hieu_chinh_km": fc.visibility_m / 1000.0 if fc.visibility_m is not None else None,
         f"gio_{wind_unit_label}": fc.wind_speed_10m,
         f"gio_giat_{wind_unit_label}": fc.wind_gusts_10m,
     }
@@ -487,3 +487,4 @@ st.download_button(
     mime="text/csv",
     use_container_width=True,
 )
+
