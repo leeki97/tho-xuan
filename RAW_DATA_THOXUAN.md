@@ -23,3 +23,8 @@ Kiểm thử replay 24/12/2026 phiên 06 UTC: 22/22 sân bay chạy, 5275/5280 g
 5 giờ bị bỏ vì biến thiếu/không đạt QC, không lỗi tạo bản tin nhận định.
 Đây là kiểm thử kỹ thuật chứ chưa kiểm chứng sai số dự báo độc lập bằng METAR.
 Chân mây từ NWP chỉ là ước lượng; không phải trần mây BKN/OVC quan trắc.
+
+## Physics V2 (25/12/2026)
+Luồng chính dùng `airport_physics.py` với 22 hồ sơ riêng, chỉ từ NWP gốc;
+`visibility_context.py` là nhánh lịch sử, không được cộng dồn với V2.
+Xem `PHYSICS_V2_VALIDATION.md` về kiểm định, giới hạn và các ngưỡng.

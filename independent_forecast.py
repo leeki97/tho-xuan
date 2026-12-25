@@ -3,9 +3,9 @@ from collections import Counter
 from datetime import timedelta
 from math import isfinite
 from meteorology import parse_forecasts, process_forecast_models, parse_local_dt
-from visibility_context import adjust_visibility
+from airport_physics import calculate, REVISION
 
-VERSION="tho-xuan-raw-v1"
+VERSION=REVISION
 # Old parser uses convenient defaults; prevent them from manufacturing a
 # forecast: all core fields must be present, finite, in-range and in units.
 FIELDS={
@@ -93,32 +93,21 @@ def calculate_independent(inputs,site,*,cycle=None):
     data,records,skipped,fills=clean_inputs(inputs)
     if not records:raise ValueError("Không có giờ NWP đủ dữ liệu. Không tự tạo giá trị thay thế.")
     rows=parse_forecasts(data)
-    # Run old physics only in contiguous hours; do not use missing hours as
-    # if they were adjacent in the trend-based part of the original model.
+    rows=calculate(rows,records,site,cycle=cycle)
     groups=[]
     for row in rows:
         if not groups or parse_local_dt(row.forecast_time)-parse_local_dt(groups[-1][-1].forecast_time)!=timedelta(hours=1):
             groups.append([])
         groups[-1].append(row)
     rows=[]
-    for group in groups:rows.extend(process_forecast_models(group,airport_cfg=site))
+    for group in groups:
+        rows.extend(process_forecast_models(group,airport_cfg=site,preserve_visibility=True))
     for row,(sources,members,context) in zip(rows,records,strict=True):
         row.temp_source="DATA gốc · "+sources["temperature_2m"]
         row.wind_source="Tho-xuan · "+sources["wind_speed_10m"]
-        row.vis_source="Tho-xuan · "+sources["visibility"]
-        row.mos_values={"fog_context":context,"model_cycles":inputs.get("_model_cycles") or {},
-            VERSION:{"version":VERSION,"raw_cycle":cycle.isoformat() if cycle else None,
-            "raw_visibility_m":row.visibility_raw,"local_before_context_m":row.visibility_m,
-            "visibility_members_m":members}}
-    rows=adjust_visibility(rows,site)
-    for row in rows:
-        # Preserve any directly modelled extreme visibility, never raise it
-        # to a convincing but invented minimum.
-        if row.visibility_raw is not None and row.visibility_raw<200 and row.visibility_m>row.visibility_raw:
-            row.visibility_m=row.visibility_raw;row.vis_source="DATA gốc · dưới 200 m"
-        row.mos_values[VERSION]["visibility_after_m"]=row.visibility_m
-        # A parcel base or gridded cloud cover alone is not observed BKN/OVC.
-        if row.cloud_cover<5:
-            row.estimated_cloud_base_ft=None;row.estimated_cloud_top_ft=None
+        row.confidence_note="THO-XUAN Physics V2 · quy tắc bán thực nghiệm, không phải xác suất đã hiệu chuẩn"
+        row.mos_values={VERSION:row.physics_diagnostics,"model_cycles":inputs.get("_model_cycles") or {}}
+        row.physics_diagnostics["visibility_after_m"]=row.visibility_m
+        row.physics_diagnostics["field_sources"]=sources
     return rows,{"raw_hours":len(data["hourly"]["time"])+skipped,"valid_hours":len(rows),
                  "skipped_hours":skipped,"fallback_fields":fills}

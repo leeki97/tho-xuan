@@ -13,3 +13,9 @@
 ```bash
 streamlit run app.py
 ```
+
+## THO-XUAN Physics V2
+Luồng dự báo Streamlit hiện tại: `raw_source.py` → `independent_forecast.py`
+→ `airport_physics.py` → giao diện. Chỉ đọc DATA gốc, 22 hồ sơ vật lý
+tiên nghiệm riêng, tầm nhìn theo hệ số suy giảm quang học và dải kịch bản
+trần BKN/OVC. Xem [kiểm định và giới hạn](PHYSICS_V2_VALIDATION.md).
