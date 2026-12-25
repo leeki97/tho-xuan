@@ -258,7 +258,7 @@ def _day_forecasts(day_str: str):
 st.caption(
     f"🕒 SANBAY_DATA gốc · thu **{run.captured_at:%H:%M %d/%m/%Y}** (UTC+7) "
     f"· Phiên {run.cycle:%H:%M %d/%m} · {VERSION} · THO-XUAN tự tính, không đọc sản phẩm SANBAY. "
-    "Chân/đỉnh mây là ước lượng NWP, không thay thế METAR/AWOS."
+    "Chân/trần mây là ước lượng NWP, không thay thế METAR/AWOS/TAF."
 )
 if run.message:
     st.caption(run.message)
@@ -275,8 +275,8 @@ with st.expander("Nguồn dự báo theo giờ"):
     for title, field in (("Nhiệt độ", "temp_source"), ("Gió", "wind_source"), ("Tầm nhìn", "vis_source")):
         counts = Counter(getattr(fc, field, "Best Match") for fc in all_forecasts)
         st.write(title + " · " + " · ".join(f"{k} ({v} giờ)" for k, v in counts.items()))
-    st.caption("Mô hình gốc: Best Match; IFS/ICON/GFS (nếu có) chỉ bổ sung biến thiếu cùng giờ. "
-               "Công thức độc lập của THO-XUAN, không lấy MOS/SANBAY V10. "
+    st.caption("Best Match và các thành viên IFS/ICON/GFS có cùng giờ: bổ sung biến thiếu, tổ hợp tầm nhìn có kiểm soát. "
+               "Hiệu chỉnh quang học và địa phương riêng; không đọc kết quả SANBAY. "
                "Tầm nhìn là ước tính tại sân bay; không phải bản tin chính thức.")
     cycles = run.inputs.get("_model_cycles") or {}
     if cycles:
@@ -317,6 +317,8 @@ elif calibrated and current_visibility >= 10000:
     visibility_label = "≥10 km"
 elif current_visibility < 1000:
     visibility_label = f"{current_visibility:.0f} m"
+elif current_visibility < 5000:
+    visibility_label = f"{current_visibility / 1000:.3f}".rstrip("0").rstrip(".")+" km"
 else:
     visibility_label = f"{current_visibility / 1000:.1f} km"
 m2.metric(
@@ -348,6 +350,21 @@ m6.metric(
     f"CAPE {current_fc.cape:.0f} J/kg",
     delta_color="off",
 )
+
+ceiling_range = current_fc.ceiling_range_ft
+if ceiling_range:
+    lo, hi = (convert_cloud_ft(v, cloud_unit) for v in ceiling_range)
+    st.caption(f"Trần mây BKN/OVC ước lượng (dải kịch bản, không phải khoảng tin cậy): **{lo:.0f}–{hi:.0f} {cloud_unit}** · {current_fc.ceiling_risk}.")
+else:
+    st.caption(f"Trần mây: {current_fc.ceiling_note}. Không có số đo trần mây.")
+near48=[fc for fc in future if parse_local_dt(fc.forecast_time) < current_hour+timedelta(hours=48)]
+if near48:
+    n3=sum(fc.visibility_m is not None and fc.visibility_m<3000 for fc in near48)
+    n1=sum(fc.visibility_m is not None and fc.visibility_m<1000 for fc in near48)
+    ncl=sum(fc.ceiling_range_ft is not None and fc.ceiling_range_ft[0]<1000 for fc in near48)
+    st.caption(f"Trong {len(near48)} giờ có dữ liệu (tối đa 48h): VIS < 3 km **{n3} giờ** · VIS < 1 km **{n1} giờ** · khả năng trần < 1000 ft **{ncl} giờ**. *Trần thấp là cận dưới của dải kịch bản.*")
+if horizon_hours > 48:
+    st.caption("Hạn trên 48 giờ chưa kiểm định thực đo cho công thức V2; độ bất định tăng.")
 
 outlook_md = generate_synoptic_outlook(
     filtered_forecasts,
@@ -421,8 +438,8 @@ with st.expander("Chú thích màu", expanded=False):
     st.markdown(
         '<div class="legend-strip">'
         '<span class="legend-pill" style="background:#fef08a;">Tầm nhìn &lt; 5.0 km</span>'
-        '<span class="legend-pill" style="background:#fed7aa;">Tầm nhìn &lt; 1.6 km</span>'
-        '<span class="legend-pill" style="background:#fecaca;">Tầm nhìn &lt; 0.8 km / Chân mây &lt; 500 ft / Cb cao</span>'
+        '<span class="legend-pill" style="background:#fed7aa;">Tầm nhìn &lt; 3 km</span>'
+        '<span class="legend-pill" style="background:#fecaca;">Tầm nhìn &lt; 1 km / Khả năng trần &lt; 500 ft / Cb cao</span>'
         '<span class="legend-pill" style="background:#ffedd5;">Gió giật / Đối lưu mạnh</span>'
         '</div>',
         unsafe_allow_html=True,
@@ -452,8 +469,10 @@ render_aviation_charts(table_forecasts, airport_name=selected_airport)
 with st.expander("Công thức độc lập THO-XUAN"):
     st.caption("Nhiệt độ / độ ẩm / gió / tầm nhìn mô hình gốc đọc từ SANBAY_DATA. "
                "Tính lại bằng vật lý địa phương của repo tho-xuan; không nạp hiệu chỉnh SANBAY. "
-               "Chân mây LCL không đồng nghĩa với trần mây BKN/OVC. "
-               "Chưa kiểm chứng độ chính xác của công thức này theo METAR.")
+               "Tầm nhìn: hệ số tắt dần quang học 2,996/V và phần dư mù ẩm, bức xạ, bình lưu, mưa phùn. "
+               "22 hồ sơ vật lý tiên nghiệm, không phải hệ số MOS đã học riêng đủ 22 sân bay. "
+               "Chân mây LCL không đồng nghĩa với trần mây BKN/OVC. Dải trần là kịch bản, không phải xác suất đã hiệu chuẩn. "
+               "Hồi cứu METAR VVTX 15–22/12/2026, không có mẫu thực đo dưới 1000 m. Chưa kiểm chứng thống kê ở 21 sân bay còn lại.")
 df_export = pd.DataFrame([
     {
         "thoi_gian": fc.forecast_time,
@@ -462,7 +481,7 @@ df_export = pd.DataFrame([
         "nguon_tam_nhin": fc.vis_source,
         "nguon_du_lieu": "SANBAY_DATA raw",
         "phien_cong_thuc": VERSION,
-        "raw_cycle": run.cycle.isoformat(),
+        "raw_cycle": (fc.physics_diagnostics or {}).get("raw_cycle"),
         "nhiet_do_c": fc.temperature_2m,
         "diem_suong_c": fc.dew_point_2m,
         "do_am_2m_pct": fc.relative_humidity_2m,
@@ -470,12 +489,20 @@ df_export = pd.DataFrame([
         "pop_hieu_chinh_pct": fc.pop_calibrated,
         "nguy_co_dong_pct": fc.thunder_probability,
         "luong_mua_mm": max(fc.precipitation, fc.rain, fc.showers),
+        "tran_may_diem_thu_nghiem_ft": fc.estimated_ceiling_ft,
+        "tran_may_kich_ban_thap_ft": fc.ceiling_range_ft[0] if fc.ceiling_range_ft else None,
+        "tran_may_kich_ban_cao_ft": fc.ceiling_range_ft[1] if fc.ceiling_range_ft else None,
+        "nguy_co_tran_may": fc.ceiling_risk,
+        "ghi_chu_tran_may": fc.ceiling_note,
         f"chan_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_base_ft, cloud_unit) if fc.estimated_cloud_base_ft is not None else None,
         f"dinh_may_{cloud_unit}": convert_cloud_ft(fc.estimated_cloud_top_ft, cloud_unit) if fc.estimated_cloud_top_ft is not None else None,
         "dang_may_goi_y": fc.cloud_type_hint,
         "canh_bao_doi_luu": fc.convection_alert,
         "tam_nhin_goc_m": fc.visibility_raw,
         "tam_nhin_hieu_chinh_m": fc.visibility_m,
+        "tam_nhin_duoi_3000": fc.visibility_m < 3000 if fc.visibility_m is not None else None,
+        "tam_nhin_duoi_1000": fc.visibility_m < 1000 if fc.visibility_m is not None else None,
+        "beta_du_m_nghich_dao": (fc.physics_diagnostics or {}).get("residual_extinction_m_inv"),
         "tam_nhin_hieu_chinh_km": fc.visibility_m / 1000.0 if fc.visibility_m is not None else None,
         f"gio_{wind_unit_label}": fc.wind_speed_10m,
         f"gio_giat_{wind_unit_label}": fc.wind_gusts_10m,

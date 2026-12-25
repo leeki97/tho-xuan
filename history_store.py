@@ -13,7 +13,7 @@ import streamlit as st
 from airports import TIMEZONE
 from meteorology import HourlyForecast, convert_forecast_wind, parse_local_dt
 
-DB_PATH = "tho_xuan_raw_history_v1.db"
+DB_PATH = "tho_xuan_raw_history_v2.db"
 _FORECAST_FIELD_NAMES = {f.name for f in fields(HourlyForecast)}
 
 
@@ -76,6 +76,8 @@ def save_forecast_snapshots_once_per_hour(
     rows = []
     for fc in forecasts:
         dt_local = parse_local_dt(fc.forecast_time)
+        if dt_local < cap_local:
+            continue  # never store hindcast as a forecast issued before target
         # Dùng đơn vị do bên gọi truyền để tương thích với các đối tượng cũ.
         canonical = convert_forecast_wind(replace(fc, wind_unit=wind_unit), "kmh")
         rows.append(
@@ -138,7 +140,7 @@ def _query_day_history_cached(
 
     selected_payloads: Dict[int, Dict[str, Any]] = {}
 
-    past_df = df[df["target_epoch"] < now_epoch]
+    past_df = df[(df["target_epoch"] < now_epoch) & (df["captured_epoch"] <= df["target_epoch"])]
     for target_ep, grp in past_df.groupby("target_epoch", sort=True):
         obs_snap = grp[grp["record_type"].isin(["observed", "snapshot"])]
         cand = obs_snap if not obs_snap.empty else grp

@@ -78,6 +78,11 @@ class HourlyForecast:
     temp_source: str = "Best Match"
     wind_source: str = "Best Match"
     vis_source: str = "Best Match"
+    estimated_ceiling_ft: float | None = None
+    ceiling_note: str = "Chưa có ước lượng BKN/OVC"
+    ceiling_range_ft: list | None = None
+    ceiling_risk: str = "Chưa đánh giá"
+    physics_diagnostics: dict | None = None
 
 
 def _get_field(fc: Any, name: str, default: Any = None) -> Any:
@@ -1692,6 +1697,7 @@ def process_forecast_models(
     forecasts: List[HourlyForecast],
     wind_unit: str | None = None,
     airport_cfg: Dict[str, Any] | None = None,
+    *, preserve_visibility: bool = False,
 ) -> List[HourlyForecast]:
     cfg = airport_cfg or {"terrain": "delta", "fog_bias_km": 0.0, "wind_cap_kmh": 6.0, "lat": 20.0}
     terrain = cfg.get("terrain", "delta")
@@ -1707,7 +1713,10 @@ def process_forecast_models(
     for fc, trend in zip(forecasts, trends):
         if is_vvtx_cfg:
             fc.vvtx_site = True
+        independent_vis = fc.visibility_m
         calibrate_visibility_and_wind(fc, cfg, wind_unit, fog_trend=trend)
+        if preserve_visibility:
+            fc.visibility_m = independent_vis
 
         fc.precipitation, fc.rain, fc.showers = _filter_trace_rain(
             fc.precipitation, fc.rain, fc.showers, fc.relative_humidity_2m,

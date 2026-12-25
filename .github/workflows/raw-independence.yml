@@ -13,5 +13,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m py_compile app.py raw_source.py independent_forecast.py history_store.py ui/charts_tables.py
-      - run: python -m unittest -v test_raw_independence
+      - run: python -m py_compile app.py raw_source.py independent_forecast.py airport_physics.py meteorology.py history_store.py ui/charts_tables.py
+      - run: python -m unittest -v test_raw_independence test_airport_physics

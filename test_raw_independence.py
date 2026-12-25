@@ -90,5 +90,5 @@ class RawIndependent(unittest.TestCase):
         self.assertNotIn("adjust_visibility(run.data",s)
         self.assertNotIn("get_processed_airport_forecasts(",s)
         from history_store import DB_PATH
-        self.assertEqual(DB_PATH,"tho_xuan_raw_history_v1.db")
+        self.assertEqual(DB_PATH,"tho_xuan_raw_history_v2.db")
 if __name__=="__main__":unittest.main()
