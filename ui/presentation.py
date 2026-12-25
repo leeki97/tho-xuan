@@ -18,34 +18,78 @@ def _clean_tab_title_from_filename(filename: str) -> str:
     return stem.replace("_", " ").strip() or Path(filename).stem
 
 
-def _read_presentation_file(file_path: Path) -> str:
+# Default to compact previews; users can choose full reading size.
+_COMPACT_IMAGE_WIDTH = 360
+_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff", "image/webp"}
+_REL_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+
+
+def _embedded_images(element, part):
+    """Read local Word images, including floating drawings and legacy VML."""
+    seen = set()
+    for node in element.iter():
+        name = node.tag.rsplit("}", 1)[-1] if isinstance(node.tag, str) else ""
+        if name not in {"blip", "imagedata"}:
+            continue
+        rel = node.get(_REL_NS + "embed") or node.get(_REL_NS + "id")
+        if not rel or rel in seen:
+            continue
+        seen.add(rel)
+        image_part = part.related_parts.get(rel)
+        if image_part is not None and image_part.content_type in _IMAGE_TYPES:
+            yield image_part.blob
+
+
+def _read_presentation_blocks(file_path: Path) -> list[str | bytes]:
     suffix = file_path.suffix.lower()
     if suffix in (".md", ".txt"):
-        return file_path.read_text(encoding="utf-8").strip()
+        content = file_path.read_text(encoding="utf-8").strip()
+        return [content] if content else []
     if suffix == ".docx":
         try:
             import docx  # type: ignore
-
-            doc = docx.Document(str(file_path))
-            parts: List[str] = []
-            for p in doc.paragraphs:
-                if p.text and p.text.strip():
-                    parts.append(p.text.strip())
-            for tbl in doc.tables:
-                for row in tbl.rows:
-                    cells = [c.text.strip().replace("\n", " ") for c in row.cells]
-                    if any(cells):
-                        parts.append(" | ".join(cells))
-            return "\n\n".join(parts).strip()
+            from docx.table import Table
+            from docx.text.paragraph import Paragraph
         except ImportError:
-            return (
+            return [
                 f"File `{file_path.name}` là định dạng `.docx`. "
                 "Hãy thêm `python-docx` vào `requirements.txt` hoặc lưu file dưới dạng `.md` / `.txt`."
-            )
-    return f"Chưa hỗ trợ đọc định dạng `{suffix}`."
+            ]
+
+        doc = docx.Document(str(file_path))
+        blocks: list[str | bytes] = []
+        text_parts: list[str] = []
+
+        def flush_text() -> None:
+            if text_parts:
+                blocks.append("\n\n".join(text_parts))
+                text_parts.clear()
+
+        # Keep each picture next to the surrounding text, in document order.
+        for element in doc.element.body:
+            if element.tag.endswith("}p"):
+                paragraph = Paragraph(element, doc)
+                if paragraph.text.strip():
+                    text_parts.append(paragraph.text.strip())
+            elif element.tag.endswith("}tbl"):
+                table = Table(element, doc)
+                for row in table.rows:
+                    cells = [c.text.strip().replace("\n", " ") for c in row.cells]
+                    if any(cells):
+                        text_parts.append(" | ".join(cells))
+            else:
+                continue
+
+            for image in _embedded_images(element, doc.part):
+                flush_text()
+                blocks.append(image)
+
+        flush_text()
+        return blocks
+    return [f"Chưa hỗ trợ đọc định dạng `{suffix}`."]
 
 
-def load_presentation_tabs(folder: Path = PRESENTATION_DIR) -> List[tuple[str, str]]:
+def load_presentation_tabs(folder: Path = PRESENTATION_DIR) -> List[tuple[str, list[str | bytes]]]:
     if not folder.exists() or not folder.is_dir():
         return []
 
@@ -61,13 +105,46 @@ def load_presentation_tabs(folder: Path = PRESENTATION_DIR) -> List[tuple[str, s
         key=lambda p: p.name.lower(),
     )
 
-    tabs_data: List[tuple[str, str]] = []
+    tabs_data: List[tuple[str, list[str | bytes]]] = []
     for f in files:
         title = _clean_tab_title_from_filename(f.name)
-        content = _read_presentation_file(f)
+        content = _read_presentation_blocks(f)
         if content:
             tabs_data.append((title, content))
     return tabs_data
+
+
+def _document_image_styles(compact: bool) -> str:
+    # Scoped to document dialog: never resize forecast charts/maps.
+    limits = (
+        f"max-width: min(100%, {_COMPACT_IMAGE_WIDTH}px) !important; "
+        "max-height: min(33vh, 280px) !important;"
+        if compact else
+        "max-width: 100% !important; max-height: none !important;"
+    )
+    return f"""
+<style>
+[role="dialog"] [data-testid="stImage"] img,
+[role="dialog"] [data-testid="stMarkdownContainer"] img {{
+    {limits}
+    width: auto !important;
+    height: auto !important;
+    object-fit: contain;
+    display: block;
+    margin: 0.35rem auto;
+}}
+</style>
+"""
+
+
+def _render_document_blocks(blocks: list[str | bytes], compact: bool) -> None:
+    for block in blocks:
+        if isinstance(block, bytes):
+            # Keep original image data; resize display only. Streamlit also
+            # provides its own fullscreen image viewer where available.
+            st.image(block, width=_COMPACT_IMAGE_WIDTH if compact else "stretch")
+        else:
+            st.markdown(block)
 
 
 def _render_default_presentation_tabs() -> None:
@@ -151,11 +228,19 @@ def show_model_presentation_modal() -> None:
             f"💡 *Đang hiển thị **{len(dynamic_tabs)}** mục tài liệu được nạp tự động từ thư mục "
             f"`{PRESENTATION_DIR.name}/` (hỗ trợ `.md`, `.txt`, `.docx`).*"
         )
+        image_mode = st.radio(
+            "Kích thước ảnh",
+            ["Ảnh gọn", "Ảnh lớn"],
+            horizontal=True,
+            key="presentation_image_size",
+        )
+        compact = image_mode == "Ảnh gọn"
+        st.markdown(_document_image_styles(compact), unsafe_allow_html=True)
         tab_labels = [title for title, _ in dynamic_tabs]
         st_tabs = st.tabs(tab_labels)
-        for tab_ui, (_, content_md) in zip(st_tabs, dynamic_tabs):
+        for tab_ui, (_, blocks) in zip(st_tabs, dynamic_tabs):
             with tab_ui:
-                st.markdown(content_md)
+                _render_document_blocks(blocks, compact)
     else:
         st.markdown(
             f"💡 *Đang hiển thị bộ thuyết trình mặc định. Để tự động thay thế hoặc thêm các tab riêng, "
