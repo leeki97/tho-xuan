@@ -150,6 +150,38 @@ div.rp5-container:focus-visible {
     overflow-wrap: anywhere;
     font-size: 11px;
 }
+/* Show a single responsive representation, independently of legacy styles. */
+.sb-list { display:none; }
+@media (max-width:760px) {
+  div.rp5-container {display:none!important}
+  .sb-list {display:block;}
+  .sb-labels {background:#edf4fa;border-radius:8px;box-shadow:0 1px #d4e2ef}
+  .sb-labels small {display:block;font-size:11px;font-weight:400;color:#496380}
+  .sb-list {font:14px/1.35 system-ui,sans-serif;color:#123450;font-variant-numeric:tabular-nums}
+  .sb-list details.sb-day {margin:0 0 12px;border:1px solid #d4e2ef;border-radius:13px;background:#fff}
+  .sb-labels {position:sticky;top:calc(3.75rem + 44px);z-index:3;background:#edf4fa;border-radius:12px 12px 0 0;box-shadow:0 1px #d4e2ef}
+  .sb-list summary.sb-date {position:relative;z-index:4;display:flex;align-items:center;justify-content:space-between;height:44px;background:#133859;color:white;font-weight:650;font-size:14px;padding:9px 12px;border-radius:12px 12px 0 0}
+  .sb-list .sb-grid {display:grid;grid-template-columns:1fr 1.25fr 1.3fr .94fr .91fr 15px;align-items:center;text-align:center;padding:0 6px;min-height:48px}
+  .sb-list .sb-labels {font-weight:600;font-size:clamp(10px,3vw,13px);min-height:44px}
+  .sb-labels small {display:block;font-size:11px;font-weight:400;color:#496380}
+  .sb-list details {border-bottom:1px solid #e4ebf1}
+  .sb-list summary {cursor:pointer;list-style:none;touch-action:manipulation;font-size:clamp(12px,3.65vw,16px)}
+  .sb-list summary::-webkit-details-marker {display:none}
+  .sb-list summary::after {content:"+";font-size:18px;color:#39718b}
+  .sb-list details[open]>summary::after {content:"−"}
+  .sb-list summary.sb-date::after {content:"Mở ngày ＋";font-weight:450;color:#d1e9fc;font-size:12px}
+  .sb-list details[open]>summary.sb-date::after {content:"Thu gọn −"}
+  .sb-list details.sb-day:not([open]) summary.sb-date {border-radius:12px}
+  .sb-list .now summary {background:#dcf6f3;box-shadow:inset 3px 0 #117a78}
+  .sb-list .past summary {color:#687889;background:#f8fafc}
+  .sb-list summary b {display:inline-block;padding:4px;border-radius:6px;color:#133451}
+  .sb-list dl {margin:0;padding:6px 12px 12px;background:#f1f6fa;font-size:13px}
+  .sb-list dl>div {padding:6px 0;display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #dbe7ef}
+  .sb-list dt {font-weight:450;color:#456076}
+  .sb-list dd {margin:0;text-align:right;max-width:56%;overflow-wrap:anywhere;font-weight:600}
+  .sb-list dd div {display:inline-block;margin-left:5px}
+  .sb-list .rp5-unit {color:#536b80;font-weight:400}
+}
 </style>"""
 
 
@@ -259,7 +291,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
     """Danh sách dọc. Dùng cùng các ô dữ liệu đã định dạng của bảng rộng."""
     rain_mode = group_filter == "Mưa & Dông"
     cloud_mode = group_filter == "Mây, Tầm nhìn & Gió"
-    titles = ("Giờ", "Mưa|%", "Dông|%", "Mưa|mm", "Ẩm 850|%") if rain_mode else (
+    titles = ("Giờ", "Mưa|0–100", "Dông|0–100", "Mưa|mm", "Ẩm 850|%") if rain_mode else (
         "Giờ", "Tầm nhìn|km", f"Trần thấp*|{cloud_unit}", f"Gió|{wind_unit}",
         f"Giật|{wind_unit}" if cloud_mode else "Mưa|mm")
     headings = "".join(f'<span>{t.partition("|")[0]}<small>{t.partition("|")[2]}</small></span>' for t in titles)
@@ -358,8 +390,8 @@ def render_rp5_horizontal_table(
     row_labels = {
         "icon": ("Hiện tượng", ""),
         "cloud_hint": ("Mây / Đối lưu", ""),
-        "pop": ("Xác suất mưa", "%"),
-        "thunder": ("Nguy cơ dông", "%"),
+        "pop": ("Chỉ số mưa", "0–100"),
+        "thunder": ("Chỉ số dông", "0–100"),
         "rain": ("Lượng mưa", "mm"),
         "temp": ("Nhiệt độ 2 m", "°C"),
         "dew": ("Điểm sương", "°C"),
@@ -371,6 +403,7 @@ def render_rp5_horizontal_table(
         "rh": ("Độ ẩm 2 m", "%"),
         "vis_cal": ("Tầm nhìn", "km"),
         "vis_raw": ("Tầm nhìn gốc", "km"),
+        "vis_low": ("Kịch bản thấp", "km"),
         "cloud_total": ("Mây tổng", "%"),
         "cloud_low": ("Mây thấp", "%"),
         "cloud_mid": ("Mây trung", "%"),
@@ -441,9 +474,9 @@ def render_rp5_horizontal_table(
         rows_by_key["cloud_hint"].append(
             f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}">{html.escape(fc.cloud_type_hint)}</td>'
         )
-        rows_by_key["pop"].append(f'<td class="{cell_cls}" style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}%</td>')
+        rows_by_key["pop"].append(f'<td class="{cell_cls}" style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}</td>')
         rows_by_key["thunder"].append(
-            f'<td class="{cell_cls}" style="background:{get_pop_bg(fc.thunder_probability)}">{fc.thunder_probability:.0f}%</td>'
+            f'<td class="{cell_cls}" style="background:{get_pop_bg(fc.thunder_probability)}">{fc.thunder_probability:.0f}</td>'
         )
         rows_by_key["rain"].append(
             f'<td class="{cell_cls}" style="font-weight:600;color:#0f172a;">{rain_val:.1f}</td>'
@@ -471,7 +504,7 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_gust_bg(fc.wind_gusts_10m, wind_unit_text)}">{fc.wind_gusts_10m:{fmt_wind}}</td>'
         )
         rows_by_key["rh"].append(f'<td class="{cell_cls}">{fc.relative_humidity_2m:.0f}%</td>')
-        vis_text = "—" if vis_km is None else f"{vis_km:.1f}"
+        vis_text = "—" if vis_km is None else (f"{vis_km:.3f}" if vis_km<5 else f"{vis_km:.1f}")
         source = html.escape(getattr(fc, "vis_source", "Best Match"))
         if getattr(fc, "station_calibrated", False):
             source += " · tại trạm · giới hạn 10 km"
@@ -495,8 +528,13 @@ def render_rp5_horizontal_table(
         rows_by_key["rh850"].append(f'<td class="{cell_cls}" style="font-weight:600;">{fc.relative_humidity_850hPa:.0f}%</td>')
         rows_by_key["press"].append(f'<td class="{cell_cls}">{fc.surface_pressure:.0f}</td>')
 
+        low = (fc.physics_diagnostics or {}).get("visibility_low_scenario_m",fc.visibility_m)
+        low_km = None if low is None else low/1000
+        low_text = "—" if low_km is None else (f"{low_km:.3f}" if low_km<5 else f"{low_km:.1f}")
+        rows_by_key["vis_low"].append(f'<td class="{cell_cls}" style="background:{get_vis_bg(low_km)}">{low_text}</td>')
+
     rain_rows = ("pop", "thunder", "rain")
-    aviation_rows = ("vis_cal", "vis_raw", "ceiling", "cloud_base", "cloud_top", "wind", "gust")
+    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "ceiling", "cloud_base", "cloud_top", "wind", "gust")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":
@@ -782,4 +820,5 @@ def render_aviation_charts(
                     unsafe_allow_html=True)
         plot([("Nhiệt độ", temp, "#dc592b", "solid"),
               ("Điểm sương", dew, "#3473cb", "dash")], "°C")
+
 
