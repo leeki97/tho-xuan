@@ -13,7 +13,7 @@ import streamlit as st
 from airports import TIMEZONE
 from meteorology import HourlyForecast, convert_forecast_wind, parse_local_dt
 
-DB_PATH = "tho_xuan_raw_history_v2.db"
+DB_PATH = "tho_xuan_raw_history_v3.db"
 _FORECAST_FIELD_NAMES = {f.name for f in fields(HourlyForecast)}
 
 
@@ -105,6 +105,8 @@ def save_forecast_snapshots_once_per_hour(
             """,
             rows,
         )
+        # Only seven days of local research snapshots are needed in the UI.
+        conn.execute("DELETE FROM forecast_snapshots WHERE captured_epoch < ?", (cap_epoch-7*86400,))
         conn.commit()
 
     st.session_state[guard_key] = True
@@ -197,4 +199,5 @@ def get_seamless_24h_forecasts(
                 by_epoch[ep] = fc
 
     return [by_epoch[ep] for ep in sorted(by_epoch.keys())]
+
 

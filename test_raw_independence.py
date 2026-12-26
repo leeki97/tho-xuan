@@ -84,11 +84,12 @@ class RawIndependent(unittest.TestCase):
                 self.assertEqual(repo.latest(KEY)["name"],KEY)
                 self.assertTrue(get.call_args.args[0].endswith("/rest/v1/"+endpoint))
     def test_app_has_no_product_reader(self):
-        s=Path(__file__).with_name("app.py").read_text()
+        s=Path(__file__).with_name("app.py").read_text()+Path(__file__).with_name("batch_forecast.py").read_text()
         self.assertIn("calculate_independent(run.inputs",s)
         self.assertNotIn("from central import",s)
         self.assertNotIn("adjust_visibility(run.data",s)
         self.assertNotIn("get_processed_airport_forecasts(",s)
         from history_store import DB_PATH
-        self.assertEqual(DB_PATH,"tho_xuan_raw_history_v2.db")
+        self.assertEqual(DB_PATH,"tho_xuan_raw_history_v3.db")
 if __name__=="__main__":unittest.main()
+

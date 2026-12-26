@@ -4,8 +4,8 @@ from datetime import timedelta
 from math import isfinite
 from meteorology import parse_forecasts, process_forecast_models, parse_local_dt
 from airport_physics import calculate, REVISION
-
-VERSION=REVISION
+from physics_v3 import optics, winds, VERSION
+from site_profiles import REGIMES
 # Old parser uses convenient defaults; prevent them from manufacturing a
 # forecast: all core fields must be present, finite, in-range and in units.
 FIELDS={
@@ -89,11 +89,16 @@ def clean_inputs(inputs):
         records.append((sources,members,context))
     return data,records,skipped,dict(fills)
 
-def calculate_independent(inputs,site,*,cycle=None):
+def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
     data,records,skipped,fills=clean_inputs(inputs)
     if not records:raise ValueError("Không có giờ NWP đủ dữ liệu. Không tự tạo giá trị thay thế.")
     rows=parse_forecasts(data)
-    rows=calculate(rows,records,site,cycle=cycle)
+    if version == REVISION:
+        rows=calculate(rows,records,site,cycle=cycle)
+    elif version == VERSION:
+        rows=winds(optics(rows,records,site,cycle=cycle),site)
+    else:
+        raise ValueError("Phiên bản vật lý không hỗ trợ")
     groups=[]
     for row in rows:
         if not groups or parse_local_dt(row.forecast_time)-parse_local_dt(groups[-1][-1].forecast_time)!=timedelta(hours=1):
@@ -101,13 +106,15 @@ def calculate_independent(inputs,site,*,cycle=None):
         groups[-1].append(row)
     rows=[]
     for group in groups:
-        rows.extend(process_forecast_models(group,airport_cfg=site,preserve_visibility=True))
+        rows.extend(process_forecast_models(group,airport_cfg=site,preserve_visibility=True,
+             preserve_wind=version==VERSION,site_regime=REGIMES[site["code"]] if version==VERSION else None))
     for row,(sources,members,context) in zip(rows,records,strict=True):
         row.temp_source="DATA gốc · "+sources["temperature_2m"]
         row.wind_source="Tho-xuan · "+sources["wind_speed_10m"]
-        row.confidence_note="THO-XUAN Physics V2 · quy tắc bán thực nghiệm, không phải xác suất đã hiệu chuẩn"
-        row.mos_values={VERSION:row.physics_diagnostics,"model_cycles":inputs.get("_model_cycles") or {}}
+        row.confidence_note=f"{version} · quy tắc bán thực nghiệm, không phải xác suất đã hiệu chuẩn"
+        row.mos_values={version:row.physics_diagnostics,"model_cycles":inputs.get("_model_cycles") or {}}
         row.physics_diagnostics["visibility_after_m"]=row.visibility_m
         row.physics_diagnostics["field_sources"]=sources
     return rows,{"raw_hours":len(data["hourly"]["time"])+skipped,"valid_hours":len(rows),
                  "skipped_hours":skipped,"fallback_fields":fills}
+

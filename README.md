@@ -1,21 +1,24 @@
-# Hệ thống Dự báo Mưa, Dông & Khí tượng Sân bay Việt Nam (v4.38.0)
+# THO-XUAN Physics V3.0 — dự báo khí tượng sân bay
+Một ứng dụng Streamlit độc lập cho 22 sân bay. Không tái sử dụng kết quả SANBAY.
+Mở [web chính](https://dubaosanbay.streamlit.app/).
 
-## Cấu trúc thư mục
-- `app.py`: Điểm khởi chạy Streamlit chính, điều phối bộ lọc, thẻ chỉ số, bản tin hình thế, bảng, biểu đồ và xuất CSV.
-- `airports.py`: Danh sách 23 sân bay/khu vực, tham số địa hình (`valley_basin`, `delta`, `coastal`, `highland`), biến Open-Meteo và các tùy chọn hiển thị.
-- `meteorology.py`: Tải dữ liệu Open-Meteo (cache 3h theo mốc `:30`), xử lý fallback số liệu tầng cao, hiệu chỉnh tầm nhìn/gió/PoP/dông, phân loại dạng mây/đối lưu và phân tích hình thế synoptic.
-- `ui/styles.py`: CSS giao diện và màn hình đăng nhập.
-- `ui/charts_tables.py`: Bảng ngang cố định hàng/cột, kéo chuột ngang và 3 biểu đồ Plotly.
-- `ui/presentation.py`: Nạp tài liệu thuyết trình tự động từ `docs_Khi_tuong_hang_khong/` và modal kiến thức khí tượng hàng không.
-- `docs_Khi_tuong_hang_khong/`: Thư mục chứa file `.md`, `.txt`, `.docx` thuyết trình tùy chỉnh (nếu có).
+- `raw_source.py`, `batch_forecast.py`: đọc bản NWP mới nhất từ DATA gốc, kiểm tra
+  đơn vị/vị trí/thời gian, tính hàng loạt; lỗi một sân bay không thay thế bằng giá trị giả.
+- `independent_forecast.py`, `airport_physics.py`, `physics_v3.py`, `site_profiles.py`:
+  mô hình vật lý bán thực nghiệm và 22 hồ sơ riêng; kịch bản tầm nhìn thấp, trần thấp,
+  gió ổn định ban đêm, mùa mưa/đối lưu, hướng ẩm/khô.
+- `risk_summary.py`: lọc ngưỡng và gom giờ liên tiếp, không nối qua dữ liệu thiếu.
+- `app.py`, `ui/`: tổng quan, 22 sân bay, bảng giờ/CSV, biểu đồ, hình thế từng ngày,
+  chuyên gia, tài liệu có tìm kiếm; đáp ứng màn hình nhỏ và lớn.
+- `history_store.py`: lịch sử dự báo độc lập cục bộ, không phải METAR.
+- Xem [nguồn và cấu hình](RAW_DATA_THOXUAN.md) và [kiểm định V3](PHYSICS_V3_VALIDATION.md).
 
-## Chạy ứng dụng
+## Chạy và kiểm thử
 ```bash
+pip install -r requirements.txt
+python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v3_ui
 streamlit run app.py
 ```
 
-## THO-XUAN Physics V2
-Luồng dự báo Streamlit hiện tại: `raw_source.py` → `independent_forecast.py`
-→ `airport_physics.py` → giao diện. Chỉ đọc DATA gốc, 22 hồ sơ vật lý
-tiên nghiệm riêng, tầm nhìn theo hệ số suy giảm quang học và dải kịch bản
-trần BKN/OVC. Xem [kiểm định và giới hạn](PHYSICS_V2_VALIDATION.md).
+App tự kiểm tra DATA mỗi 5 phút khi có phiên mở; không phải worker lưu dự báo 24/7.
+Đây là dự báo nghiên cứu, không thay thế METAR/TAF chính thức hay quyết định an toàn bay.
