@@ -97,6 +97,10 @@ AIRPORT_DATABASE: Dict[str, Dict[str, Any]] = {
     },
 }
 
+from expanded_sites import app_sites
+
+AIRPORT_DATABASE = app_sites(AIRPORT_DATABASE)
+
 TIMEZONE = "Asia/Bangkok"
 FORECAST_DAYS = 10
 REQUEST_TIMEOUT = 60
@@ -145,3 +149,4 @@ HOURLY_VARIABLES: List[str] = [
     "relative_humidity_700hPa",
     "vertical_velocity_700hPa",
 ]
+

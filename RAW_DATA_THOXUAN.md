@@ -40,3 +40,8 @@ Runtime không dùng METAR. V3 lưu lịch sử cục bộ riêng trong
 `tho_xuan_raw_history_v3.db` (lead tối đa 48h, giữ 7 ngày); khi Streamlit ngủ
 không có bảo đảm thu thập liên tục. Không thay đổi DATA, SANBAY, schema hay quyền.
 Xem PHYSICS_V3_VALIDATION.md.
+
+## Mở rộng danh mục
+45 điểm THO-XUAN (21 cũ + 24 mới); Móng Cái không hiển thị. DATA giữ khóa cũ
+cho SANBAY. Kho latest được giới hạn chính xác theo whitelist, không cấp quyền
+mới. Chia truy vấn GET tối đa 16 khóa; điểm chưa có dữ liệu hiển thị thiếu DATA.

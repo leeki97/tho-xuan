@@ -50,4 +50,4 @@ def render_table(records,columns):
     .network-legend{display:flex;flex-wrap:wrap;gap:6px}
     .network-legend span{font-size:12px;padding:6px 9px;border-radius:6px;font-weight:600}
     @media(max-width:600px){.network-scroll th,.network-scroll td{padding:9px 7px;font-size:12px}.network-scroll tbody th{max-width:125px;white-space:normal}}
-    </style>'''+f'<div class="network-scroll" role="region" aria-label="Dự báo cùng giờ cho 22 sân bay" tabindex="0"><table><thead>{head}</thead><tbody>{"".join(body)}</tbody></table></div>',unsafe_allow_html=True)
+    </style>'''+f'<div class="network-scroll" role="region" aria-label="Dự báo cùng giờ cho các sân bay đã chọn" tabindex="0"><table><thead>{head}</thead><tbody>{"".join(body)}</tbody></table></div>',unsafe_allow_html=True)

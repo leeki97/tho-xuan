@@ -26,7 +26,6 @@ class Regime:
 # Local sectors are wind FROM. These are explicitly hypotheses, not DEM/runway.
 REGIMES={
 "VVTX":Regime("Bắc Trung Bộ","Chân núi – thung lũng",.78,NORTH_RAIN,NORTH_CONV,COLD,(35,125),(200,275),1.08,.93,1.10,.80,.80,"Hồi cứu VVTX tháng 12/2026; chưa kiểm định độc lập"),
-"VVMC":Regime("Đông Bắc","Đồng bằng ven biển",.30,NORTH_RAIN,NORTH_CONV,COLD,(65,210),(270,330),1.09,.95,1.06,.83),
 "VVYB":Regime("Tây Bắc","Thung lũng miền núi",.90,NORTH_RAIN,NORTH_CONV,COLD,None,None,1.09,.92,1.13,.78),
 "VVKP":Regime("Đông Bắc","Chân núi Đông Bắc",.71,NORTH_RAIN,NORTH_CONV,COLD,(50,145),(225,300),1.07,.93,1.10,.80),
 "VVNB":Regime("Đồng bằng Bắc Bộ","Đồng bằng sông Hồng",.60,NORTH_RAIN,NORTH_CONV,COLD,(55,145),(225,300),1.06,.94,1.08,.80),
@@ -48,6 +47,21 @@ REGIMES={
 "VVTS":Regime("Nam Bộ","Đồng bằng đô thị mật độ cao",.37,SOUTH_RAIN,SOUTH_CONV,NO_COLD,None,None,1.07,.95,1.11,.86),
 "VVCT":Regime("Nam Bộ","Đồng bằng sông Mekong",.63,SOUTH_RAIN,SOUTH_CONV,NO_COLD,None,None,1.08,.94,1.10,.85),
 }
+from expanded_sites import expanded_sites
+from expansion_profiles import REG,VIS
+_seasons={
+    "north":(NORTH_RAIN,NORTH_CONV,COLD),
+    "central":(COAST_RAIN,CENTRAL_CONV,NO_COLD),
+    "south":(SOUTH_RAIN,SOUTH_CONV,NO_COLD),
+    "highland":(HIGHLAND_RAIN,HIGHLAND_CONV,NO_COLD),
+}
+for _site in expanded_sites().values():
+    _code=_site["code"]
+    _terrain,_shelter,_season=REG[_code]
+    _wet,_conv,_cold=_seasons[_season]
+    REGIMES[_code]=Regime(_site["group"],_terrain,_shelter,_wet,_conv,_cold,VIS[_code][-2],None,
+                         1.05,.95,1.07,.85,
+                         evidence="Tiên nghiệm địa hình; chưa kiểm chứng METAR; "+_site["coordinate_kind"])
 assert set(REGIMES)==set(VIS_PROFILES)=={a["code"] for a in AIRPORT_DATABASE.values()}
 # Data key VVPL is retained; display alias is not used for fetching.
 def display_code(code):
@@ -55,4 +69,4 @@ def display_code(code):
 def display_name(name, cfg):
     code=display_code(cfg["code"])
     base=name.split(" (")[0].removeprefix("Sân bay ")
-    return f"{base} · {code}"
+    return base if code.startswith("X-") else f"{base} · {code}"

@@ -2,18 +2,18 @@
 """THO-XUAN V3: raw-only airport forecast dashboard."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
-from html import escape
 import os
 import sqlite3
 import pandas as pd
 import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
-from site_profiles import REGIMES,display_name
+from site_profiles import display_name
+from expanded_sites import GROUPS
 from physics_v3 import VERSION
 from raw_source import RawRepository,SourceError
 from batch_forecast import compute_batch
 from risk_summary import select_hours, low_scenario
-from comparison import forecast_slots, exact_at, screen, basic_cloud_vis_windows, COLORS
+from comparison import forecast_slots, exact_at, screen
 from ui.comparison_table import render_table, color_legend
 from meteorology import convert_forecast_wind,parse_local_dt,generate_synoptic_outlook,wind_deg_to_dir
 from history_store import init_history_db,save_forecast_snapshots_once_per_hour,get_seamless_24h_forecasts
@@ -24,8 +24,17 @@ from ui.v3_charts import charts
 st.set_page_config(page_title="THO-XUAN V3 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
-NAV=["Tổng quan","22 sân bay","Bảng giờ","Biểu đồ","Hình thế"]
+NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
+COUNT=len(SITES)
 def label(code):return display_name(*SITES[code])
+def selected_label(code):
+    info=SITES[code][1].get("kind","")
+    return label(code)+(f" · {info}" if info and info!="Dân dụng" else "")
+def saved_comparison():
+    value=st.query_params.get("compare","all")
+    if value=="all":return "Tất cả",[]
+    return "Chọn riêng",[c for c in dict.fromkeys(value.split(",")) if c in SITES]
+
 def setting(name):
     try:return os.getenv(name) or st.secrets.get(name,"")
     except (FileNotFoundError,KeyError):return ""
@@ -51,23 +60,14 @@ def css(theme):
     .block-container{{max-width:1440px;padding:1.2rem 2rem 3rem}}
     [data-testid="stHeader"]{{background:transparent}}
     .v3-head{{font-size:1.65rem;font-weight:750;letter-spacing:-.04em;margin:.25rem 0}}
-    .v3-grid{{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}}
-    .v3-card{{background:var(--v3-panel);border:1px solid var(--v3-line);border-radius:10px;padding:12px;min-width:0;color:var(--v3-fg)}}
-    .v3-k{{font-size:.76rem;color:var(--v3-muted)}} .v3-val{{font-size:1.5rem;font-weight:750;line-height:1.3;overflow-wrap:anywhere}}
-    .v3-detail{{font-size:.72rem;line-height:1.4;color:var(--v3-muted)}}
-    .v3-danger{{border-left:4px solid #da574e}} .v3-watch{{border-left:4px solid #df9c35}}
-    .v3-strip{{display:grid;grid-template-columns:repeat(6,minmax(105px,1fr));gap:8px;overflow-x:auto;padding-bottom:5px}}
     .summary-box{{background:var(--v3-panel);border:1px solid var(--v3-line);border-radius:10px;padding:17px;line-height:1.65;color:var(--v3-fg)}}
-    .v3-alert{{padding:10px 12px;border:1px solid #e4aa5866;border-radius:9px;margin:5px 0;background:#d5a45c12}}
     .st-key-v3_nav [role="radiogroup"]{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px}}
     .st-key-v3_nav [data-testid="stMarkdownContainer"] p{{font-size:.83rem;font-weight:650}}
-    @media(max-width:920px){{.v3-grid{{grid-template-columns:repeat(3,minmax(0,1fr))}}}}
     @media(max-width:600px){{.block-container{{padding:.7rem .85rem 7rem}}
-    .v3-grid{{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}} .v3-card{{padding:10px}}
-    .v3-head{{font-size:1.35rem}} .v3-val{{font-size:1.3rem}}
+    .v3-head{{font-size:1.35rem}}
     .st-key-v3_nav{{position:fixed;bottom:0;left:0;right:0;z-index:999;background:var(--v3-bg);
     padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--v3-line);box-shadow:0 -4px 14px #0002}}
-    .st-key-v3_nav [role="radiogroup"]{{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}}
+    .st-key-v3_nav [role="radiogroup"]{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}}
     #MainMenu{{visibility:hidden}}}}
     </style>""",unsafe_allow_html=True)
 
@@ -86,7 +86,7 @@ now=datetime.now(TZ)
 def slot(now):return int(now.timestamp())//300
 # Persistent URL choices: independent of a browser session and shareable.
 wu=["m/s","km/h"]; cu=["m","ft"]; themes=["Theo thiết bị","Sáng","Tối"]
-if "v3_site" not in st.session_state:
+if st.session_state.get("v3_site") not in SITES:
     st.session_state.v3_site=default("site",SITES,"VVTX")
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_c","cloud",cu,"ft"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
@@ -94,7 +94,7 @@ css(st.session_state.v3_theme)
 st.markdown('<div class="v3-head">THO-XUAN <span style="font-size:.75rem;color:#2c9cc0">V3.0</span></div>',unsafe_allow_html=True)
 a,b=st.columns([3,1])
 with a:
-    code=st.selectbox("Sân bay",list(SITES),format_func=label,key="v3_site")
+    code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
 with b:
     st.write("")
     if st.button("Tài liệu",use_container_width=True):show_model_presentation_modal()
@@ -105,12 +105,15 @@ with st.expander("Đơn vị · giao diện · sân bay ưu tiên",expanded=Fals
     cloud_unit=b.selectbox("Mây",cu,key="v3_c")
     theme=c.selectbox("Giao diện thẻ",themes,key="v3_theme")
     for p,v in [("wind",wind),("cloud",cloud_unit),("theme",theme)]:persist(p,v)
+    if "v3_fav" in st.session_state:
+        clean=[v for v in st.session_state.v3_fav if v in SITES]
+        if clean!=st.session_state.v3_fav:st.session_state.v3_fav=clean
     fav=st.multiselect("Sân bay ưu tiên",list(SITES),format_func=label,default=[v for v in st.query_params.get("fav","VVTX").split(",") if v in SITES],key="v3_fav")
     persist("fav",",".join(fav))
 h=240; persist("h","240"); unit="ms" if wind=="m/s" else "kmh"
 if st.session_state.get("v3_nav") not in NAV:st.session_state["v3_nav"]=NAV[0]
 nav=st.radio("Trang",NAV,horizontal=True,key="v3_nav",label_visibility="collapsed")
-with st.spinner("Đọc DATA gốc và tính độc lập 22 sân bay…"):
+with st.spinner("Đọc DATA gốc và tính độc lập các địa điểm…"):
     batch=get_batch(url,bool(private_key),key,slot(now))
 def signature(batch):
     return tuple((k,x.run.body_hash if x.run else None,x.run.captured_at if x.run else None,x.run.local if x.run else None) for k,x in batch.items())
@@ -131,8 +134,29 @@ try:
 except (sqlite3.Error,OSError):history=False
 
 item=batch[code];rows=select_hours(item.rows,now,h)
-st.caption(f"DATA gốc duy nhất · {sum(bool(x.rows) for x in batch.values())}/22 sân bay có bản hợp lệ · 10 ngày (240 giờ) · UTC+7")
-if nav=="22 sân bay":
+st.caption(f"DATA gốc duy nhất · {sum(bool(x.rows) for x in batch.values())}/{COUNT} điểm có bản hợp lệ · 10 ngày (240 giờ) · UTC+7")
+if nav=="So sánh sân bay":
+    if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
+        saved_mode,saved_codes=saved_comparison()
+        st.session_state.setdefault("network_choice_mode",saved_mode)
+        st.session_state.setdefault("network_chosen",saved_codes if saved_mode=="Chọn riêng" else list(fav))
+    cleaned=[c for c in st.session_state.network_chosen if c in SITES]
+    if cleaned!=st.session_state.network_chosen:st.session_state.network_chosen=cleaned
+    with st.expander("Cài đặt sân bay hiển thị",expanded=st.session_state.network_choice_mode=="Chọn riêng"):
+        mode=st.radio("Danh sách",["Tất cả","Chọn riêng"],horizontal=True,key="network_choice_mode")
+        if mode=="Chọn riêng":
+            a,b=st.columns(2)
+            if a.button("Dùng sân bay ưu tiên",use_container_width=True):st.session_state.network_chosen=list(fav)
+            if b.button("Bỏ chọn hết",use_container_width=True):st.session_state.network_chosen=[]
+            chosen=st.multiselect("Chọn sân bay",list(SITES),format_func=selected_label,key="network_chosen")
+            persist("compare",",".join(chosen) if chosen else "none")
+        else:
+            chosen=list(SITES)
+            persist("compare","all")
+        st.caption("Lựa chọn được lưu trong liên kết đang mở; các bộ lọc bên dưới chỉ lọc danh sách này.")
+    selected_codes=[c for c in SITES if c in chosen]
+    st.caption(f"Đang chọn {len(selected_codes)}/{COUNT} điểm dự báo.")
+
     slots=forecast_slots(now,h)
     days=sorted({t.date() for t in slots})
     a,b=st.columns(2)
@@ -143,26 +167,26 @@ if nav=="22 sân bay":
     hour=b.selectbox("Giờ dự báo (UTC+7)",hour_options,format_func=lambda t:f"{t:02d}:00",key="network_hour")
     target=next(t for t in slots if t.date()==day and t.hour==hour)
     a,b=st.columns(2)
-    zone=a.selectbox("Khu vực",["Tất cả"]+sorted({p.region for p in REGIMES.values()}))
+    zone=a.selectbox("Khu vực",["Tất cả"]+GROUPS,key="network_region")
     fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi","Thiếu dữ liệu","Sân bay ưu tiên"])
-    sort=st.radio("Sắp xếp",["Mức theo dõi","Thứ tự sân bay"],horizontal=True,key="network_sort")
+    sort=st.radio("Sắp xếp",["Thứ tự sân bay","Mức theo dõi"],horizontal=True,key="network_sort")
     table=[];available=0
-    for c in SITES:
+    for c in selected_codes:
         x=batch[c]
         row=exact_at(x.rows,target)
-        if row is not None:available+=1
+        if zone!="Tất cả" and SITES[c][1]["group"]!=zone:continue
         values,levels=screen(row,wind,cloud_unit)
-        if zone!="Tất cả" and REGIMES[c].region!=zone:continue
         if fil=="Có tín hiệu theo dõi" and max(levels.values())<1:continue
         if fil=="Thiếu dữ liệu" and row is not None:continue
         if fil=="Sân bay ưu tiên" and c not in fav:continue
+        if row is not None:available+=1
         note=stamp(x) if x.run else "—"
-        if row is None:note="Thiếu giờ"+(" · "+note if x.run else "")
+        if row is None:note=("Thiếu giờ · "+note) if x.run else "Chưa có DATA gốc"
         elif x.run.local or age(x.run,now)>12:note+=" · Bản cũ"
-        table.append((label(c),note,values,levels))
+        table.append((selected_label(c),note,values,levels))
     if sort=="Mức theo dõi":table.sort(key=lambda t:max(t[3].values()),reverse=True)
     st.subheader(f"So sánh tại {tm(target)}")
-    st.caption(f"{available}/22 sân bay có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
+    st.caption(f"{available}/{len(table)} điểm hiển thị có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
     if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
     else:st.info("Không có sân bay phù hợp bộ lọc.")
     color_legend(wind,cloud_unit)
@@ -172,45 +196,18 @@ if not rows:
     st.warning(f"{label(code)} · {item.error or 'Không có giờ dự báo trong thời hạn đã chọn.'}")
     if st.button("Đọc lại DATA"):get_batch.clear();st.rerun()
     st.stop()
-run=item.run; converted=[convert_forecast_wind(r,unit) for r in rows];first=converted[0]
+run=item.run; converted=[convert_forecast_wind(r,unit) for r in rows]
 st.markdown(f"**{label(code)}**")
+if item.config.get("kind") and item.config["kind"]!="Dân dụng":
+    st.caption(item.config["kind"]+" · "+item.config.get("coordinate_kind",""))
+if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
+    st.info("Điểm dự báo địa lý trên Biển Đông; lưới NWP không phân giải quy mô đảo nhỏ, không phải METAR/TAF hay thông tin khai thác sân bay.")
 st.caption(f"Bản DATA {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
 if run.local or age(run,now)>12:st.warning("Đang dùng bản DATA gốc lưu lại hoặc đã quá 12 giờ; không coi là cập nhật mới.")
 if len(rows)<h:st.warning("Thiếu một số giờ; không suy diễn giờ bị thiếu.")
 if not history:st.caption("Lịch sử cục bộ chưa lưu được; dự báo hiện tại vẫn độc lập.")
 
-def render_cards(entries):
-    parts=[]
-    for k,v,d,level in entries:
-        parts.append(f'<div class="v3-card {level}"><div class="v3-k">{escape(k)}</div><div class="v3-val">{escape(v)}</div><div class="v3-detail">{escape(d)}</div></div>')
-    st.markdown('<div class="v3-grid">'+''.join(parts)+'</div>',unsafe_allow_html=True)
-def show_windows(rs,limit=8):
-    windows=basic_cloud_vis_windows(rs)
-    if not windows:
-        st.info("Chưa phát hiện ngưỡng tầm nhìn/chân mây thấp trong các giờ có dữ liệu. Không phải xác nhận an toàn.")
-    for why,start,end in windows[:limit]:
-        st.markdown(f'<div class="v3-alert"><b>{escape(why)}</b> · {escape(tm(start))} – {escape(tm(end))}</div>',unsafe_allow_html=True)
-    if len(windows)>limit:
-        with st.expander(f"Thêm {len(windows)-limit} khoảng giờ"):
-            for why,start,end in windows[limit:]:st.write(f"{why} · {tm(start)} – {tm(end)}")
-if nav=="Tổng quan":
-    st.caption("Giờ dự báo gần nhất: "+ts(first)+" · không phải quan trắc")
-    render_cards([
-        ("Tầm nhìn",fmt(first.visibility_m," m"),"Gốc "+fmt(first.visibility_raw," m"),"v3-danger" if first.visibility_m<1000 else "v3-watch" if first.visibility_m<3000 else ""),
-        ("Chân mây",cloud(first.estimated_cloud_base_ft,cloud_unit),"Ước lượng","v3-watch" if first.estimated_cloud_base_ft is not None and first.estimated_cloud_base_ft<1000 else ""),
-        ("Đỉnh mây",cloud(first.estimated_cloud_top_ft,cloud_unit),"Ước lượng",""),
-        ("Gió 10 m",fmt(first.wind_speed_10m," "+wind,1),f"{first.wind_direction_10m:.0f}° · giật {first.wind_gusts_10m:.1f}",""),
-        ("Mưa / dông",fmt(first.precipitation," mm",1),f"Chỉ số dông {first.thunder_probability:.0f}/100",""),
-        ("Nhiệt độ",fmt(first.temperature_2m,"°C",1),f"Điểm sương {first.dew_point_2m:.1f}°C · RH {first.relative_humidity_2m:.0f}%","")])
-    st.subheader(f"Khoảng giờ cần theo dõi · {h}h")
-    show_windows(rows)
-    st.subheader("6 giờ tiếp theo")
-    cols=[]
-    for r in converted[:6]:
-        cols.append(f'<div class="v3-card"><div class="v3-k">{escape(ts(r))}</div><b>{escape(fmt(r.visibility_m," m"))}</b><div class="v3-detail">Chân mây {escape(cloud(r.estimated_cloud_base_ft,cloud_unit))}</div><div class="v3-detail">{r.temperature_2m:.0f}°C · {r.wind_speed_10m:.1f} {wind}</div></div>')
-    st.markdown('<div class="v3-strip">'+''.join(cols)+'</div>',unsafe_allow_html=True)
-    st.caption("Mưa/dông là chỉ số mô hình chưa hiệu chuẩn; kịch bản thấp không phải khoảng tin cậy thống kê.")
-elif nav=="Bảng giờ":
+if nav=="Dự báo giờ":
     # Restore V2: full horizon, optional 24-hour day, group filter, past-hour toggle.
     past=st.checkbox("Hiện giờ đã qua (chỉ dự báo lịch sử đã lưu)",key="v3_past")
     displayed=list(converted)

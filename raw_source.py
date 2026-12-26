@@ -131,7 +131,7 @@ def resolve_raw(name, now, fetch, db=RAW_DB):
 
 
 def fetch_latest_many(repo, names):
-    """One GET for public latest mirror; private archive uses bounded individual GET."""
+    """Bounded chunks for public latest mirror; private archive uses bounded individual GET."""
     from concurrent.futures import ThreadPoolExecutor
     names = tuple(names)
     if repo.url.endswith("/"+PRIVATE_RAW):
@@ -140,19 +140,25 @@ def fetch_latest_many(repo, names):
             except SourceError: return name, None
         with ThreadPoolExecutor(max_workers=4) as pool:
             return {k:v for k,v in pool.map(one,names) if v}
-    try:
-        response = requests.get(repo.url, headers=repo.headers, params={
-            "name": "in.("+",".join(names)+")", "select": "name,captured,cycle,body",
-            "order": "captured.desc", "limit": len(names),
-        }, timeout=(5,30), allow_redirects=False)
-        if response.status_code!=200:
-            raise SourceError(f"Không đọc được DATA gốc (HTTP {response.status_code}).")
-        result=response.json()
-        if not isinstance(result,list): raise SourceError("Phản hồi DATA gốc sai định dạng.")
-        out={}
-        for row in result:
-            if isinstance(row,dict) and row.get("name") in names:
-                out.setdefault(row["name"],row)
-        return out
-    except (requests.RequestException,ValueError):
-        raise SourceError("Không kết nối được DATA gốc.") from None
+    out={}; errors=[]
+    # Bound URL and response length under the expanded network. Keep good chunks
+    # if a different chunk fails, and never replace a missing station with another.
+    for i in range(0,len(names),16):
+        chunk=names[i:i+16]
+        try:
+            response=requests.get(repo.url,headers=repo.headers,params={
+                "name":"in.("+",".join(chunk)+")",
+                "select":"name,captured,cycle,body","order":"captured.desc",
+                "limit":len(chunk),
+            },timeout=(5,30),allow_redirects=False)
+            if response.status_code!=200:
+                raise SourceError(f"Không đọc được DATA gốc (HTTP {response.status_code}).")
+            result=response.json()
+            if not isinstance(result,list):raise SourceError("Phản hồi DATA gốc sai định dạng.")
+            for row in result:
+                if isinstance(row,dict) and row.get("name") in chunk:
+                    out.setdefault(row["name"],row)
+        except (requests.RequestException,ValueError,SourceError) as exc:
+            errors.append(str(exc) if isinstance(exc,SourceError) else "Không kết nối được DATA gốc.")
+    if errors and not out:raise SourceError(errors[0])
+    return out
