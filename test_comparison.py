@@ -1,0 +1,60 @@
+import unittest
+from datetime import timedelta
+from dataclasses import replace
+from comparison import *
+from independent_forecast import calculate_independent
+from test_raw_independence import base_raw,NOW,SITE
+from meteorology import convert_forecast_wind
+
+class HourlyComparison(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows,_=calculate_independent(base_raw(),SITE)
+    def test_slots_and_exact_match(self):
+        slots=forecast_slots(NOW)
+        self.assertEqual(len(slots),240)
+        self.assertEqual(len(set(slots)),240)
+        self.assertEqual(slots[-1]-slots[0],timedelta(hours=239))
+        self.assertIs(exact_at(self.rows,slots[0]),self.rows[0])
+        self.assertIsNone(exact_at([self.rows[0],self.rows[2]],slots[1]))
+        self.assertIsNone(exact_at(self.rows,slots[-1]))
+    def test_boundaries(self):
+        for v,l in [(None,-1),(5000,0),(4999,1),(3000,1),(2999,2),(1000,2),(999,3)]:
+            self.assertEqual(visibility_level(v),l)
+        for v,l in [(None,-1),(2000,0),(1000,1),(500,2),(499,3)]:
+            self.assertEqual(base_level(v),l)
+        for v,l in [(4.9,0),(5,1),(10,2),(15,3)]:
+            self.assertEqual(wind_level(v),l)
+        for v,l in [(0,0),(1,1),(5,2),(15,3)]:
+            self.assertEqual(rain_level(v),l)
+        for v,l in [(20,0),(5,1),(0,2),(-5,3),(35,1),(38,2),(40,3)]:
+            self.assertEqual(temp_level(v),l)
+    def test_unit_invariant(self):
+        r=replace(self.rows[0],wind_speed_10m=36,wind_gusts_10m=46.8,wind_unit="kmh")
+        a,lev_a=screen(r,"km/h","ft")
+        b,lev_b=screen(convert_forecast_wind(r,"ms"),"m/s","m")
+        self.assertEqual(list(lev_a.values()),list(lev_b.values()))
+        self.assertEqual(a["Gió (km/h)"],36)
+        self.assertEqual(b["Gió (m/s)"],10)
+        self.assertEqual(lev_b["Gió (m/s)"],2)
+    def test_no_data_and_cloud_top(self):
+        values,levels=screen(None)
+        self.assertTrue(all(v is None for v in values.values()))
+        self.assertTrue(all(v==-1 for v in levels.values()))
+        r=replace(self.rows[0],estimated_cloud_top_ft=35000,thunder_probability=0,weather_code=0)
+        self.assertEqual(cloud_top_level(r),-1)
+        self.assertEqual(cloud_top_level(replace(r,weather_code=95)),3)
+    def test_drizzle_and_thunder(self):
+        r=replace(self.rows[0],weather_code=51,visibility_m=10000,thunder_probability=0,precipitation=.1,rain=.1,showers=0)
+        self.assertEqual(phenomenon(r),("Mưa phùn",1))
+        self.assertEqual(visibility_level(r.visibility_m),0)
+        self.assertEqual(phenomenon(replace(r,weather_code=95))[1],3)
+        self.assertEqual(thunder_level(5,95),3)
+    def test_windows_gaps_and_no_ceiling(self):
+        rows=[replace(r,visibility_m=900,estimated_cloud_base_ft=300,estimated_ceiling_ft=50,
+            physics_diagnostics={"visibility_low_scenario_m":900}) for r in self.rows]
+        flags=basic_cloud_vis_windows(rows)
+        self.assertEqual(len(flags),2)
+        self.assertTrue(all("Trần" not in f[0] for f in flags))
+        self.assertEqual(len(basic_cloud_vis_windows([rows[0],rows[2]])),4)
+if __name__=="__main__":unittest.main()

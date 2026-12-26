@@ -22,9 +22,23 @@ class DashboardSmoke(unittest.TestCase):
         name=next(n for n,s in AIRPORT_DATABASE.items() if s["code"]=="VVTX")
         batch["VVTX"]=StationForecast(name,SITE,run,tuple(forecast),qc)
         with patch("batch_forecast.compute_batch",return_value=batch),patch("history_store.init_history_db"),patch("history_store.save_forecast_snapshots_once_per_hour"):
-            app=AppTest.from_file(str(Path(__file__).with_name("app.py")),default_timeout=30).run()
+            app=AppTest.from_file(str(Path(__file__).with_name("app.py")),default_timeout=30)
+            app.query_params["h"]="48"
+            app.run()
             self.assertFalse(app.exception, str(app.exception))
-            for page in ("22 sân bay","Bảng giờ","Biểu đồ","Hình thế","Chuyên gia","Tổng quan"):
+            self.assertIn(app.query_params["h"],("240",["240"]))
+            self.assertNotIn("Chuyên gia",app.radio(key="v3_nav").options)
+            for page in ("22 sân bay","Bảng giờ","Biểu đồ","Hình thế","Tổng quan"):
                 app.radio(key="v3_nav").set_value(page).run()
                 self.assertFalse(app.exception,f"{page}: {app.exception}")
+                if page=="22 sân bay":
+                    self.assertEqual(app.selectbox(key="network_hour").value,now.hour)
+                    self.assertTrue(any("1/22 sân bay có dữ liệu đúng giờ" in x.value for x in app.caption))
+                    app.selectbox(key="network_day").set_value(now.date()+timedelta(days=7)).run()
+                    self.assertFalse(app.exception,str(app.exception))
+                    self.assertTrue(any("0/22 sân bay có dữ liệu đúng giờ" in x.value for x in app.caption))
+                if page=="Bảng giờ":
+                    self.assertEqual(app.selectbox(key="v3_table_day").value,"Tất cả ngày")
+                    app.selectbox(key="v3_table_group").set_value("Mây, Tầm nhìn & Gió").run()
+                    self.assertFalse(app.exception,str(app.exception))
 if __name__=="__main__":unittest.main()
