@@ -1697,7 +1697,7 @@ def process_forecast_models(
     forecasts: List[HourlyForecast],
     wind_unit: str | None = None,
     airport_cfg: Dict[str, Any] | None = None,
-    *, preserve_visibility: bool = False,
+    *, preserve_visibility: bool = False, preserve_wind: bool = False, site_regime=None,
 ) -> List[HourlyForecast]:
     cfg = airport_cfg or {"terrain": "delta", "fog_bias_km": 0.0, "wind_cap_kmh": 6.0, "lat": 20.0}
     terrain = cfg.get("terrain", "delta")
@@ -1714,7 +1714,10 @@ def process_forecast_models(
         if is_vvtx_cfg:
             fc.vvtx_site = True
         independent_vis = fc.visibility_m
+        independent_wind = (fc.wind_speed_10m, fc.wind_gusts_10m)
         calibrate_visibility_and_wind(fc, cfg, wind_unit, fog_trend=trend)
+        if preserve_wind:
+            fc.wind_speed_10m, fc.wind_gusts_10m = independent_wind
         if preserve_visibility:
             fc.visibility_m = independent_vis
 
@@ -1729,6 +1732,8 @@ def process_forecast_models(
         seasonal_pop_boost = 1.15 if (5 <= month <= 10) else (0.85 if (11 <= month or month <= 1) else 1.0)
         if terrain == "highland" and 4 <= month <= 10:
             seasonal_pop_boost *= 1.08
+        if site_regime is not None:
+            seasonal_pop_boost = site_regime.pop_wet if month in site_regime.wet else site_regime.pop_dry
 
         spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
         moisture = (
@@ -1741,9 +1746,11 @@ def process_forecast_models(
         moisture = moisture + spread_wet_bonus - spread_dry_penalty
 
         wind_kmh = _wind_in_kmh(fc.wind_speed_10m, fc.wind_unit)
-        if not _has_calm_or_missing_wind(fc) and 30 <= fc.wind_direction_10m <= 130 and wind_kmh >= 5:
+        wet_sector = (30,130) if site_regime is None else site_regime.moist_sector
+        dry_sector = (200,260) if site_regime is None else site_regime.dry_sector
+        if wet_sector and not _has_calm_or_missing_wind(fc) and wet_sector[0] <= fc.wind_direction_10m <= wet_sector[1] and wind_kmh >= 5:
             moisture += 5.0 * smooth_weight(wind_kmh, 5.0, 18.0)
-        elif not _has_calm_or_missing_wind(fc) and 200 <= fc.wind_direction_10m <= 260 and spread > 3.5:
+        elif dry_sector and not _has_calm_or_missing_wind(fc) and dry_sector[0] <= fc.wind_direction_10m <= dry_sector[1] and spread > 3.5:
             moisture -= 8.0 * smooth_weight(spread, 3.5, 8.0)
 
         fc.moisture_score = clamp(moisture)
@@ -1764,6 +1771,8 @@ def process_forecast_models(
         seasonal_factor = (
             1.20 if month in (5, 6, 7, 8, 9) else (0.60 if month in (11, 12, 1, 2) else 0.90)
         )
+        if site_regime is not None:
+            seasonal_factor = site_regime.conv_wet if month in site_regime.convective else site_regime.conv_dry
         fc.instability_score = clamp(cape_score * daytime_factor * seasonal_factor)
         lift_up = max(0.0, fc.vertical_velocity_700hPa)
         fc.lifting_score = clamp(lift_up * 100.0)
@@ -1808,7 +1817,7 @@ def process_forecast_models(
         prob = sigmoid(z) * 100.0
 
         thunder_weather_code = fc.weather_code in (95, 96, 99)
-        is_cold_season = month in (11, 12, 1, 2)
+        is_cold_season = month in ((11, 12, 1, 2) if site_regime is None else site_regime.cold)
         effective_cape = fc.cape * (0.55 if is_cold_season else 1.0) * (0.35 + 0.65 * conv_trigger_w)
 
         has_conv_cloud_support = (
@@ -2221,3 +2230,4 @@ def get_processed_airport_forecasts(
     processed = process_forecast_models(parsed, airport_cfg=airport_cfg)
     fetched_at = str(raw_data.get("_fetched_at", current_cycle))
     return [convert_forecast_wind(fc, api_wind_unit) for fc in processed], fetched_at
+

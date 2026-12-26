@@ -236,14 +236,18 @@ def show_model_presentation_modal() -> None:
         )
         compact = image_mode == "Ảnh gọn"
         st.markdown(_document_image_styles(compact), unsafe_allow_html=True)
-        tab_labels = [title for title, _ in dynamic_tabs]
-        st_tabs = st.tabs(tab_labels)
-        for tab_ui, (_, blocks) in zip(st_tabs, dynamic_tabs):
-            with tab_ui:
-                _render_document_blocks(blocks, compact)
+        query = st.text_input("Tìm tài liệu", placeholder="Tên hoặc nội dung").strip().casefold()
+        matches = [(title, blocks) for title, blocks in dynamic_tabs if not query or query in title.casefold()
+                   or any(query in block.casefold() for block in blocks if isinstance(block,str))]
+        if not matches:
+            st.info("Không tìm thấy tài liệu.")
+            return
+        selected = st.selectbox("Chọn tài liệu", range(len(matches)), format_func=lambda i: matches[i][0])
+        _render_document_blocks(matches[selected][1], compact)
     else:
         st.markdown(
             f"💡 *Đang hiển thị bộ thuyết trình mặc định. Để tự động thay thế hoặc thêm các tab riêng, "
             f"hãy đặt file `.md`, `.txt` hoặc `.docx` vào thư mục `{PRESENTATION_DIR.name}/` cùng cấp với file Python chính.*"
         )
         _render_default_presentation_tabs()
+

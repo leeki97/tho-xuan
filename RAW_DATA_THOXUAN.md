@@ -28,3 +28,15 @@ Chân mây từ NWP chỉ là ước lượng; không phải trần mây BKN/OVC
 Luồng chính dùng `airport_physics.py` với 22 hồ sơ riêng, chỉ từ NWP gốc;
 `visibility_context.py` là nhánh lịch sử, không được cộng dồn với V2.
 Xem `PHYSICS_V2_VALIDATION.md` về kiểm định, giới hạn và các ngưỡng.
+
+
+## V3.0 (26/12/2026)
+Một truy vấn GET đọc bản mới nhất cho cả 22 khóa (mirror công khai), hoặc tối đa
+4 truy vấn song song cho kho riêng. Không ghi Supabase. Mỗi sân bay được QC/tính
+độc lập với bộ hồ sơ tương ứng; lỗi một nơi không chặn nơi khác. Chỉ fallback
+raw cache còn giờ dự báo, ghi nhãn bản cũ. VVPL là khóa DATA của Pleiku,
+hiển thị VVPK như trước. Giờ gốc yêu cầu UTC+7 khi metadata có mặt.
+Runtime không dùng METAR. V3 lưu lịch sử cục bộ riêng trong
+`tho_xuan_raw_history_v3.db` (lead tối đa 48h, giữ 7 ngày); khi Streamlit ngủ
+không có bảo đảm thu thập liên tục. Không thay đổi DATA, SANBAY, schema hay quyền.
+Xem PHYSICS_V3_VALIDATION.md.
