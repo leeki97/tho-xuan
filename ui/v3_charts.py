@@ -29,8 +29,8 @@ def charts(rows,wind_unit,cloud_unit):
     return [
         fig("Tầm nhìn · gốc và hiệu chỉnh","km",[
             ("DATA gốc",lambda r:scale(r.visibility_raw,.001),"#8e9aaa","dot"),
-            ("V3",lambda r:scale(r.visibility_m,.001),"#26a5c9","solid"),
-            ("Kịch bản thấp V2",lambda r:scale(low_scenario(r),.001),"#e7a640","dash")],
+            ("Hiệu chỉnh",lambda r:scale(r.visibility_m,.001),"#26a5c9","solid"),
+            ("Kịch bản thấp",lambda r:scale(low_scenario(r),.001),"#e7a640","dash")],
             [(1,"1 km"),(3,"3 km")]),
         fig("Chân mây và trần mây",cloud_unit,[
             ("Chân mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
@@ -39,7 +39,7 @@ def charts(rows,wind_unit,cloud_unit):
             ("NWP gốc",lambda r:scale(d(r,"wind_raw_kmh"),wc),"#8e9aaa","dot"),
             ("Hiệu chỉnh",lambda r:r.wind_speed_10m,"#26a5c9","solid"),
             ("Gió giật",lambda r:r.wind_gusts_10m,"#e7a640","dash")]),
-        fig("Mưa theo giờ","mm",[("NWP",lambda r:r.precipitation,"#26a5c9","solid")]),
+        fig("Mưa theo giờ","mm",[("DATA gốc",lambda r:d(r,"precipitation_raw_mm"),"#8e9aaa","dot"),("Hiệu chỉnh",lambda r:r.precipitation,"#26a5c9","solid")]),
         fig("Nhiệt độ và điểm sương","°C",[
             ("Nhiệt độ",lambda r:r.temperature_2m,"#e7a640","solid"),
             ("Điểm sương",lambda r:r.dew_point_2m,"#26a5c9","dash")]),
