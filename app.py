@@ -79,7 +79,7 @@ def css(theme):
 url=setting("SANBAY_RAW_SUPABASE_URL") or setting("SUPABASE_URL")
 private_key=setting("SANBAY_RAW_SUPABASE_SECRET_KEY")
 key=private_key or setting("SANBAY_RAW_SUPABASE_READ_KEY") or setting("SUPABASE_PUBLISHABLE_KEY")
-@st.cache_data(ttl=300,max_entries=3,show_spinner=False)
+@st.cache_resource(ttl=300,max_entries=3,show_spinner=False)
 def get_batch(url,private,_key,slot):
     now=datetime.now(TZ)
     try:
