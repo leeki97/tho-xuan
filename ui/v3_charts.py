@@ -2,7 +2,7 @@
 from datetime import timedelta
 import plotly.graph_objects as go
 from meteorology import parse_local_dt
-from risk_summary import low_scenario,ceiling_possible
+from risk_summary import low_scenario
 
 def charts(rows,wind_unit,cloud_unit):
     if not rows:return []
@@ -32,11 +32,9 @@ def charts(rows,wind_unit,cloud_unit):
             ("V3",lambda r:scale(r.visibility_m,.001),"#26a5c9","solid"),
             ("Kịch bản thấp V2",lambda r:scale(low_scenario(r),.001),"#e7a640","dash")],
             [(1,"1 km"),(3,"3 km")]),
-        fig("Trần mây ước lượng và đáy mây",cloud_unit,[
-            ("Trần BKN/OVC",lambda r:scale(r.estimated_ceiling_ft,cc),"#26a5c9","solid"),
-            ("Kịch bản dưới",lambda r:scale(ceiling_possible(r),cc),"#e7a640","dash"),
-            ("Đáy mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#8e9aaa","dot")],
-            [(500*cc,"500 ft"),(1000*cc,"1.000 ft")]),
+        fig("Chân mây và trần mây",cloud_unit,[
+            ("Chân mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
+            ("Trần mây (ước lượng)",lambda r:scale(r.estimated_ceiling_ft,cc),"#e7a640","dash")]),
         fig("Gió 10 m",wind_unit,[
             ("NWP gốc",lambda r:scale(d(r,"wind_raw_kmh"),wc),"#8e9aaa","dot"),
             ("Hiệu chỉnh",lambda r:r.wind_speed_10m,"#26a5c9","solid"),

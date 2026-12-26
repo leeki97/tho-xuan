@@ -78,6 +78,7 @@ div.rp5-container:focus-visible {
     min-width: 57px;
 }
 .rp5-container .rp5-table .sticky-col {
+    position: sticky; left: 0; z-index: 2;
     width: var(--rp5-label-width);
     min-width: var(--rp5-label-width);
     max-width: var(--rp5-label-width);
@@ -95,12 +96,15 @@ div.rp5-container:focus-visible {
     white-space: nowrap;
 }
 .rp5-container .rp5-table .sticky-top-day {
+    position:sticky; top:0; z-index:3;
     height: var(--rp5-day-height);
 }
 .rp5-container .rp5-table .sticky-top-hour {
+    position:sticky; z-index:3;
     top: var(--rp5-day-height);
     border-bottom: 1px solid #cddbeb !important;
 }
+.rp5-container .rp5-table .sticky-col.sticky-top-day, .rp5-container .rp5-table .sticky-col.sticky-top-hour {z-index:4;}
 .rp5-container .rp5-table .day-header {
     background: #143457;
     color: #fff;
@@ -221,8 +225,12 @@ def filter_forecasts_by_day_24h(
 
 
 def get_weather_icon(fc: HourlyForecast) -> str:
-    if fc.thunder_probability >= 45:
+    if fc.weather_code in (95,96,99) or fc.thunder_probability >= 45:
         return "⛈️"
+    if fc.weather_code in (45,48):
+        return "🌫️"
+    if fc.weather_code in (51,53,55,56,57) or fc.drizzle_risk:
+        return "🌦️"
     if fc.pop_calibrated >= 60 or max(fc.precipitation, fc.rain) >= 0.5:
         return "🌧️"
     if fc.pop_calibrated >= 35 or max(fc.precipitation, fc.rain) >= 0.1:
@@ -292,7 +300,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
     rain_mode = group_filter == "Mưa & Dông"
     cloud_mode = group_filter == "Mây, Tầm nhìn & Gió"
     titles = ("Giờ", "Mưa|0–100", "Dông|0–100", "Mưa|mm", "Ẩm 850|%") if rain_mode else (
-        "Giờ", "Tầm nhìn|km", f"Trần thấp*|{cloud_unit}", f"Gió|{wind_unit}",
+        "Giờ", "Tầm nhìn|km", f"Chân mây|{cloud_unit}", f"Gió|{wind_unit}",
         f"Giật|{wind_unit}" if cloud_mode else "Mưa|mm")
     headings = "".join(f'<span>{t.partition("|")[0]}<small>{t.partition("|")[2]}</small></span>' for t in titles)
     parts = ['<div class="sb-list">']
@@ -317,9 +325,8 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
             vis = "—" if km is None else (f"{km:.3f}".rstrip("0").rstrip(".") if km < 5 else f"{km:.1f}")
             if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) and km is not None and km >= 10:
                 vis = "≥10"
-            bounds=getattr(fc,"ceiling_range_ft",None)
-            base_ft = bounds[0] if bounds else None
-            base_str = "—" if base_ft is None else f"{convert_cloud_ft(base_ft, cloud_unit):.0f}*"
+            base_ft = fc.estimated_cloud_base_ft
+            base_str = "—" if base_ft is None else f"{convert_cloud_ft(base_ft, cloud_unit):.0f}"
             base_str = f'<b style="background:{get_ceiling_bg(base_ft)}">{base_str}</b>'
             nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
                     base_str,
@@ -396,7 +403,6 @@ def render_rp5_horizontal_table(
         "temp": ("Nhiệt độ 2 m", "°C"),
         "dew": ("Điểm sương", "°C"),
         "cloud_base": ("Chân mây", unit_label_pair),
-        "ceiling": ("Trần mây BKN/OVC (dải kịch bản)", cloud_unit),
         "cloud_top": ("Đỉnh mây", unit_label_pair),
         "wind": ("Gió duy trì", wind_unit),
         "gust": ("Gió giật", wind_unit),
@@ -491,10 +497,6 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}">'
             f'<div>{base_main}</div><div class="rp5-unit">{base_sub}</div></td>'
         )
-        bounds=getattr(fc,"ceiling_range_ft",None)
-        ce_text="—" if not bounds else "–".join(f"{convert_cloud_ft(v,cloud_unit):.0f}" for v in bounds)
-        ce_risk=html.escape(getattr(fc,"ceiling_risk","Chưa đánh giá"))
-        rows_by_key["ceiling"].append(f'<td class="{cell_cls}" style="background:{get_ceiling_bg(bounds[0] if bounds else None)}"><div>{ce_text}</div><small>{ce_risk}</small></td>')
         rows_by_key["cloud_top"].append(
             f'<td class="{cell_cls}" style="background:#f8fafc;color:#0f172a;">'
             f'<div>{top_main}</div><div class="rp5-unit">{top_sub}</div></td>'
@@ -534,7 +536,7 @@ def render_rp5_horizontal_table(
         rows_by_key["vis_low"].append(f'<td class="{cell_cls}" style="background:{get_vis_bg(low_km)}">{low_text}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
-    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "ceiling", "cloud_base", "cloud_top", "wind", "gust")
+    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":
