@@ -1,11 +1,11 @@
-# THO-XUAN Physics V3.0 — dự báo khí tượng sân bay
+# DUBAOSANBAY Physics V3.1 — dự báo khí tượng sân bay
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
 - `raw_source.py`, `batch_forecast.py`: đọc bản NWP mới nhất từ DATA gốc, kiểm tra
   đơn vị/vị trí/thời gian, tính hàng loạt; lỗi một sân bay không thay thế bằng giá trị giả.
-- `independent_forecast.py`, `airport_physics.py`, `physics_v3.py`, `site_profiles.py`:
-  mô hình vật lý bán thực nghiệm và 45 hồ sơ riêng; kịch bản tầm nhìn thấp, trần thấp,
+- `independent_forecast.py`, `airport_physics.py`, `physics_v3.py`, `physics_v31.py`, `site_profiles.py`:
+  mô hình vật lý bán thực nghiệm và 45 hồ sơ riêng; tầng biên ổn định, nhiệt–ẩm, tầm nhìn thấp, chân/đỉnh/trần mây ước lượng,
   gió ổn định ban đêm, mùa mưa/đối lưu, hướng ẩm/khô.
 - `risk_summary.py`: lọc ngưỡng và gom giờ liên tiếp, không nối qua dữ liệu thiếu.
 - `app.py`, `ui/`: hình thế toàn hạn 10 ngày, bảng giờ/CSV kiểu V2, biểu đồ, so sánh sân bay theo ngày/giờ (màu sàng lọc, danh sách tùy chọn), tài liệu có tìm kiếm; đáp ứng màn hình nhỏ và lớn.
@@ -15,7 +15,7 @@ Mở [web chính](https://dubaosanbay.streamlit.app/).
 ## Chạy và kiểm thử
 ```bash
 pip install -r requirements.txt
-python -m unittest -v test_raw_independence test_airport_physics test_v3 test_comparison test_v3_ui
+python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_comparison test_v3_ui
 streamlit run app.py
 ```
 
@@ -26,9 +26,12 @@ Giao diện mặc định cố định 240 giờ (chỉ hiện dữ liệu thự
 
 
 ## Mở rộng danh mục
-Bỏ VVMC ở riêng THO-XUAN; 21 khóa DATA cũ giữ nguyên và 24 điểm bổ sung.
+Bỏ VVMC ở riêng DUBAOSANBAY; 21 khóa DATA cũ giữ nguyên và 24 điểm bổ sung.
 Mã X-* là mã nội bộ. Các đảo xa, vùng sân bay dã chiến cũ, dự án hoặc sân bay
 chuyên dụng được ghi loại và dùng điểm đại diện, không phải hạ tầng khai thác
 đã xác nhận. 24 hồ sơ mới là tiên nghiệm địa hình chưa kiểm chứng bằng METAR.
 Chỉ dự báo khi DATA gốc có giờ đủ QC; không chuyển kết quả SANBAY hoặc tự tạo giá trị.
 Danh sách so sánh được lưu ở tham số compare của liên kết.
+
+## V3.1
+Xem [công thức và kiểm thử V3.1](PHYSICS_V31_VALIDATION.md). Giữ nguyên khóa máy chủ DATA, lịch sử và đường dẫn Streamlit; đổi tên hiển thị DUBAOSANBAY, bỏ danh sách sân bay ưu tiên. Chọn riêng trong bảng so sánh vẫn được lưu vào liên kết.

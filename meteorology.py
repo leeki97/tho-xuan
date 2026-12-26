@@ -257,6 +257,15 @@ def _fog_or_mist_code(fc: HourlyForecast, lat: float | None = None) -> str | Non
         return None
 
     spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
+    if (fc.physics_diagnostics or {}).get("version")=="dubaosanbay-physics-v3.1":
+        if fc.visibility_m is None or fc.visibility_m>5000:
+            return None
+        if spread<=1.6 and fc.relative_humidity_2m>=88:
+            if fc.visibility_m<1000 and fc.relative_humidity_2m>=90 and (model_fog or rain_amount<.2):
+                return "FG"
+            if 1000<=fc.visibility_m<=5000:
+                return "BR"
+        return None
     rh_min = 85.0 if (lat is None or lat >= 12.0) else 88.0
     spread_max = 1.6 if (lat is None or lat >= 12.0) else 1.3
     if fc.visibility_m < 1000.0:
@@ -338,6 +347,15 @@ def detect_drizzle_condition(
         and (345.0 <= wind_dir or wind_dir <= 130.0)
         and wind_kmh <= 28.0
     )
+    diag=_get_field(fc,"physics_diagnostics",None) or {}
+    if diag.get("version")=="dubaosanbay-physics-v3.1":
+        sector=diag.get("local_moist_sector")
+        if sector is None:
+            moist_onshore_wind=False
+        else:
+            a,b=sector
+            in_sector=a<=wind_dir%360<=b if a<=b else (wind_dir%360>=a or wind_dir%360<=b)
+            moist_onshore_wind=has_active_wind and in_sector and wind_kmh<=28
     low_stratus_deck = (
         cloud_low >= 60.0
         and (base_m <= 500.0 or base_m == 0.0)
@@ -1697,7 +1715,7 @@ def process_forecast_models(
     forecasts: List[HourlyForecast],
     wind_unit: str | None = None,
     airport_cfg: Dict[str, Any] | None = None,
-    *, preserve_visibility: bool = False, preserve_wind: bool = False, site_regime=None,
+    *, preserve_visibility: bool = False, preserve_wind: bool = False, site_regime=None, enhanced_local=False,
 ) -> List[HourlyForecast]:
     cfg = airport_cfg or {"terrain": "delta", "fog_bias_km": 0.0, "wind_cap_kmh": 6.0, "lat": 20.0}
     terrain = cfg.get("terrain", "delta")
@@ -1715,15 +1733,17 @@ def process_forecast_models(
             fc.vvtx_site = True
         independent_vis = fc.visibility_m
         independent_wind = (fc.wind_speed_10m, fc.wind_gusts_10m)
-        calibrate_visibility_and_wind(fc, cfg, wind_unit, fog_trend=trend)
+        if not (enhanced_local and preserve_wind and preserve_visibility):
+            calibrate_visibility_and_wind(fc, cfg, wind_unit, fog_trend=trend)
         if preserve_wind:
             fc.wind_speed_10m, fc.wind_gusts_10m = independent_wind
         if preserve_visibility:
             fc.visibility_m = independent_vis
 
-        fc.precipitation, fc.rain, fc.showers = _filter_trace_rain(
-            fc.precipitation, fc.rain, fc.showers, fc.relative_humidity_2m,
-        )
+        if not enhanced_local:
+            fc.precipitation, fc.rain, fc.showers = _filter_trace_rain(
+                fc.precipitation, fc.rain, fc.showers, fc.relative_humidity_2m,
+            )
 
         dt = parse_local_dt(fc.forecast_time)
         month = dt.month
@@ -1735,6 +1755,7 @@ def process_forecast_models(
         if site_regime is not None:
             seasonal_pop_boost = site_regime.pop_wet if month in site_regime.wet else site_regime.pop_dry
 
+        if enhanced_local: seasonal_pop_boost=1.0
         spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
         moisture = (
             0.30 * fc.relative_humidity_2m
@@ -1748,9 +1769,9 @@ def process_forecast_models(
         wind_kmh = _wind_in_kmh(fc.wind_speed_10m, fc.wind_unit)
         wet_sector = (30,130) if site_regime is None else site_regime.moist_sector
         dry_sector = (200,260) if site_regime is None else site_regime.dry_sector
-        if wet_sector and not _has_calm_or_missing_wind(fc) and wet_sector[0] <= fc.wind_direction_10m <= wet_sector[1] and wind_kmh >= 5:
+        if not enhanced_local and wet_sector and not _has_calm_or_missing_wind(fc) and wet_sector[0] <= fc.wind_direction_10m <= wet_sector[1] and wind_kmh >= 5:
             moisture += 5.0 * smooth_weight(wind_kmh, 5.0, 18.0)
-        elif dry_sector and not _has_calm_or_missing_wind(fc) and dry_sector[0] <= fc.wind_direction_10m <= dry_sector[1] and spread > 3.5:
+        elif not enhanced_local and dry_sector and not _has_calm_or_missing_wind(fc) and dry_sector[0] <= fc.wind_direction_10m <= dry_sector[1] and spread > 3.5:
             moisture -= 8.0 * smooth_weight(spread, 3.5, 8.0)
 
         fc.moisture_score = clamp(moisture)
@@ -1773,6 +1794,7 @@ def process_forecast_models(
         )
         if site_regime is not None:
             seasonal_factor = site_regime.conv_wet if month in site_regime.convective else site_regime.conv_dry
+        if enhanced_local: seasonal_factor=1.0
         fc.instability_score = clamp(cape_score * daytime_factor * seasonal_factor)
         lift_up = max(0.0, fc.vertical_velocity_700hPa)
         fc.lifting_score = clamp(lift_up * 100.0)
@@ -1814,6 +1836,7 @@ def process_forecast_models(
             + drizzle_contrib
             - 0.060 * max(spread - 3.0, 0.0)
         )
+        if enhanced_local: z += (fc.physics_diagnostics or {}).get("rain_logit_offset",0.0)
         prob = sigmoid(z) * 100.0
 
         thunder_weather_code = fc.weather_code in (95, 96, 99)
@@ -1838,6 +1861,7 @@ def process_forecast_models(
             + (2.35 if thunder_weather_code else 0.0)
             - (0.85 if is_cold_season and not thunder_weather_code else 0.0)
         )
+        if enhanced_local: thunder_z += (fc.physics_diagnostics or {}).get("thunder_logit_offset",0.0)
         thunder_prob = sigmoid(thunder_z) * 100.0
 
         cape_damp = 0.20 + 0.80 * smooth_weight(effective_cape, 300.0, 1000.0)
@@ -1872,7 +1896,7 @@ def process_forecast_models(
         raw_cloud_hint, fc.convection_alert = classify_cloud_and_convection(
             fc, thunder_prob=thunder_prob, lat=lat
         )
-        fc.cloud_type_hint = _strip_st_when_dry(raw_cloud_hint, has_rain)
+        fc.cloud_type_hint = raw_cloud_hint if enhanced_local else _strip_st_when_dry(raw_cloud_hint, has_rain)
         fc.thunder_probability = thunder_prob
 
         if rain_amount < 0.1:

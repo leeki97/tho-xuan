@@ -4,7 +4,7 @@ All level thresholds operate on canonical units (m, ft, m/s, mm/h, °C).
 """
 from datetime import timedelta
 from math import isfinite
-from meteorology import parse_local_dt
+from meteorology import parse_local_dt, _fog_or_mist_code
 
 COLORS={
     -1:("#edf0f4","#526376","Chưa xác định / không phân mức"),
@@ -37,10 +37,16 @@ def phenomenon(r):
     if w in (95,96,99):return ("Dông" if w==95 else "Dông, mưa đá theo NWP",3)
     if w in (56,57,66,67):return ("Giáng thủy đóng băng theo NWP",3)
     if th>=2:return ("Nguy cơ dông",th)
-    if w in (45,48):return ("Sương mù" if w==45 else "Sương mù đóng băng",max(1,visibility_level(r.visibility_m)))
+    modern=(r.physics_diagnostics or {}).get("version")=="dubaosanbay-physics-v3.1"
+    fog=_fog_or_mist_code(r) if modern else None
+    if w in (45,48):
+        if modern and fog!="FG":
+            return ("Tín hiệu sương NWP" if fog!="BR" else "Mù ẩm · tín hiệu sương NWP",max(1,visibility_level(r.visibility_m)))
+        return ("Sương mù" if w==45 else "Sương mù đóng băng",max(1,visibility_level(r.visibility_m)))
     if w in (51,53,55) or r.drizzle_risk:return ("Mưa phùn" if w in (51,53,55) else "Khả năng mưa phùn",max(1,visibility_level(r.visibility_m),rain_level(rain_amount(r))))
     if w in (71,73,75,77,85,86):return ("Tuyết theo NWP",2)
     if w in (61,63,65,80,81,82) or rain_amount(r)>=.1:return ("Mưa rào" if w in (80,81,82) else "Mưa",max(1,rain_level(rain_amount(r))))
+    if fog:return ("Nguy cơ sương mù" if fog=="FG" else "Mù ẩm",max(1,visibility_level(r.visibility_m)))
     if th==1:return ("Theo dõi dông",1)
     if w in (0,1,2,3):
         return ({0:"Quang mây",1:"Ít mây",2:"Mây rải rác",3:"Nhiều mây"}[w],0)
