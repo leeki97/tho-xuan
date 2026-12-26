@@ -27,17 +27,25 @@ class DashboardSmoke(unittest.TestCase):
             app.run()
             self.assertFalse(app.exception, str(app.exception))
             self.assertIn(app.query_params["h"],("240",["240"]))
-            self.assertNotIn("Chuyên gia",app.radio(key="v3_nav").options)
-            for page in ("22 sân bay","Bảng giờ","Biểu đồ","Hình thế","Tổng quan"):
+            self.assertEqual(app.radio(key="v3_nav").options,["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"])
+            self.assertEqual(app.radio(key="v3_nav").value,"Hình thế")
+            self.assertFalse(any("Móng Cái" in x for x in app.selectbox(key="v3_site").options))
+            for page in ("So sánh sân bay","Dự báo giờ","Biểu đồ","Hình thế"):
                 app.radio(key="v3_nav").set_value(page).run()
                 self.assertFalse(app.exception,f"{page}: {app.exception}")
-                if page=="22 sân bay":
+                if page=="So sánh sân bay":
                     self.assertEqual(app.selectbox(key="network_hour").value,now.hour)
-                    self.assertTrue(any("1/22 sân bay có dữ liệu đúng giờ" in x.value for x in app.caption))
+                    self.assertTrue(any("1/45 điểm hiển thị có dữ liệu đúng giờ" in x.value for x in app.caption))
                     app.selectbox(key="network_day").set_value(now.date()+timedelta(days=7)).run()
                     self.assertFalse(app.exception,str(app.exception))
-                    self.assertTrue(any("0/22 sân bay có dữ liệu đúng giờ" in x.value for x in app.caption))
-                if page=="Bảng giờ":
+                    self.assertTrue(any("0/45 điểm hiển thị có dữ liệu đúng giờ" in x.value for x in app.caption))
+                    app.radio(key="network_choice_mode").set_value("Chọn riêng").run()
+                    self.assertFalse(app.exception,str(app.exception))
+                    app.multiselect(key="network_chosen").set_value(["VVTX","VVDB","X-TRUONGSA"]).run()
+                    self.assertFalse(app.exception,str(app.exception))
+                    self.assertTrue(any("0/3 điểm hiển thị" in x.value for x in app.caption))
+                    self.assertIn(app.query_params["compare"],("VVTX,VVDB,X-TRUONGSA",["VVTX,VVDB,X-TRUONGSA"]))
+                if page=="Dự báo giờ":
                     self.assertEqual(app.selectbox(key="v3_table_day").value,"Tất cả ngày")
                     app.selectbox(key="v3_table_group").set_value("Mây, Tầm nhìn & Gió").run()
                     self.assertFalse(app.exception,str(app.exception))

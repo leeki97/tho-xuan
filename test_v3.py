@@ -13,9 +13,9 @@ from risk_summary import risks,windows,summarize,select_hours
 from test_raw_independence import base_raw,record,NOW,CYCLE,SITE,KEY
 class V3(unittest.TestCase):
     def test_all_sites(self):
-        self.assertEqual(len(REGIMES),22)
+        self.assertEqual(len(REGIMES),45)
         self.assertEqual(set(REGIMES),set(PROFILES))
-        self.assertEqual(len(set(REGIMES.values())),22)
+        self.assertEqual(len(set(REGIMES.values())),45)
         self.assertEqual(display_code("VVPL"),"VVPK")
         for site in AIRPORT_DATABASE.values():
             with self.subTest(code=site["code"]):
@@ -61,7 +61,7 @@ class V3(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch("batch_forecast.fetch_latest_many",return_value={KEY:record()}):
                 batch=compute_batch(object(),NOW,db=Path(tmp)/"data.sqlite")
-                self.assertEqual(len(batch),22)
+                self.assertEqual(len(batch),45)
                 self.assertEqual(sum(bool(x.rows) for x in batch.values()),1)
                 self.assertTrue(batch["VVTX"].rows)
                 self.assertFalse(batch["VVNB"].rows)
@@ -69,6 +69,18 @@ class V3(unittest.TestCase):
                 batch=compute_batch(object(),NOW,db=Path(tmp)/"data.sqlite")
                 self.assertTrue(batch["VVTX"].run.local)
                 self.assertFalse(batch["VVNB"].rows)
+    def test_expanded_keys_and_chunks(self):
+        self.assertNotIn("VVMC",REGIMES)
+        sites=list(AIRPORT_DATABASE.values())
+        names=[station_key(s["code"],s) for s in sites]
+        self.assertEqual(len(set(names)),45)
+        repo=RawRepository("https://example.supabase.co","public")
+        with patch("raw_source.requests.get") as get:
+            get.return_value.status_code=200
+            get.return_value.json.return_value=[]
+            self.assertEqual(fetch_latest_many(repo,names),{})
+            self.assertEqual(get.call_count,3)
+            self.assertEqual([c.kwargs["params"]["limit"] for c in get.call_args_list],[16,16,13])
     def test_public_batch_get(self):
         repo=RawRepository("https://example.supabase.co","public")
         with patch("raw_source.requests.get") as get:

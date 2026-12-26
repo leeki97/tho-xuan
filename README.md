@@ -1,14 +1,14 @@
 # THO-XUAN Physics V3.0 — dự báo khí tượng sân bay
-Một ứng dụng Streamlit độc lập cho 22 sân bay. Không tái sử dụng kết quả SANBAY.
+Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
 - `raw_source.py`, `batch_forecast.py`: đọc bản NWP mới nhất từ DATA gốc, kiểm tra
   đơn vị/vị trí/thời gian, tính hàng loạt; lỗi một sân bay không thay thế bằng giá trị giả.
 - `independent_forecast.py`, `airport_physics.py`, `physics_v3.py`, `site_profiles.py`:
-  mô hình vật lý bán thực nghiệm và 22 hồ sơ riêng; kịch bản tầm nhìn thấp, trần thấp,
+  mô hình vật lý bán thực nghiệm và 45 hồ sơ riêng; kịch bản tầm nhìn thấp, trần thấp,
   gió ổn định ban đêm, mùa mưa/đối lưu, hướng ẩm/khô.
 - `risk_summary.py`: lọc ngưỡng và gom giờ liên tiếp, không nối qua dữ liệu thiếu.
-- `app.py`, `ui/`: tổng quan, so sánh 22 sân bay theo đúng ngày và giờ (màu sàng lọc), bảng giờ/CSV kiểu V2, biểu đồ, hình thế toàn hạn 10 ngày kiểu V2, tài liệu có tìm kiếm; đáp ứng màn hình nhỏ và lớn.
+- `app.py`, `ui/`: hình thế toàn hạn 10 ngày, bảng giờ/CSV kiểu V2, biểu đồ, so sánh sân bay theo ngày/giờ (màu sàng lọc, danh sách tùy chọn), tài liệu có tìm kiếm; đáp ứng màn hình nhỏ và lớn.
 - `history_store.py`: lịch sử dự báo độc lập cục bộ, không phải METAR.
 - Xem [nguồn và cấu hình](RAW_DATA_THOXUAN.md) và [kiểm định V3](PHYSICS_V3_VALIDATION.md).
 
@@ -22,4 +22,13 @@ streamlit run app.py
 App tự kiểm tra DATA mỗi 5 phút khi có phiên mở; không phải worker lưu dự báo 24/7.
 Đây là dự báo nghiên cứu, không thay thế METAR/TAF chính thức hay quyết định an toàn bay.
 
-Giao diện mặc định cố định 240 giờ (chỉ hiện dữ liệu thực có). Bảng so sánh không nội suy giờ thiếu. Chỉ biểu đồ mây còn đường trần mây ước lượng; tổng quan và bảng giờ hiển thị chân/đỉnh mây. Màu là ngưỡng sàng lọc nghiên cứu, không phải tiêu chuẩn khai thác.
+Giao diện mặc định cố định 240 giờ (chỉ hiện dữ liệu thực có). Bảng so sánh không nội suy giờ thiếu. Chỉ biểu đồ mây còn đường trần mây ước lượng; bảng giờ hiển thị chân/đỉnh mây. Màu là ngưỡng sàng lọc nghiên cứu, không phải tiêu chuẩn khai thác.
+
+
+## Mở rộng danh mục
+Bỏ VVMC ở riêng THO-XUAN; 21 khóa DATA cũ giữ nguyên và 24 điểm bổ sung.
+Mã X-* là mã nội bộ. Các đảo xa, vùng sân bay dã chiến cũ, dự án hoặc sân bay
+chuyên dụng được ghi loại và dùng điểm đại diện, không phải hạ tầng khai thác
+đã xác nhận. 24 hồ sơ mới là tiên nghiệm địa hình chưa kiểm chứng bằng METAR.
+Chỉ dự báo khi DATA gốc có giờ đủ QC; không chuyển kết quả SANBAY hoặc tự tạo giá trị.
+Danh sách so sánh được lưu ở tham số compare của liên kết.

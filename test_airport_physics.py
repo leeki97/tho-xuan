@@ -31,9 +31,9 @@ def members(d,**models):
     return d
 
 class AirportPhysics(unittest.TestCase):
-    def test_22_unique_profiles_and_bounded_outputs(self):
+    def test_45_unique_profiles_and_bounded_outputs(self):
         self.assertEqual(set(PROFILES),{s["code"] for s in AIRPORT_DATABASE.values()})
-        self.assertEqual(len(set(PROFILES.values())),22)
+        self.assertEqual(len(set(PROFILES.values())),45)
         d=scenario(3,relative_humidity_2m=98,temperature_2m=[16,15.7,15.4],
                    dew_point_2m=[15.7,15.4,15.1],precipitation=0,rain=0,
                    weather_code=45,cloud_cover=99,cloud_cover_low=97,visibility=4500.)
@@ -147,3 +147,4 @@ class AirportPhysics(unittest.TestCase):
         self.assertEqual(r[-1].visibility_m,4200)
 
 if __name__=="__main__":unittest.main()
+

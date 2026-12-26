@@ -34,7 +34,6 @@ class Profile:
 # Sectors are meteorological wind FROM; no DEM or runway exposure is inferred.
 PROFILES = {
  "VVTX": Profile("foothill basin",1.12,1.12,.88,.82,2.6,(35,125),NORTH),
- "VVMC": Profile("northeast coastal plain",.68,1.05,1.15,.87,3.1,(65,210),NORTH),
  "VVYB": Profile("mountain valley",1.25,1.08,.93,.78,2.3,None,NORTH),
  "VVKP": Profile("northeast foothills",1.03,1.06,.92,.84,2.7,(50,145),NORTH),
  "VVNB": Profile("Red River plain",.95,1.06,.86,.87,2.8,(55,145),NORTH),
@@ -56,6 +55,10 @@ PROFILES = {
  "VVTS": Profile("dense urban lowland",.63,.82,.73,.94,3.0,None,SOUTH),
  "VVCT": Profile("Mekong river plain",1.02,1.00,.84,.85,2.6,None,SOUTH),
 }
+from expansion_profiles import VIS
+_SEASONS={"north":NORTH,"central":CENTRAL,"south":SOUTH,"highland":HIGHLAND}
+PROFILES.update({code:Profile(*values[:-1],_SEASONS[values[-1]]) for code,values in VIS.items()})
+
 def clip(x, lo=0., hi=1.): return min(hi,max(lo,x))
 def ramp(x,a,b):
     z=clip((x-a)/(b-a)); return z*z*(3-2*z)
@@ -234,3 +237,4 @@ def calculate(rows,records,site,*,cycle=None):
           "evidence":"site priors; not calibrated probability", "raw_cycle":cycle.isoformat() if cycle else None,
         }
     return rows
+
