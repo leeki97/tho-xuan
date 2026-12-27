@@ -379,6 +379,8 @@ def detect_drizzle_condition(
 
 
 def _is_drizzle_hit(fc: Any, lat: float | None) -> bool:
+    if (_get_field(fc,"physics_diagnostics",None) or {}).get("cloud_physics_v34"):
+        return bool(_get_field(fc,"drizzle_risk",False))
     if bool(_get_field(fc, "drizzle_risk", False)):
         return True
     try:
@@ -1122,15 +1124,15 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
         if fc.convection_alert and fc.convection_alert != "Ít đối lưu":
             conv_alerts.append(f"{dt.strftime('%d/%m %H:%M')} ({fc.convection_alert})")
 
-        if fc.pop_calibrated >= 45 or rain_val >= 0.5:
-            rainy_slots.append(f"{dt.strftime('%d/%m %H:%M')} ({rain_val:.1f}mm, PoP {fc.pop_calibrated:.0f}%)")
+        if fc.pop_calibrated >= 45 or rain_val > 0:
+            rainy_slots.append(f"{dt.strftime('%d/%m %H:%M')} ({rain_val:.1f}mm, chỉ số mưa {fc.pop_calibrated:.0f}/100)")
         elif is_dz and rain_val < 0.2:
             drizzle_slots.append(
                 f"{dt.strftime('%d/%m %H:%M')} (RH {fc.relative_humidity_2m:.0f}%, T-Td {dewpoint_spread(fc.temperature_2m, fc.dew_point_2m):.1f}°C)"
             )
         elif fc.thunder_probability >= 35 and rain_val < 0.5:
             conv_dry_slots.append(
-                f"{dt.strftime('%d/%m %H:%M')} (dông {fc.thunder_probability:.0f}%, mưa {rain_val:.1f}mm, PoP {fc.pop_calibrated:.0f}%)"
+                f"{dt.strftime('%d/%m %H:%M')} (dông {fc.thunder_probability:.0f}/100, mưa {rain_val:.1f}mm, chỉ số mưa {fc.pop_calibrated:.0f}/100)"
             )
 
         if vis_km is not None and vis_km < 6.0:
@@ -1140,10 +1142,19 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
     low_vis_candidates.sort(key=lambda item: item[0])
     low_vis_slots = [item[1] for item in low_vis_candidates]
 
+    modern=any((fc.physics_diagnostics or {}).get("cloud_physics_v34") for fc in slice_forecasts)
     top_clouds: List[str] = []
-    for ch in cloud_hints:
-        if ch not in top_clouds:
-            top_clouds.append(ch)
+    if modern:
+        # List each distinct detected group, not the three first combinations.
+        # Omitting a timing note here does not remove it from the hourly table.
+        groups=("Mây thấp","St/Sc","Cu/Sc","As/Ac","Mây trung","Ci/Cs/Cc","Mây cao","Cb?","Mây chưa rõ tầng")
+        present={part for hint in cloud_hints for part in hint.split(" · ")}
+        top_clouds=[g for g in groups if g in present]
+        if not top_clouds and "Quang mây" in present:top_clouds=["Quang mây"]
+    else:
+        for ch in cloud_hints:
+            if ch not in top_clouds:top_clouds.append(ch)
+        top_clouds=top_clouds[:3]
 
     return {
         "min_temp": min(temps),
@@ -1161,7 +1172,7 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
         "min_vis_km": min(vis_km_list, default=None),
         "avg_vis_km": sum(vis_km_list) / len(vis_km_list) if vis_km_list else None,
         "low_vis_slots": low_vis_slots,
-        "cloud_hints": top_clouds[:3],
+        "cloud_hints": top_clouds,
         "conv_alerts": conv_alerts[:3],
     }
 
@@ -1207,13 +1218,13 @@ def generate_synoptic_outlook(
         more_slots = f" (+{len(td['rainy_slots']) - 4} mốc)" if len(td["rainy_slots"]) > 4 else ""
         rain_parts.append(
             f"• <b>Mưa &amp; Dông:</b> Tổng mưa ~<b>{td['total_rain']:.1f} mm</b> (đỉnh giờ <b>{td['max_rain']:.1f} mm</b>), "
-            f"PoP đỉnh <b>{td['max_pop']:.0f}%</b>, dông tối đa <b>{td['max_thunder']:.0f}%</b> — "
+            f"chỉ số mưa đỉnh <b>{td['max_pop']:.0f}/100</b>, dông tối đa <b>{td['max_thunder']:.0f}/100</b> — "
             f"mốc mưa đáng chú ý: {slots_preview}{more_slots}."
         )
     else:
         rain_parts.append(
             f"• <b>Mưa &amp; Dông:</b> Ít mưa hoặc mưa rào nhẹ rải rác tại điểm (tổng mưa ~<b>{td['total_rain']:.1f} mm</b>, "
-            f"PoP đỉnh <b>{td['max_pop']:.0f}%</b>, dông tối đa <b>{td['max_thunder']:.0f}%</b>)."
+            f"chỉ số mưa đỉnh <b>{td['max_pop']:.0f}/100</b>, dông tối đa <b>{td['max_thunder']:.0f}/100</b>)."
         )
 
     if td.get("drizzle_slots"):
@@ -1295,12 +1306,12 @@ def generate_synoptic_outlook(
         if vis_km is not None:
             b["min_vis_km"] = min(b["min_vis_km"], vis_km)
 
-        if fc.pop_calibrated >= 45 or rain_val >= 0.5:
+        if fc.pop_calibrated >= 45 or rain_val > 0:
             b["rain_hours"].append(f"{dt.strftime('%H:%M')} ({rain_val:.1f}mm)")
         elif is_dz and rain_val < 0.2:
             b["drizzle_hours"].append(f"{dt.strftime('%H:%M')} (mưa phùn/mù ướt)")
         elif fc.thunder_probability >= 35:
-            b["dry_thunder_hours"].append(f"{dt.strftime('%H:%M')} (dông {fc.thunder_probability:.0f}%, mưa {rain_val:.1f}mm)")
+            b["dry_thunder_hours"].append(f"{dt.strftime('%H:%M')} (dông {fc.thunder_probability:.0f}/100, mưa {rain_val:.1f}mm)")
 
         if vis_km is not None and vis_km < 6.0:
             fog_tag = " - mù/sương" if is_mist_or_fog_condition(fc, lat) else ""
@@ -1314,19 +1325,19 @@ def generate_synoptic_outlook(
             rainy_days.append(day_str)
             hrs_txt = f" — giờ đáng chú ý: {', '.join(m['rain_hours'][:3])}" if m["rain_hours"] else ""
             rain_day_notes.append(
-                f"▪ <b>{day_str}:</b> mưa ~{day_total_rain:.1f}mm, PoP đỉnh {day_max_pop:.0f}%, dông {day_max_thunder:.0f}%{hrs_txt}"
+                f"▪ <b>{day_str}:</b> mưa ~{day_total_rain:.1f}mm, chỉ số mưa đỉnh {day_max_pop:.0f}/100, dông {day_max_thunder:.0f}/100{hrs_txt}"
             )
         elif m["drizzle_hours"]:
             drizzle_days.append(day_str)
             dz_hrs = f" — mốc phùn/mù ướt: {', '.join(m['drizzle_hours'][:3])}"
             rain_day_notes.append(
-                f"▪ <b>{day_str}:</b> nguy cơ mưa phùn nhẹ / mù ướt sát mặt đất (PoP hiệu chỉnh {day_max_pop:.0f}%){dz_hrs}"
+                f"▪ <b>{day_str}:</b> nguy cơ mưa phùn nhẹ / mù ướt sát mặt đất (chỉ số mưa {day_max_pop:.0f}/100){dz_hrs}"
             )
         elif day_max_thunder >= 40:
             conv_only_days.append(day_str)
             d_hrs = f" — mốc đối lưu/dông: {', '.join(m['dry_thunder_hours'][:3])}" if m["dry_thunder_hours"] else ""
             rain_day_notes.append(
-                f"▪ <b>{day_str}:</b> dông tối đa {day_max_thunder:.0f}% nhưng mưa tại chỗ ít (~{day_total_rain:.1f}mm, PoP đỉnh {day_max_pop:.0f}%){d_hrs}"
+                f"▪ <b>{day_str}:</b> dông tối đa {day_max_thunder:.0f}/100 nhưng mưa tại chỗ ít (~{day_total_rain:.1f}mm, chỉ số mưa đỉnh {day_max_pop:.0f}/100){d_hrs}"
             )
 
         if m["low_vis_items"]:
@@ -1348,13 +1359,13 @@ def generate_synoptic_outlook(
         extra_conv_note = ("; " + "; ".join(extra_notes)) if extra_notes else ""
         d10_rain_line = (
             f"• <b>Mưa &amp; Dông:</b> Đáng chú ý các ngày <b>{', '.join(highlight_days)}</b>{extra_conv_note} "
-            f"(PoP đỉnh <b>{hor_d['max_pop']:.0f}%</b>, dông tối đa <b>{hor_d['max_thunder']:.0f}%</b>):\n"
+            f"(chỉ số mưa đỉnh <b>{hor_d['max_pop']:.0f}/100</b>, dông tối đa <b>{hor_d['max_thunder']:.0f}/100</b>):\n"
             + "\n".join(rain_day_notes[:5])
         )
     else:
         d10_rain_line = (
             f"• <b>Mưa &amp; Dông:</b> Ít mưa diện rộng hoặc mưa rải rác/nhỏ cục bộ "
-            f"(PoP đỉnh <b>{hor_d['max_pop']:.0f}%</b>, dông tối đa <b>{hor_d['max_thunder']:.0f}%</b>)."
+            f"(chỉ số mưa đỉnh <b>{hor_d['max_pop']:.0f}/100</b>, dông tối đa <b>{hor_d['max_thunder']:.0f}/100</b>)."
         )
 
     d10_temp_line = (

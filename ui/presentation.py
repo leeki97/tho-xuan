@@ -161,7 +161,7 @@ def _render_default_presentation_tabs() -> None:
         st.markdown(
             "**1. Hệ thống Mô hình Số trị Toàn cầu (NWPs):**\n\n"
             "- Sử dụng API mô hình số trị độ phân giải cao **Open-Meteo**, kết hợp dữ liệu từ các trung tâm dự báo hàng đầu thế giới: **ECMWF** (Châu Âu), **GFS** (Mỹ) và **ICON** (Đức).\n"
-            "- Cung cấp chuỗi dữ liệu dự báo 10 ngày với bước thời gian liên tục từng giờ, bao gồm các thông số bề mặt và các lớp khí quyển đẳng áp (850hPa, 700hPa).\n\n"
+            "- Đọc DATA gốc 10 ngày, từng giờ: trường bề mặt, 850/700 hPa và hồ sơ độ phủ mây–độ cao địa thế vị tại 16 mực áp suất khi có. Không đọc sản phẩm SANBAY.\n\n"
             "**2. Danh mục 21 biến khí tượng chuyên sâu được khai thác:**\n"
             "- *Nhiệt độ & Điểm sương:* Nhiệt độ không khí ở độ cao 2 mét (`temperature_2m`), nhiệt độ điểm sương (`dew_point_2m`).\n"
             "- *Hệ thống mây:* Lượng mây tổng cộng (`cloud_cover`), lượng mây tầng thấp, mây tầng trung và mây tầng cao.\n"
@@ -172,14 +172,14 @@ def _render_default_presentation_tabs() -> None:
 
     with tab2:
         st.markdown(
-            "**1. Phương pháp tính độ cao Chân mây (Công thức Espy + hiệu chỉnh mây thấp/nâng):**\n\n"
-            "- Lấy chênh lệch nhiệt độ và điểm sương theo công thức Espy `(T - Td) / 2.5 * 1,000` (ft), sau đó điều chỉnh mượt khi có mây thấp dày hoặc chuyển động nâng tại 700hPa.\n\n"
+            "**1. Chân mây và trần mây (V3.4):**\n\n"
+            "- Ước lượng LCL gần 122(T−Td) m, với hệ số riêng từng điểm và tín hiệu tầng thấp. Trần mây là kịch bản có điều kiện theo độ phủ/độ ẩm; không mặc định bằng chân. Không có số liệu thẳng đứng thì không tự tạo tầm nhìn thẳng đứng.\n\n"
             "**2. Phương pháp tính độ cao Đỉnh mây:**\n\n"
-            "- Đỉnh mây = Chân mây + độ dày tầng mây theo lượng mây tổng, năng lượng đối lưu CAPE và mã thời tiết đối lưu/dông.\n\n"
+            "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. Dấu — nghĩa là chưa xác định.\n\n"
             "**3. Thuật toán hiệu chỉnh Tầm nhìn mượt:**\n\n"
             "- Dùng hàm chuyển tiếp mượt giữa ban ngày khô ráo và các điều kiện thuận lợi cho sương mù/mù ẩm (độ ẩm cao, điểm sương sát nhiệt độ), tránh bước nhảy đột ngột giữa các giờ.\n\n"
-            "**4. Thuật toán tính Xác suất Mưa (PoP) & Nguy cơ Dông:**\n\n"
-            "- Kết hợp mô hình gốc, độ ẩm đa tầng, CAPE, gió đứng và lượng mưa thông qua hàm Sigmoid để giảm mưa vết ảo và làm nổi bật các đợt mưa/dông đáng kể."
+            "**4. Chỉ số mưa & nguy cơ dông:**\n\n"
+            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. Liệt kê ngắn gọn các nhóm mây có tín hiệu; không chọn nhóm chiếm ưu thế."
         )
 
     with tab3:
@@ -250,4 +250,5 @@ def show_model_presentation_modal() -> None:
             f"hãy đặt file `.md`, `.txt` hoặc `.docx` vào thư mục `{PRESENTATION_DIR.name}/` cùng cấp với file Python chính.*"
         )
         _render_default_presentation_tabs()
+
 
