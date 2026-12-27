@@ -53,3 +53,11 @@ cao giả. Không cần METAR, không đọc sản phẩm SANBAY.
 
 ## V3.5 Cloud Classification Physics (45 điểm)
 [Xem phương pháp, đối chứng và giới hạn](PHYSICS_V35_VALIDATION.md). Nhận dạng ứng viên 10 loại mây và Cu fra/hum/med/con, Ns trong mưa tầng ẩm kéo dài, từng tầng độc lập. Dấu ? là ứng viên, không phải hình thái thực đo. Dải tầng được hiển thị riêng với số ước lượng chân/trần/đỉnh; không tự suy ra trần cao khi đang có mưa. Lượng mưa DATA, mã WMO, gió, nhiệt độ và tầm nhìn không đổi.
+
+## V3.6 Vertical Cloud Physics (45 điểm)
+[Xem kiểm chứng](PHYSICS_V36_VALIDATION.md). Ước tính LCL theo Bolton, tập trung
+chân mây thấp; phân giải từng lớp từ dữ liệu áp suất và phân loại theo chân,
+độ dày, gradient nhiệt và hiện tượng, không gán loại mây cao từ riêng độ phủ.
+Đọc hồ sơ bổ sung GFS/IFS gốc có nguồn, cùng giờ và kiểm tra vị trí; không trộn
+các mực áp suất khác mô hình. Hiển thị số điểm/giờ có hồ sơ thực tế, giữ ứng
+viên và dải khi thiếu. Giữ các công thức tầm nhìn, gió và mưa DATA nguyên gốc.

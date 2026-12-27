@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DUBAOSANBAY V3.5: raw-only airport forecast dashboard."""
+"""DUBAOSANBAY V3.6: raw-only airport forecast dashboard."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
@@ -21,7 +21,7 @@ from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
 
-st.set_page_config(page_title="DUBAOSANBAY V3.5 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
+st.set_page_config(page_title="DUBAOSANBAY V3.6 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
@@ -91,7 +91,7 @@ if st.session_state.get("v3_site") not in SITES:
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_c","cloud",cu,"ft"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
-st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.5</span></div>',unsafe_allow_html=True)
+st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.6</span></div>',unsafe_allow_html=True)
 a,b=st.columns([3,1])
 with a:
     code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
@@ -138,6 +138,8 @@ except (sqlite3.Error,OSError):history=False
 
 item=batch[code];rows=select_hours(item.rows,now,h)
 st.caption(f"DATA gốc duy nhất · {sum(bool(x.rows) for x in batch.values())}/{COUNT} điểm có bản hợp lệ · 10 ngày (240 giờ) · UTC+7")
+profile_count=sum(any(r.physics_diagnostics.get("cloud_v36_profile_available") for r in x.rows) for x in batch.values())
+st.caption(f"Hồ sơ mây theo độ cao: {profile_count}/{COUNT} điểm có mẫu · tự bổ sung từ DATA")
 if nav=="So sánh sân bay":
     if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
         saved_mode,saved_codes=saved_comparison()
@@ -205,8 +207,15 @@ if item.config.get("kind") and item.config["kind"]!="Dân dụng":
     st.caption(item.config["kind"]+" · "+item.config.get("coordinate_kind",""))
 if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
     st.info("Điểm dự báo địa lý trên Biển Đông; lưới NWP không phân giải quy mô đảo nhỏ, không phải METAR/TAF hay thông tin khai thác sân bay.")
-st.caption("Mây: mã có dấu ? là ứng viên loại mây; dải tầng là giới hạn khả dĩ, không phải độ cao đo được. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
+st.caption("Mây: phân loại theo chân, độ dày, độ ẩm và đối lưu; dấu ? là ứng viên loại mây; dải tầng là giới hạn khả dĩ, không phải độ cao đo được. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
 st.caption(f"Bản DATA {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
+profile_rows=[r for r in rows if r.physics_diagnostics.get("cloud_v36_profile_available")]
+if profile_rows:
+    pm=", ".join(sorted({r.physics_diagnostics["cloud_v36_profile_model"] for r in profile_rows}))
+    complete=sum(bool(r.physics_diagnostics.get("cloud_v36_profile_complete")) for r in profile_rows)
+    st.caption(f"Hồ sơ mây {pm}: {len(profile_rows)}/{len(rows)} giờ có mẫu, {complete} giờ đủ chuỗi mực hợp lệ.")
+else:
+    st.caption("Hồ sơ mây theo mực: chưa có. Chân/trần/đỉnh dùng ước lượng vật lý từ DATA cơ bản.")
 if run.local or age(run,now)>12:st.warning("Đang dùng bản DATA gốc lưu lại hoặc đã quá 12 giờ; không coi là cập nhật mới.")
 if len(rows)<h:st.warning("Thiếu một số giờ; không suy diễn giờ bị thiếu.")
 if not history:st.caption("Lịch sử cục bộ chưa lưu được; dự báo hiện tại vẫn độc lập.")

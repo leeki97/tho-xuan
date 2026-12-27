@@ -172,7 +172,7 @@ def _render_default_presentation_tabs() -> None:
 
     with tab2:
         st.markdown(
-            "**1. Chân mây và trần mây (V3.5):**\n\n"
+            "**1. Chân mây và trần mây (V3.6):**\n\n"
             "- Ước lượng LCL gần 122(T−Td) m, với hệ số riêng từng điểm và tín hiệu tầng thấp. Trần mây là kịch bản có điều kiện theo độ phủ/độ ẩm; không mặc định bằng chân. Không có số liệu thẳng đứng thì không tự tạo tầm nhìn thẳng đứng.\n\n"
             "**2. Phương pháp tính độ cao Đỉnh mây:**\n\n"
             "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. Nếu chưa rõ ranh giới, hiển thị dải tầng DATA gốc thay vì số độ cao giả; dấu — nghĩa là chưa xác định.\n\n"
