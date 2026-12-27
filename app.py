@@ -88,13 +88,14 @@ def css(theme):
 url=setting("SANBAY_RAW_SUPABASE_URL") or setting("SUPABASE_URL")
 private_key=setting("SANBAY_RAW_SUPABASE_SECRET_KEY")
 key=private_key or setting("SANBAY_RAW_SUPABASE_READ_KEY") or setting("SUPABASE_PUBLISHABLE_KEY")
-@st.cache_resource(ttl=300,max_entries=3,show_spinner=False)
-def get_batch(url,private,_key,slot,formula_version):
+@st.cache_resource(ttl=300,max_entries=8,show_spinner=False)
+def get_batch(url,private,_key,slot,formula_version,codes):
     now=datetime.now(TZ)
     try:
         repo=RawRepository(url,_key,private=private) if _key and (private or not _key.startswith("sb_secret_")) else None
     except SourceError:repo=None
-    return compute_batch(repo,now)
+    sites={name:site for name,site in AIRPORT_DATABASE.items() if site["code"] in codes}
+    return compute_batch(repo,now,sites=sites)
 
 now=datetime.now(TZ)
 def slot(now):return int(now.timestamp())//300
@@ -124,24 +125,27 @@ with st.expander("Đơn vị · giao diện",expanded=False):
 h=240; persist("h","240"); unit="ms" if wind=="m/s" else "kmh"
 if st.session_state.get("v3_nav") not in NAV:st.session_state["v3_nav"]=NAV[0]
 nav=st.radio("Trang",NAV,horizontal=True,key="v3_nav",label_visibility="collapsed")
-with st.spinner("Đọc DATA gốc và tính độc lập các địa điểm…"):
-    batch=get_batch(url,bool(private_key),key,slot(now),VERSION)
+# Single-site pages need no data or forecasts for other locations.
+# Keep the full independent network for the comparison page only.
+active_codes=tuple(SITES) if nav=="So sánh sân bay" else (code,)
+with st.spinner("Đọc DATA gốc và tính dự báo…"):
+    batch=get_batch(url,bool(private_key),key,slot(now),VERSION,active_codes)
     if any(x.rows and (x.rows[0].physics_diagnostics or {}).get("version")!=VERSION for x in batch.values()):
         get_batch.clear()
-        batch=get_batch(url,bool(private_key),key,slot(now),VERSION)
+        batch=get_batch(url,bool(private_key),key,slot(now),VERSION,active_codes)
     if any(x.rows and (x.rows[0].physics_diagnostics or {}).get("version")!=VERSION for x in batch.values()):
         st.error("Bộ tính chưa nạp đúng phiên bản. Không hiển thị kết quả phiên bản cũ.")
         st.stop()
 def signature(batch):
     return tuple((k,x.run.body_hash if x.run else None,x.run.captured_at if x.run else None,x.run.local if x.run else None, (x.rows[0].physics_diagnostics or {}).get("version") if x.rows else None) for k,x in batch.items())
 @st.fragment(run_every="5m")
-def refresh(shown,shown_hour):
+def refresh(shown,shown_hour,codes):
     current=datetime.now(TZ)
-    updated=get_batch(url,bool(private_key),key,slot(current),VERSION)
+    updated=get_batch(url,bool(private_key),key,slot(current),VERSION,codes)
     if signature(updated)!=shown or current.replace(minute=0,second=0,microsecond=0)!=shown_hour:st.rerun()
     st.caption(f"Kiểm tra DATA lúc {current:%H:%M} · tự kiểm tra mỗi 5 phút khi mở trang")
-refresh(signature(batch),now.replace(minute=0,second=0,microsecond=0))
-# Store independent canonical forecasts for every airport, never products.
+refresh(signature(batch),now.replace(minute=0,second=0,microsecond=0),active_codes)
+# Store independent canonical forecasts for the loaded sites, never products.
 history=True
 try:
     init_history_db()
@@ -151,7 +155,7 @@ try:
 except (sqlite3.Error,OSError):history=False
 
 item=batch[code];rows=select_hours(item.rows,now,h)
-st.caption(f"DATA gốc duy nhất · {sum(bool(x.rows) for x in batch.values())}/{COUNT} điểm có bản hợp lệ · 10 ngày (240 giờ) · UTC+7")
+st.caption(f"DATA gốc duy nhất · {sum(bool(x.rows) for x in batch.values())}/{len(active_codes)} điểm đang xem có bản hợp lệ · 10 ngày (240 giờ) · UTC+7")
 profile_count=sum(any(r.physics_diagnostics.get("cloud_v36_profile_available") for r in x.rows) for x in batch.values())
 from physics_v36 import supplemental
 def full_levels(item):
@@ -159,7 +163,7 @@ def full_levels(item):
     profile=supplemental(item.run.inputs,item.config,item.run.cycle)
     return bool(profile and set(profile[2])==set(profile[3]) and any(r.physics_diagnostics.get("cloud_v36_profile_available") for r in item.rows))
 profile_full=sum(full_levels(x) for x in batch.values())
-st.caption(f"Hồ sơ mây theo độ cao: {profile_count}/{COUNT} điểm có mẫu hợp lệ · {profile_full}/{COUNT} điểm đủ danh sách mực của mô hình · DATA gốc")
+st.caption(f"Hồ sơ mây theo độ cao: {profile_count}/{len(active_codes)} điểm đang xem có mẫu hợp lệ · {profile_full}/{len(active_codes)} điểm đủ danh sách mực của mô hình · DATA gốc")
 if nav=="So sánh sân bay":
     if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
         saved_mode,saved_codes=saved_comparison()
