@@ -113,7 +113,7 @@ def resolve_raw(name, now, fetch, db=RAW_DB):
     try:
         v=_get(name,db)
         if v:
-            candidate=unpack(v,local=True,message="Đang dùng bản NWP gốc lưu trên máy chủ tho-xuan.")
+            candidate=unpack(v,local=True,message="Đang dùng bản NWP gốc lưu trên máy chủ DUBAOSANBAY.")
             if covers(candidate,now):old=candidate
     except (OSError,sqlite3.Error,SourceError,ValueError,TypeError): pass
     try:

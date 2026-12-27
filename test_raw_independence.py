@@ -40,7 +40,7 @@ class RawIndependent(unittest.TestCase):
             self.assertEqual(r.visibility_raw,4000.)
             self.assertIn(VERSION,r.mos_values)
             self.assertNotIn("fog-physics-v2",r.mos_values)
-            self.assertTrue(r.vis_source.startswith(("Tho-xuan","DATA gốc")))
+            self.assertTrue(r.vis_source.startswith(("DUBAOSANBAY","DATA gốc")))
     def test_missing_not_manufactured(self):
         d=base_raw();d["best_match"]["hourly"]["visibility"][1]=None
         rows,qc=calculate_independent(d,SITE)

@@ -6,7 +6,10 @@ from dataclasses import replace
 from airports import AIRPORT_DATABASE
 from site_profiles import REGIMES,display_code
 from airport_physics import PROFILES,REVISION
-from independent_forecast import calculate_independent,VERSION
+from independent_forecast import calculate_independent as _calculate, V3_VERSION as VERSION
+def calculate_independent(*a,**kw):
+    kw.setdefault("version",VERSION)
+    return _calculate(*a,**kw)
 from batch_forecast import compute_batch
 from raw_source import RawRepository,fetch_latest_many,SourceError,station_key
 from risk_summary import risks,windows,summarize,select_hours

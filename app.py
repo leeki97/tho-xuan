@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""THO-XUAN V3: raw-only airport forecast dashboard."""
+"""DUBAOSANBAY V3.1: raw-only airport forecast dashboard."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
@@ -9,7 +9,7 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from physics_v3 import VERSION
+from physics_v31 import VERSION
 from raw_source import RawRepository,SourceError
 from batch_forecast import compute_batch
 from risk_summary import select_hours, low_scenario
@@ -21,7 +21,7 @@ from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
 
-st.set_page_config(page_title="THO-XUAN V3 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
+st.set_page_config(page_title="DUBAOSANBAY V3.1 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
@@ -91,7 +91,7 @@ if st.session_state.get("v3_site") not in SITES:
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_c","cloud",cu,"ft"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
-st.markdown('<div class="v3-head">THO-XUAN <span style="font-size:.75rem;color:#2c9cc0">V3.0</span></div>',unsafe_allow_html=True)
+st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.1</span></div>',unsafe_allow_html=True)
 a,b=st.columns([3,1])
 with a:
     code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
@@ -99,17 +99,14 @@ with b:
     st.write("")
     if st.button("Tài liệu",use_container_width=True):show_model_presentation_modal()
 persist("site",code)
-with st.expander("Đơn vị · giao diện · sân bay ưu tiên",expanded=False):
+if "fav" in st.query_params: del st.query_params["fav"]
+st.session_state.pop("v3_fav",None)
+with st.expander("Đơn vị · giao diện",expanded=False):
     a,b,c=st.columns(3)
     wind=a.selectbox("Gió",wu,key="v3_w")
     cloud_unit=b.selectbox("Mây",cu,key="v3_c")
     theme=c.selectbox("Giao diện thẻ",themes,key="v3_theme")
     for p,v in [("wind",wind),("cloud",cloud_unit),("theme",theme)]:persist(p,v)
-    if "v3_fav" in st.session_state:
-        clean=[v for v in st.session_state.v3_fav if v in SITES]
-        if clean!=st.session_state.v3_fav:st.session_state.v3_fav=clean
-    fav=st.multiselect("Sân bay ưu tiên",list(SITES),format_func=label,default=[v for v in st.query_params.get("fav","VVTX").split(",") if v in SITES],key="v3_fav")
-    persist("fav",",".join(fav))
 h=240; persist("h","240"); unit="ms" if wind=="m/s" else "kmh"
 if st.session_state.get("v3_nav") not in NAV:st.session_state["v3_nav"]=NAV[0]
 nav=st.radio("Trang",NAV,horizontal=True,key="v3_nav",label_visibility="collapsed")
@@ -139,14 +136,14 @@ if nav=="So sánh sân bay":
     if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
         saved_mode,saved_codes=saved_comparison()
         st.session_state.setdefault("network_choice_mode",saved_mode)
-        st.session_state.setdefault("network_chosen",saved_codes if saved_mode=="Chọn riêng" else list(fav))
+        st.session_state.setdefault("network_chosen",saved_codes if saved_mode=="Chọn riêng" else list(SITES))
     cleaned=[c for c in st.session_state.network_chosen if c in SITES]
     if cleaned!=st.session_state.network_chosen:st.session_state.network_chosen=cleaned
     with st.expander("Cài đặt sân bay hiển thị",expanded=st.session_state.network_choice_mode=="Chọn riêng"):
         mode=st.radio("Danh sách",["Tất cả","Chọn riêng"],horizontal=True,key="network_choice_mode")
         if mode=="Chọn riêng":
             a,b=st.columns(2)
-            if a.button("Dùng sân bay ưu tiên",use_container_width=True):st.session_state.network_chosen=list(fav)
+            if a.button("Chọn tất cả",use_container_width=True):st.session_state.network_chosen=list(SITES)
             if b.button("Bỏ chọn hết",use_container_width=True):st.session_state.network_chosen=[]
             chosen=st.multiselect("Chọn sân bay",list(SITES),format_func=selected_label,key="network_chosen")
             persist("compare",",".join(chosen) if chosen else "none")
@@ -168,7 +165,7 @@ if nav=="So sánh sân bay":
     target=next(t for t in slots if t.date()==day and t.hour==hour)
     a,b=st.columns(2)
     zone=a.selectbox("Khu vực",["Tất cả"]+GROUPS,key="network_region")
-    fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi","Thiếu dữ liệu","Sân bay ưu tiên"])
+    fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi","Thiếu dữ liệu"])
     sort=st.radio("Sắp xếp",["Thứ tự sân bay","Mức theo dõi"],horizontal=True,key="network_sort")
     table=[];available=0
     for c in selected_codes:
@@ -178,7 +175,6 @@ if nav=="So sánh sân bay":
         values,levels=screen(row,wind,cloud_unit)
         if fil=="Có tín hiệu theo dõi" and max(levels.values())<1:continue
         if fil=="Thiếu dữ liệu" and row is not None:continue
-        if fil=="Sân bay ưu tiên" and c not in fav:continue
         if row is not None:available+=1
         note=stamp(x) if x.run else "—"
         if row is None:note=("Thiếu giờ · "+note) if x.run else "Chưa có DATA gốc"
@@ -233,15 +229,15 @@ if nav=="Dự báo giờ":
     for r in daily:
         # Historical rows are marked; do not attach the current capture to old forecasts.
         historical=parse_local_dt(r.forecast_time)<now.replace(minute=0,second=0,microsecond=0)
-        export.append({"airport":code,"version":VERSION,"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),
+        export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),
             "cycle":(r.physics_diagnostics or {}).get("raw_cycle"),"historical_forecast":historical,
-            "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_v3_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
+            "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
             "cloud_base_ft":r.estimated_cloud_base_ft,"cloud_top_ft":r.estimated_cloud_top_ft,
             f"wind_{wind}":r.wind_speed_10m,f"gust_{wind}":r.wind_gusts_10m,"wind_deg":r.wind_direction_10m,"temperature_c":r.temperature_2m,
             "dewpoint_c":r.dew_point_2m,"rain_mm":r.precipitation,"rain_index":r.pop_calibrated,"thunder_index":r.thunder_probability})
-    st.download_button("Tải CSV bảng đang xem",pd.DataFrame(export).to_csv(index=False).encode("utf-8-sig"),file_name=f"{code}-V3.csv",mime="text/csv")
+    st.download_button("Tải CSV bảng đang xem",pd.DataFrame(export).to_csv(index=False).encode("utf-8-sig"),file_name=f"{code}-DUBAOSANBAY.csv",mime="text/csv")
 elif nav=="Biểu đồ":
-    st.caption("Đường đứt do thiếu dữ liệu. Chân mây và trần mây là hai ước lượng riêng.")
+    st.caption("Đường đứt do thiếu dữ liệu. Chân mây và trần mây là hai ước lượng riêng, không phải số đo.")
     # V2-style all days / per-day control, with V3 charts.
     days=sorted({r.forecast_time[:10] for r in converted})
     day=st.selectbox("Ngày biểu đồ",["Tất cả ngày"]+days,format_func=lambda d:d if d=="Tất cả ngày" else datetime.fromisoformat(d).strftime("%d/%m/%Y"),key="v3_chart_day")

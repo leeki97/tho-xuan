@@ -1,4 +1,4 @@
-name: Tho-xuan raw independence checks
+name: DUBAOSANBAY raw independence checks
 on:
   pull_request:
     branches: [main]
@@ -13,6 +13,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m py_compile app.py raw_source.py independent_forecast.py airport_physics.py meteorology.py history_store.py ui/charts_tables.py physics_v3.py site_profiles.py risk_summary.py batch_forecast.py ui/v3_charts.py ui/presentation.py comparison.py ui/comparison_table.py
-      - run: python -m unittest -v test_raw_independence test_airport_physics test_v3 test_comparison test_v3_ui
+      - run: python -m py_compile app.py raw_source.py independent_forecast.py airport_physics.py meteorology.py history_store.py ui/charts_tables.py physics_v3.py physics_v31.py site_profiles.py risk_summary.py batch_forecast.py ui/v3_charts.py ui/presentation.py comparison.py ui/comparison_table.py
+      - run: python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_comparison test_v3_ui
 

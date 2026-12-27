@@ -24,8 +24,12 @@ class DashboardSmoke(unittest.TestCase):
         with patch("batch_forecast.compute_batch",return_value=batch),patch("history_store.init_history_db"),patch("history_store.save_forecast_snapshots_once_per_hour"):
             app=AppTest.from_file(str(Path(__file__).with_name("app.py")),default_timeout=30)
             app.query_params["h"]="48"
+            app.query_params["fav"]="VVTX,VVNB"
             app.run()
             self.assertFalse(app.exception, str(app.exception))
+            self.assertNotIn("fav",app.query_params)
+            self.assertTrue(any("DUBAOSANBAY" in x.value for x in app.markdown))
+            self.assertFalse(any("ưu tiên" in x.label.lower() for x in app.expander))
             self.assertIn(app.query_params["h"],("240",["240"]))
             self.assertEqual(app.radio(key="v3_nav").options,["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"])
             self.assertEqual(app.radio(key="v3_nav").value,"Hình thế")
@@ -34,6 +38,7 @@ class DashboardSmoke(unittest.TestCase):
                 app.radio(key="v3_nav").set_value(page).run()
                 self.assertFalse(app.exception,f"{page}: {app.exception}")
                 if page=="So sánh sân bay":
+                    self.assertFalse(any("Sân bay ưu tiên" in sb.options for sb in app.selectbox))
                     self.assertEqual(app.selectbox(key="network_hour").value,now.hour)
                     self.assertTrue(any("1/45 điểm hiển thị có dữ liệu đúng giờ" in x.value for x in app.caption))
                     app.selectbox(key="network_day").set_value(now.date()+timedelta(days=7)).run()
