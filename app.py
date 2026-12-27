@@ -27,6 +27,7 @@ except ImportError:
 from batch_forecast import compute_batch
 from risk_summary import select_hours, low_scenario
 from comparison import forecast_slots, exact_at, screen
+from cloud_display import readable_cloud_hint
 from ui.comparison_table import render_table, color_legend
 from meteorology import convert_forecast_wind,parse_local_dt,generate_synoptic_outlook,wind_deg_to_dir
 from history_store import init_history_db,save_forecast_snapshots_once_per_hour,get_seamless_24h_forecasts
@@ -226,7 +227,7 @@ if item.config.get("kind") and item.config["kind"]!="Dân dụng":
     st.caption(item.config["kind"]+" · "+item.config.get("coordinate_kind",""))
 if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
     st.info("Điểm dự báo địa lý trên Biển Đông; lưới NWP không phân giải quy mô đảo nhỏ, không phải METAR/TAF hay thông tin khai thác sân bay.")
-st.caption("Mây: phân loại theo chân, độ dày, độ ẩm và đối lưu; dấu ? là ứng viên loại mây; dải tầng là giới hạn khả dĩ, không phải độ cao đo được. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
+st.caption("Mây: tên \"Nghi mây\" là dạng mây có khả năng xuất hiện theo đáy, độ dày, độ ẩm và đối lưu; dấu / chỉ các dạng khó phân biệt, dấu + chỉ các nhóm mây cùng có tín hiệu; dải tầng là giới hạn khả dĩ, không phải độ cao đo được. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
 st.caption(f"Bản DATA cơ bản {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
 if core_capture(run)!=run.captured_at:
     st.caption(f"Phiên bổ sung hồ sơ mây {tm(run.captured_at)} · không thay đổi thời điểm thu DATA cơ bản")
@@ -236,7 +237,7 @@ if profile_rows:
     complete=sum(bool(r.physics_diagnostics.get("cloud_v36_profile_complete")) for r in profile_rows)
     st.caption(f"Hồ sơ mây {pm}: {len(profile_rows)}/{len(rows)} giờ có mẫu, {complete} giờ đủ chuỗi mực hợp lệ.")
 else:
-    st.caption("Hồ sơ mây theo mực: chưa có. Chân/trần/đỉnh dùng ước lượng vật lý từ DATA cơ bản.")
+    st.caption("Hồ sơ mây theo mực: chưa có. Đáy và đỉnh mây dùng ước lượng vật lý từ DATA cơ bản.")
 if run.local or age(run,now)>12:st.warning("Đang dùng bản DATA gốc lưu lại hoặc đã quá 12 giờ; không coi là cập nhật mới.")
 if len(rows)<h:st.warning("Thiếu một số giờ; không suy diễn giờ bị thiếu.")
 if not history:st.caption("Lịch sử cục bộ chưa lưu được; dự báo hiện tại vẫn độc lập.")
@@ -260,7 +261,7 @@ if nav=="Dự báo giờ":
     selected_day=None if day=="Tất cả ngày" else datetime.fromisoformat(day).strftime("%d/%m")
     st.caption("Máy tính: kéo ngang bảng để xem giờ. Điện thoại: chạm ngày và giờ để mở chi tiết.")
     with st.expander("Chú thích màu",expanded=False):
-        st.markdown("🟨 Tầm nhìn dưới 5 km · 🟧 dưới 3 km · 🟥 dưới 1 km. Chân mây thấp và chỉ số mưa/dông, gió giật được tô theo ngưỡng sàng lọc, không phải giới hạn khai thác.")
+        st.markdown("🟨 Tầm nhìn dưới 5 km · 🟧 dưới 3 km · 🟥 dưới 1 km. Đáy mây thấp và chỉ số mưa/dông, gió giật được tô theo ngưỡng sàng lọc, không phải giới hạn khai thác.")
     st.markdown(render_rp5_horizontal_table(daily,wind,cloud_unit,group_filter=group,selected_day=selected_day,reference_now=now,show_past_hours=past),unsafe_allow_html=True)
     enable_horizontal_drag_scroll("rp5-container",render_nonce=f"{code}-{day}-{wind}-{cloud_unit}-{group}-{past}")
     export=[]
@@ -270,13 +271,12 @@ if nav=="Dự báo giờ":
         export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),"core_captured":None if historical else core_capture(run).isoformat(),
             "cycle":(r.physics_diagnostics or {}).get("raw_cycle"),"historical_forecast":historical,
             "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
-            "cloud_type":r.cloud_type_hint,"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_ft":(r.physics_diagnostics or {}).get("cloud_base_band_ft"),"cloud_ceiling_band_ft":(r.physics_diagnostics or {}).get("cloud_ceiling_band_ft"),"cloud_top_band_ft":(r.physics_diagnostics or {}).get("cloud_top_band_ft"),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_ceiling_band_note":(r.physics_diagnostics or {}).get("cloud_ceiling_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_ft":r.estimated_cloud_base_ft,"cloud_top_ft":r.estimated_cloud_top_ft,"marine_low_top_ft":(r.physics_diagnostics or {}).get("marine_low_top_ft"),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),
-            "ceiling_estimated_ft":r.estimated_ceiling_ft,"ceiling_low_deck_scenario_ft":(r.physics_diagnostics or {}).get("low_deck_ceiling_candidate_ft"),
+            "cloud_type":readable_cloud_hint(r.cloud_type_hint, r.estimated_cloud_base_ft),"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_ft":(r.physics_diagnostics or {}).get("cloud_base_band_ft"),"cloud_top_band_ft":(r.physics_diagnostics or {}).get("cloud_top_band_ft"),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_ft":r.estimated_cloud_base_ft,"cloud_top_ft":r.estimated_cloud_top_ft,"marine_low_top_ft":(r.physics_diagnostics or {}).get("marine_low_top_ft"),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),
             f"wind_{wind}":r.wind_speed_10m,f"gust_{wind}":r.wind_gusts_10m,"wind_deg":r.wind_direction_10m,"temperature_c":r.temperature_2m,
             "dewpoint_c":r.dew_point_2m,"rain_mm":max(r.precipitation,r.rain,r.showers),"precipitation_raw_mm":r.precipitation,"rain_index":r.pop_calibrated,"thunder_index":r.thunder_probability})
     st.download_button("Tải CSV bảng đang xem",pd.DataFrame(export).to_csv(index=False).encode("utf-8-sig"),file_name=f"{code}-DUBAOSANBAY.csv",mime="text/csv")
 elif nav=="Biểu đồ":
-    st.caption("Tầm nhìn có dự báo chính và kịch bản thấp khi mô hình bất đồng. Chân mây, trần mây, đỉnh mây và kịch bản lớp thấp là ước lượng riêng, không phải số đo hay xác suất đã hiệu chuẩn. Đường bị ngắt nếu thiếu giờ; dải tầng (nét chấm) không phải độ cao xác định.")
+    st.caption("Tầm nhìn có dự báo chính và kịch bản thấp khi mô hình bất đồng. Đáy và đỉnh mây là ước lượng riêng, không phải số đo hay xác suất đã hiệu chuẩn. Đường bị ngắt nếu thiếu giờ; dải tầng (nét chấm) không phải độ cao xác định.")
     # V2-style all days / per-day control, with V3 charts.
     days=sorted({r.forecast_time[:10] for r in converted})
     day=st.selectbox("Ngày biểu đồ",["Tất cả ngày"]+days,format_func=lambda d:d if d=="Tất cả ngày" else datetime.fromisoformat(d).strftime("%d/%m/%Y"),key="v3_chart_day")

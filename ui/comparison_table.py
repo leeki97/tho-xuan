@@ -16,7 +16,7 @@ def color_legend(wind_unit,cloud_unit):
 | Yếu tố | Theo dõi (vàng) | Cảnh báo (cam) | Mức cao (đỏ) |
 |---|---|---|---|
 | Tầm nhìn (m) | 3.000–<5.000 | 1.000–<3.000 | <1.000 |
-| Chân/trần mây ({cloud_unit}) | {cs[1]}–<{cs[0]} | {cs[2]}–<{cs[1]} | <{cs[2]} |
+| Đáy mây ({cloud_unit}) | {cs[1]}–<{cs[0]} | {cs[2]}–<{cs[1]} | <{cs[2]} |
 | Gió ({wind_unit}) | {ws[0]}–<{ws[1]} | {ws[1]}–<{ws[2]} | ≥{ws[2]} |
 | Gió giật ({wind_unit}) | {gs[0]}–<{gs[1]} | {gs[1]}–<{gs[2]} | ≥{gs[2]} |
 | Dông (chỉ số) | 30–<50 | 50–<75 | ≥75 hoặc NWP báo dông |

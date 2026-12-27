@@ -35,18 +35,16 @@ def charts(rows,wind_unit,cloud_unit):
             ("Hiệu chỉnh",lambda r:scale(r.visibility_m,.001),"#26a5c9","solid"),
             ("Kịch bản thấp",lambda r:scale(low_scenario(r),.001),"#e7a640","dash")],
             [(1,"1 km"),(3,"3 km")]),
-        fig("Chân mây và trần mây",cloud_unit,[
-            ("Chân mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
-            ("Trần mây (ước lượng)",lambda r:scale(r.estimated_ceiling_ft,cc),"#e7a640","dash"),
-            ("Kịch bản trần lớp thấp",lambda r:scale(d(r,"low_deck_ceiling_candidate_ft"),cc),"#c971a9","dot"),
-            ("Dải chân · dưới",lambda r:bound(r,"cloud_base_band_ft",0),"#8e9aaa","dot"),("Dải chân · trên",lambda r:bound(r,"cloud_base_band_ft",1),"#8e9aaa","dot"),
-            ("Dải trần · dưới",lambda r:bound(r,"cloud_ceiling_band_ft",0),"#c4a06c","dot"),("Dải trần · trên",lambda r:bound(r,"cloud_ceiling_band_ft",1),"#c4a06c","dot")],[(500*cc,"500 ft"),(1000*cc,"1.000 ft")]),
-        *([fig("Đỉnh mây · cao nhất và lớp thấp",cloud_unit,[
+        fig("Đáy mây",cloud_unit,[
+            ("Đáy mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
+            ("Dải đáy · dưới",lambda r:bound(r,"cloud_base_band_ft",0),"#8e9aaa","dot"),
+            ("Dải đáy · trên",lambda r:bound(r,"cloud_base_band_ft",1),"#8e9aaa","dot")],
+            [(500*cc,"500 ft"),(1000*cc,"1.000 ft")]),
+        fig("Đỉnh mây",cloud_unit,[
             ("Đỉnh cao nhất",lambda r:scale(r.estimated_cloud_top_ft,cc),"#26a5c9","solid"),
-            ("Đỉnh lớp thấp",lambda r:scale(d(r,"marine_low_top_ft"),cc),"#e7a640","dash"),
-            ("Dải tầng cao nhất · dưới",lambda r:bound(r,"cloud_top_band_ft",0),"#8e9aaa","dot"),
-            ("Dải tầng cao nhất · trên",lambda r:bound(r,"cloud_top_band_ft",1),"#8e9aaa","dot")])]
-            if any(d(r,"marine_physics") or d(r,"cloud_physics_v34") for r in rows) else []),
+            ("Đỉnh lớp thấp (nếu có)",lambda r:scale(d(r,"marine_low_top_ft"),cc),"#e7a640","dash"),
+            ("Dải đỉnh · dưới",lambda r:bound(r,"cloud_top_band_ft",0),"#8e9aaa","dot"),
+            ("Dải đỉnh · trên",lambda r:bound(r,"cloud_top_band_ft",1),"#8e9aaa","dot")]),
         fig("Gió 10 m",wind_unit,[
             ("NWP gốc",lambda r:scale(d(r,"wind_raw_kmh"),wc),"#8e9aaa","dot"),
             ("Hiệu chỉnh",lambda r:r.wind_speed_10m,"#26a5c9","solid"),

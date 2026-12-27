@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 import streamlit as st
+from cloud_display import readable_cloud_hint
 
 from airports import (
     AIRPORT_DATABASE,
@@ -1266,7 +1267,7 @@ def generate_synoptic_outlook(
             f"• <b>Tầm nhìn:</b> Khá tốt, trung bình ~<b>{td['avg_vis_km']:.1f} km</b>, thấp nhất ~<b>{td['min_vis_km']:.1f} km</b>."
         )
 
-    cloud_txt = ", ".join(td["cloud_hints"]) if td["cloud_hints"] else "Mây hỗn hợp"
+    cloud_txt = readable_cloud_hint(" · ".join(td["cloud_hints"])) if td["cloud_hints"] else "Mây hỗn hợp"
     conv_txt = "; ".join(td["conv_alerts"]) if td["conv_alerts"] else "Ít đối lưu đáng kể"
     td_cloud_line = f"• <b>Mây &amp; Đối lưu:</b> {cloud_txt} — <i>Đối lưu: {conv_txt}</i>."
 

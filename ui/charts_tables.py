@@ -2,7 +2,7 @@
 """Bảng số liệu từng giờ, kéo chuột ngang và biểu đồ khí tượng hàng không."""
 
 from __future__ import annotations
-from cloud_display import format_band
+from cloud_display import format_band, readable_cloud_hint
 
 import html
 import json
@@ -309,7 +309,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
     rain_mode = group_filter == "Mưa & Dông"
     cloud_mode = group_filter == "Mây, Tầm nhìn & Gió"
     titles = ("Giờ", "Mưa|0–100", "Dông|0–100", "Mưa|mm", "Ẩm 850|%") if rain_mode else (
-        "Giờ", "Tầm nhìn|km", f"Chân mây|{cloud_unit}", f"Gió|{wind_unit}",
+        "Giờ", "Tầm nhìn|km", f"Đáy / đỉnh|{cloud_unit}", f"Gió|{wind_unit}",
         f"Giật|{wind_unit}" if cloud_mode else "Mưa|mm")
     headings = "".join(f'<span>{t.partition("|")[0]}<small>{t.partition("|")[2]}</small></span>' for t in titles)
     parts = ['<div class="sb-list">']
@@ -337,6 +337,9 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
             base_ft = fc.estimated_cloud_base_ft
             base_str = "—" if base_ft is None else f"{convert_cloud_ft(base_ft, cloud_unit):.0f}"
             base_str = f'<b style="background:{get_ceiling_bg(base_ft)}">{base_str}</b>'
+            top_ft = _cloud_ft_or_none(fc.estimated_cloud_top_ft)
+            top_str = "—" if top_ft is None else f"{convert_cloud_ft(top_ft, cloud_unit):.0f}"
+            base_str += f'<small style="display:block;color:#496380">{top_str}</small>' 
             nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
                     base_str,
                     f"{fc.wind_speed_10m:{wind_fmt}}",
@@ -405,15 +408,14 @@ def render_rp5_horizontal_table(
 
     row_labels = {
         "icon": ("Hiện tượng", ""),
-        "cloud_hint": ("Mây / Đối lưu", ""),
+        "cloud_hint": ("Dạng mây", ""),
         "pop": ("Chỉ số mưa", "0–100"),
         "thunder": ("Chỉ số dông", "0–100"),
         "rain": ("Lượng mưa", "mm"),
         "temp": ("Nhiệt độ 2 m", "°C"),
         "dew": ("Điểm sương", "°C"),
-        "cloud_base": ("Chân mây", unit_label_pair),
+        "cloud_base": ("Đáy mây", unit_label_pair),
         "cloud_top": ("Đỉnh mây", unit_label_pair),
-        "marine_ceiling": ("Trần mây (ước lượng)", unit_label_pair),
         "wind": ("Gió duy trì", wind_unit),
         "gust": ("Gió giật", wind_unit),
         "rh": ("Độ ẩm 2 m", "%"),
@@ -508,7 +510,7 @@ def render_rp5_horizontal_table(
         regime_html=f'<div class="rp5-unit">{html.escape(label)}</div>' if label else ""
         rows_by_key["icon"].append(f'<td class="{cell_cls}" style="font-size:17px;">{get_weather_icon(fc)}{regime_html}</td>')
         rows_by_key["cloud_hint"].append(
-            f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}">{html.escape(fc.cloud_type_hint)}</td>'
+            f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}">{html.escape(readable_cloud_hint(fc.cloud_type_hint, base_ft))}</td>'
         )
         rows_by_key["pop"].append(f'<td class="{cell_cls}" style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}</td>')
         rows_by_key["thunder"].append(
@@ -527,14 +529,6 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}">'
             f'<div>{base_main}</div><div class="rp5-unit">{base_sub}</div></td>'
         )
-        cei=_cloud_ft_or_none(fc.estimated_ceiling_ft)
-        cei_text="—" if cei is None else f"{convert_cloud_ft(cei,cloud_unit):.0f} {cloud_unit}"
-        if cei is None and diag.get("cloud_ceiling_band_ft"):
-            cei_text=html.escape(format_band(diag["cloud_ceiling_band_ft"],cloud_unit) or "—")+f'<div class="rp5-unit">{html.escape(diag.get("cloud_ceiling_band_note") or "Dải tầng")}</div>' 
-        if cei is None and not diag.get("cloud_ceiling_band_ft") and diag.get("cloud_ceiling_band_note"):
-            cei_text=f'—<div class="rp5-unit">{html.escape(diag["cloud_ceiling_band_note"])}</div>'
-        rows_by_key["marine_ceiling"].append(
-            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(cei)}" title="{html.escape(fc.ceiling_note)}">{cei_text}</td>')
         rows_by_key["cloud_top"].append(
             f'<td class="{cell_cls}" style="background:#f8fafc;color:#0f172a;">'
             f'<div>{top_main}</div><div class="rp5-unit">{top_sub}</div></td>'
@@ -574,8 +568,7 @@ def render_rp5_horizontal_table(
         rows_by_key["vis_low"].append(f'<td class="{cell_cls}" style="background:{get_vis_bg(low_km)}">{low_text}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
-    marine_rows=("marine_ceiling",) if any(((r.physics_diagnostics or {}).get("marine_physics") or (r.physics_diagnostics or {}).get("cloud_physics_v34")) for r in display_forecasts) else ()
-    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", *marine_rows, "cloud_top", "wind", "gust")
+    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":

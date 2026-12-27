@@ -37,6 +37,29 @@ class HourlyComparison(unittest.TestCase):
         self.assertEqual(a["Gió (km/h)"],36)
         self.assertEqual(b["Gió (m/s)"],10)
         self.assertEqual(lev_b["Gió (m/s)"],2)
+    def test_readable_names_and_height_display(self):
+        from cloud_display import readable_cloud_hint
+        self.assertEqual(readable_cloud_hint("Cu fra/St?",492),
+                         "Nghi mây Cu fra / St thấp (đáy rất thấp)")
+        self.assertEqual(readable_cloud_hint("Cu med/con? · As/Ac? · Ci/Cs/Cc?"),
+                         "Nghi mây Cu med / Cu con + Nghi mây As / Ac (tầng trung) + Nghi mây Ci / Cs / Cc (tầng cao)")
+        for code in ("Ci","Cc","Cs","Ac","As","Ns","Sc","St","Cu","Cb","Cu fra","Cu hum","Cu med","Cu con"):
+            text=readable_cloud_hint(code+"?")
+            self.assertIn("Nghi mây "+code,text)
+            self.assertNotIn("?",text)
+        self.assertEqual(readable_cloud_hint("Quang mây"),"Quang mây")
+        self.assertEqual(readable_cloud_hint("Mây chưa rõ tầng · Chưa rõ tầng mưa"),
+                         "Mây chưa rõ tầng + Chưa rõ tầng mưa")
+        r=replace(self.rows[0],estimated_cloud_base_ft=492,estimated_cloud_top_ft=8590,
+                  estimated_ceiling_ft=600,cloud_type_hint="Cu fra/St?")
+        values,levels=screen(r,cloud_unit="m")
+        self.assertEqual(values["Đáy mây (m)"],150)
+        self.assertEqual(values["Đỉnh mây (m)"],2618)
+        self.assertEqual(values["Dạng mây"],readable_cloud_hint(r.cloud_type_hint,492))
+        self.assertEqual(list(values),list(levels))
+        self.assertFalse(any("Trần" in k for k in values))
+        self.assertEqual(r.cloud_type_hint,"Cu fra/St?")
+        self.assertEqual(r.estimated_ceiling_ft,600)
     def test_no_data_and_cloud_top(self):
         values,levels=screen(None)
         self.assertTrue(all(v is None for v in values.values()))
@@ -58,3 +81,4 @@ class HourlyComparison(unittest.TestCase):
         self.assertTrue(all("Trần" not in f[0] for f in flags))
         self.assertEqual(len(basic_cloud_vis_windows([rows[0],rows[2]])),4)
 if __name__=="__main__":unittest.main()
+
