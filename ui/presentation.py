@@ -172,14 +172,14 @@ def _render_default_presentation_tabs() -> None:
 
     with tab2:
         st.markdown(
-            "**1. Chân mây và trần mây (V3.6):**\n\n"
-            "- Ước lượng LCL theo Bolton, H ≈ cp/g × (T − TLCL), với hệ số riêng từng điểm. Chỉ dùng LCL cho lớp mây thấp có liên hệ với khí bề mặt, không dùng cho mây trung/cao. Trần mây là kịch bản có điều kiện theo độ phủ/độ ẩm; không mặc định bằng chân. Không có số liệu thẳng đứng thì không tự tạo tầm nhìn thẳng đứng.\n\n"
+            "**1. Đáy mây (V3.6):**\n\n"
+            "- Ước lượng LCL theo Bolton, H ≈ cp/g × (T − TLCL), với hệ số riêng từng điểm. Chỉ dùng LCL cho lớp mây thấp có liên hệ với khí bề mặt, không dùng cho mây trung/cao.\n\n"
             "**2. Phương pháp tính độ cao Đỉnh mây:**\n\n"
             "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. Nếu chưa rõ ranh giới, hiển thị dải tầng DATA gốc thay vì số độ cao giả; dấu — nghĩa là chưa xác định.\n\n"
             "**3. Thuật toán hiệu chỉnh Tầm nhìn mượt:**\n\n"
             "- Dùng hàm chuyển tiếp mượt giữa ban ngày khô ráo và các điều kiện thuận lợi cho sương mù/mù ẩm (độ ẩm cao, điểm sương sát nhiệt độ), tránh bước nhảy đột ngột giữa các giờ.\n\n"
             "**4. Chỉ số mưa & nguy cơ dông:**\n\n"
-            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. Nhận dạng ứng viên 10 loại mây (Ci, Cc, Cs, Ac, As, Ns, Sc, St, Cu, Cb) và Cu fra/hum/med/con từ chân mây cuối cùng, độ dày lớp, nhiệt độ theo độ cao, độ ẩm, độ phát triển đối lưu và mưa. Dấu ? nghĩa là ứng viên chứ không phải hình thái quan trắc; không chọn nhóm chiếm ưu thế."
+            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. Nhận dạng ứng viên 10 loại mây (Ci, Cc, Cs, Ac, As, Ns, Sc, St, Cu, Cb) và Cu fra/hum/med/con từ đáy mây cuối cùng, độ dày lớp, nhiệt độ theo độ cao, độ ẩm, độ phát triển đối lưu và mưa. Tên \"Nghi mây\" chỉ dạng mây có khả năng xuất hiện, không phải hình thái quan trắc; không chọn nhóm chiếm ưu thế."
         )
 
     with tab3:
@@ -211,9 +211,9 @@ def _render_default_presentation_tabs() -> None:
     with tab5:
         st.markdown(
             "**1. Tích hợp dữ liệu đa tầng & chuẩn hóa thông số bay:**\n\n"
-            "- Quy đổi trực tiếp chân mây, đỉnh mây giữa **feet (ft)** và **mét (m)**, tầm nhìn sang **km**, gió giữa **km/h** và **m/s**.\n\n"
+            "- Quy đổi trực tiếp đáy mây, đỉnh mây giữa **feet (ft)** và **mét (m)**, tầm nhìn sang **km**, gió giữa **km/h** và **m/s**.\n\n"
             "**2. Cảnh báo trực quan & lọc nhóm thông số:**\n\n"
-            "- Phân tách rõ từng ngày trên bảng ngang, làm nổi bật ngưỡng tầm nhìn thấp, chân mây thấp, dạng mây/đối lưu và gió giật."
+            "- Phân tách rõ từng ngày trên bảng ngang, làm nổi bật ngưỡng tầm nhìn thấp, đáy mây thấp, dạng mây/đối lưu và gió giật."
         )
 
     with tab6:
