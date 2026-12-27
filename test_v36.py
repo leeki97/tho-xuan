@@ -46,6 +46,19 @@ class V36(unittest.TestCase):
         self.assertGreater(r.estimated_cloud_top_ft,30000)
         self.assertLess(g["marine_low_top_ft"],2500)
         self.assertLessEqual(r.estimated_cloud_base_ft,r.estimated_ceiling_ft)
+    def test_unresolved_low_boundary_does_not_drop_low_name(self):
+        d=bestprofile(fixture(cloud_cover=80,cloud_cover_low=20,cloud_cover_mid=0,
+            cloud_cover_high=50,temperature_2m=24,dew_point_2m=21,
+            relative_humidity_2m=76,relative_humidity_850hPa=80),
+            [50,55,0,0,0,0,0,0,0,0,0,50,60,0,0,0])
+        r=pred(d);di=r.physics_diagnostics
+        self.assertIsNone(di["cloud_v36_layers"][0]["base_ft"])
+        self.assertIsNone(di["cloud_v36_layers"][0]["genus"])
+        self.assertLess(r.estimated_cloud_base_ft,1000*FT)
+        self.assertTrue(di["cloud_genus_candidates"][0].startswith(("St","Sc","Cu")))
+        self.assertIn("Ci/Cs/Cc?",di["cloud_genus_candidates"])
+        self.assertGreater(di["cloud_v36_layers"][1]["base_ft"],6000*FT)
+        self.assertGreater(r.estimated_cloud_top_ft,6000*FT)
     def test_explicit_source_and_mismatch(self):
         d=supplement(fixture(cloud_cover=100,cloud_cover_low=80,cloud_cover_mid=0,cloud_cover_high=80),
                         [0,80,80,0,0,0,0,0,0,0,0,80,80,0,0,0])

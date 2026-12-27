@@ -8,7 +8,7 @@ from airport_physics import PROFILES,FOG,finite
 from physics_v33 import FT,PRESSURES
 from physics_v35 import classify,near,positive,band,rounded,lower_round,valid_height
 from physics_v34 import DRIZZLE,THUNDER,CONVECTIVE,FROZEN
-VERSION="dubaosanbay-physics-v3.6"
+VERSION="dubaosanbay-physics-v3.6.1"
 ECMWF=(1000,925,850,700,600,500,400,300,250,200,150,100)
 SUPPORTED={"gfs_global":PRESSURES,"ecmwf_ifs025":ECMWF}
 ANCHORS={"surface_pressure":"hPa","temperature_2m":"°C","dew_point_2m":"°C",
@@ -185,7 +185,7 @@ def apply(rows,records,site):
                 if ceiling is not None and ceiling<1500*FT:ceiling=max(base,min(ceiling,lcl+250*FT))
         profile=ctx.get("vertical_profile")
         ls,complete=geometry(profile,elev,lcl,rh) if profile and finite(elev) else ([],False)
-        used=False;labels=[];coverage=set();geometry_notes=[]
+        used=False;labels=[];coverage=set();named_coverage=set();geometry_notes=[]
         if profile and finite(elev) and r.cloud_cover>=5:
             # Compare layer support with the independent Best Match cloud areas.
             # NWP bands are MSL, but WMO morphology uses cloud-base geometry.
@@ -201,7 +201,9 @@ def apply(rows,records,site):
                 if not matched:continue
                 valid.append((l,matched));coverage|=matched
                 name=genres_layer(r,l,b,oldnames,ns,cb)
-                if name and name not in labels:labels.append(name)
+                if name:
+                    named_coverage |= matched
+                    if name not in labels:labels.append(name)
                 geometry_notes.append(dict(base_ft=rounded(b),top_ft=rounded(t),maxcover=l["maxcover"],genus=name,
                                            base_bracket_ft=l["base_range"],top_bracket_ft=l["top_range"]))
             if valid:
@@ -236,19 +238,31 @@ def apply(rows,records,site):
             if base<=350*FT and rh>=85 and r.relative_humidity_850hPa>=75 and r.cape<250:
                 if fallback and fallback[0].startswith(("Sc","St")):fallback[0]="St?" if lo>=60 else "St/Sc?"
             elif base>=900*FT and fallback and fallback[0]=="St?":fallback[0]="Sc/St?"
-        # Replace only bands covered by the explicit profile; retain other
-        # bands and previous-hour rain flags. Do not label a deep connected
-        # low-base deck as high cirrus merely because it reaches high level.
+        # Geometric coverage is not a classified layer. In particular the
+        # first cloudy pressure sample can have an unresolved bottom. Only a
+        # named cloud segment may replace the corresponding band candidate.
+        # A deep named layer can span several NWP bands without requiring
+        # separate high clouds simply because its top extends upwards.
+        def group(n):
+            if n.startswith(("St","Sc","Cu","Cb")):return 0
+            if n.startswith(("As","Ac","Ns")):return 1
+            if n.startswith(("Ci","Cs","Cc")):return 2
+            return 3
         if labels:
-            def group(n):
-                if n.startswith(("St","Sc","Cu","Cb")):return 0
-                if n.startswith(("As","Ac","Ns")):return 1
-                if n.startswith(("Ci","Cs","Cc")):return 2
-                return None
-            names=list(dict.fromkeys(labels+[n for n in fallback if group(n) not in coverage]))
+            names=list(dict.fromkeys(labels+[n for n in fallback if group(n) not in named_coverage]))
             if cb and not any("Cb?" in n for n in names):names.insert(0,"Cb?")
         else:names=fallback
         if not names:names=list(oldnames)
+        # A numeric low base is a separate estimate of the lowest cloud, not
+        # the base of an As/Ac/Ci/Cs/Cc cloud higher up. Guard against a
+        # missing low-layer name even if a higher named layer overlapped the
+        # NWP low-band boundary. Ns can extend down to a low base.
+        if base is not None and rounded(base) < 1000*FT and not any(
+                group(n)==0 or n.startswith("Ns") for n in names):
+            low_names=[n for n in fallback if group(n)==0] if L else []
+            names=low_names+names if low_names else ["Mây thấp chưa rõ dạng"]+names
+        # Present in physical low-to-high order, without ranking prevalence.
+        names=sorted(dict.fromkeys(names),key=lambda n:0 if n=="Mây thấp chưa rõ dạng" else group(n))
         r.cloud_type_hint=" · ".join(names)
         # Keep fog obscuration and conservative low scenario; never force a
         # numerical top from an unresolved highest cloud layer.

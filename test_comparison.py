@@ -53,8 +53,8 @@ class HourlyComparison(unittest.TestCase):
         r=replace(self.rows[0],estimated_cloud_base_ft=492,estimated_cloud_top_ft=8590,
                   estimated_ceiling_ft=600,cloud_type_hint="Cu fra/St?")
         values,levels=screen(r,cloud_unit="m")
-        self.assertEqual(values["Đáy mây (m)"],150)
-        self.assertEqual(values["Đỉnh mây (m)"],2618)
+        self.assertEqual(values["Đáy mây thấp nhất (m)"],150)
+        self.assertEqual(values["Đỉnh mây cao nhất (m)"],2618)
         self.assertEqual(values["Dạng mây"],readable_cloud_hint(r.cloud_type_hint,492))
         self.assertEqual(list(values),list(levels))
         self.assertFalse(any("Trần" in k for k in values))

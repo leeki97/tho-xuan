@@ -67,7 +67,7 @@ def exact_at(rows,target):
     return next((r for r in rows if parse_local_dt(r.forecast_time)==target),None)
 def screen(r,wind_unit="m/s",cloud_unit="ft"):
     """Return display values and matching per-field levels (no synthesized values)."""
-    labels=["Hiện tượng","Tầm nhìn (m)","Dạng mây",f"Đáy mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})",
+    labels=["Hiện tượng","Tầm nhìn (m)","Dạng mây",f"Đáy mây thấp nhất ({cloud_unit})",f"Đỉnh mây cao nhất ({cloud_unit})",
             f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)"]
     if r is None:return dict.fromkeys(labels),dict.fromkeys(labels,-1)
     w=r.wind_speed_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
