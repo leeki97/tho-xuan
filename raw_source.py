@@ -30,6 +30,18 @@ class RawRun:
     local: bool = False
     message: str = ""
 
+    @property
+    def core_captured_at(self):
+        """Profile-only revisions must not make core weather look fresher."""
+        try:
+            revision=self.inputs["cloud_profile_revision_v36"]
+            published=datetime.fromisoformat(revision["published_at"].replace("Z","+00:00"))
+            original=datetime.fromisoformat(revision["core_captured_at"].replace("Z","+00:00"))
+            if published.tzinfo and original.tzinfo and published==self.captured_at and self.cycle<=original<=published:
+                return original.astimezone(TZ)
+        except (KeyError,ValueError,TypeError,AttributeError):pass
+        return self.captured_at
+
 def station_key(code, site):
     return f"site-v1-{code}-{site['lat']}-{site['lon']}"
 
@@ -162,3 +174,4 @@ def fetch_latest_many(repo, names):
             errors.append(str(exc) if isinstance(exc,SourceError) else "Không kết nối được DATA gốc.")
     if errors and not out:raise SourceError(errors[0])
     return out
+
