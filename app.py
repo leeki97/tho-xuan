@@ -11,6 +11,19 @@ from site_profiles import display_name
 from expanded_sites import GROUPS
 from physics_v36 import VERSION
 from raw_source import RawRepository,SourceError
+try:
+    from raw_source import core_capture
+except ImportError:
+    # Streamlit can retain the previously imported helper module on hot reload.
+    def core_capture(run):
+        try:
+            marker=run.inputs["cloud_profile_revision_v36"]
+            published=datetime.fromisoformat(marker["published_at"].replace("Z","+00:00"))
+            original=datetime.fromisoformat(marker["core_captured_at"].replace("Z","+00:00"))
+            if published.tzinfo and original.tzinfo and published==run.captured_at and run.cycle<=original<=published:
+                return original.astimezone(run.captured_at.tzinfo)
+        except (KeyError,ValueError,TypeError,AttributeError):pass
+        return run.captured_at
 from batch_forecast import compute_batch
 from risk_summary import select_hours, low_scenario
 from comparison import forecast_slots, exact_at, screen
@@ -47,8 +60,8 @@ def fmt(v,unit="",digits=0):return "—" if v is None else f"{v:,.{digits}f}{uni
 def cloud(v,unit):return fmt(None if v is None else v*(.3048 if unit=="m" else 1),f" {unit}")
 def tm(dt):return dt.strftime("%H:%M %d/%m")
 def ts(r):return tm(parse_local_dt(r.forecast_time))
-def age(run,now):return max(0,(now-run.core_captured_at).total_seconds()/3600)
-def stamp(item):return tm(item.run.core_captured_at) if item.run else "—"
+def age(run,now):return max(0,(now-core_capture(run)).total_seconds()/3600)
+def stamp(item):return tm(core_capture(item.run)) if item.run else "—"
 def css(theme):
     fixed="" if theme=="Theo thiết bị" else (
         "--v3-bg:#101923;--v3-panel:#172635;--v3-fg:#eaf2fa;--v3-muted:#a5b9c7;--v3-line:#304557;" if theme=="Tối" else
@@ -215,7 +228,7 @@ if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
     st.info("Điểm dự báo địa lý trên Biển Đông; lưới NWP không phân giải quy mô đảo nhỏ, không phải METAR/TAF hay thông tin khai thác sân bay.")
 st.caption("Mây: phân loại theo chân, độ dày, độ ẩm và đối lưu; dấu ? là ứng viên loại mây; dải tầng là giới hạn khả dĩ, không phải độ cao đo được. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
 st.caption(f"Bản DATA cơ bản {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
-if run.core_captured_at!=run.captured_at:
+if core_capture(run)!=run.captured_at:
     st.caption(f"Phiên bổ sung hồ sơ mây {tm(run.captured_at)} · không thay đổi thời điểm thu DATA cơ bản")
 profile_rows=[r for r in rows if r.physics_diagnostics.get("cloud_v36_profile_available")]
 if profile_rows:
@@ -254,7 +267,7 @@ if nav=="Dự báo giờ":
     for r in daily:
         # Historical rows are marked; do not attach the current capture to old forecasts.
         historical=parse_local_dt(r.forecast_time)<now.replace(minute=0,second=0,microsecond=0)
-        export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),"core_captured":None if historical else run.core_captured_at.isoformat(),
+        export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),"core_captured":None if historical else core_capture(run).isoformat(),
             "cycle":(r.physics_diagnostics or {}).get("raw_cycle"),"historical_forecast":historical,
             "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
             "cloud_type":r.cloud_type_hint,"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_ft":(r.physics_diagnostics or {}).get("cloud_base_band_ft"),"cloud_ceiling_band_ft":(r.physics_diagnostics or {}).get("cloud_ceiling_band_ft"),"cloud_top_band_ft":(r.physics_diagnostics or {}).get("cloud_top_band_ft"),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_ceiling_band_note":(r.physics_diagnostics or {}).get("cloud_ceiling_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_ft":r.estimated_cloud_base_ft,"cloud_top_ft":r.estimated_cloud_top_ft,"marine_low_top_ft":(r.physics_diagnostics or {}).get("marine_low_top_ft"),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),
