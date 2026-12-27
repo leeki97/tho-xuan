@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DUBAOSANBAY V3.1: raw-only airport forecast dashboard."""
+"""DUBAOSANBAY V3.2: raw-only airport forecast dashboard."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
@@ -9,7 +9,7 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from physics_v31 import VERSION
+from physics_v32 import VERSION
 from raw_source import RawRepository,SourceError
 from batch_forecast import compute_batch
 from risk_summary import select_hours, low_scenario
@@ -21,7 +21,7 @@ from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
 
-st.set_page_config(page_title="DUBAOSANBAY V3.1 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
+st.set_page_config(page_title="DUBAOSANBAY V3.2 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
@@ -91,7 +91,7 @@ if st.session_state.get("v3_site") not in SITES:
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_c","cloud",cu,"ft"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
-st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.1</span></div>',unsafe_allow_html=True)
+st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.2</span></div>',unsafe_allow_html=True)
 a,b=st.columns([3,1])
 with a:
     code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
@@ -229,15 +229,16 @@ if nav=="Dự báo giờ":
     for r in daily:
         # Historical rows are marked; do not attach the current capture to old forecasts.
         historical=parse_local_dt(r.forecast_time)<now.replace(minute=0,second=0,microsecond=0)
-        export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),
+        export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),
             "cycle":(r.physics_diagnostics or {}).get("raw_cycle"),"historical_forecast":historical,
             "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
             "cloud_base_ft":r.estimated_cloud_base_ft,"cloud_top_ft":r.estimated_cloud_top_ft,
+            "ceiling_estimated_ft":r.estimated_ceiling_ft,"ceiling_low_deck_scenario_ft":(r.physics_diagnostics or {}).get("low_deck_ceiling_candidate_ft"),
             f"wind_{wind}":r.wind_speed_10m,f"gust_{wind}":r.wind_gusts_10m,"wind_deg":r.wind_direction_10m,"temperature_c":r.temperature_2m,
             "dewpoint_c":r.dew_point_2m,"rain_mm":r.precipitation,"rain_index":r.pop_calibrated,"thunder_index":r.thunder_probability})
     st.download_button("Tải CSV bảng đang xem",pd.DataFrame(export).to_csv(index=False).encode("utf-8-sig"),file_name=f"{code}-DUBAOSANBAY.csv",mime="text/csv")
 elif nav=="Biểu đồ":
-    st.caption("Đường đứt do thiếu dữ liệu. Chân mây và trần mây là hai ước lượng riêng, không phải số đo.")
+    st.caption("Tầm nhìn có dự báo chính và kịch bản thấp khi mô hình bất đồng. Chân mây, trần mây và kịch bản lớp thấp là ước lượng riêng, không phải số đo hay xác suất đã hiệu chuẩn. Đường bị ngắt nếu thiếu giờ.")
     # V2-style all days / per-day control, with V3 charts.
     days=sorted({r.forecast_time[:10] for r in converted})
     day=st.selectbox("Ngày biểu đồ",["Tất cả ngày"]+days,format_func=lambda d:d if d=="Tất cả ngày" else datetime.fromisoformat(d).strftime("%d/%m/%Y"),key="v3_chart_day")
@@ -251,3 +252,4 @@ elif nav=="Hình thế":
     outlook_html=syn.replace("\r\n","\n").replace("\n","<br>")
     st.markdown(f'<div class="summary-box">{outlook_html}</div>',unsafe_allow_html=True)
 st.caption("Dự báo nghiên cứu · không thay thế METAR/TAF chính thức hoặc quyết định an toàn bay.")
+

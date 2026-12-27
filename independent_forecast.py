@@ -5,7 +5,8 @@ from math import isfinite
 from meteorology import parse_forecasts, process_forecast_models, parse_local_dt
 from airport_physics import calculate, REVISION
 from physics_v3 import optics, winds, VERSION as V3_VERSION
-from physics_v31 import prepare, VERSION
+from physics_v31 import prepare as prepare_v31, VERSION as V31_VERSION
+from physics_v32 import prepare, VERSION
 from site_profiles import REGIMES
 # Old parser uses convenient defaults; prevent them from manufacturing a
 # forecast: all core fields must be present, finite, in-range and in units.
@@ -98,6 +99,8 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
         rows=calculate(rows,records,site,cycle=cycle)
     elif version == V3_VERSION:
         rows=winds(optics(rows,records,site,cycle=cycle),site)
+    elif version == V31_VERSION:
+        rows=prepare_v31(rows,records,site,cycle=cycle)
     elif version == VERSION:
         rows=prepare(rows,records,site,cycle=cycle)
     else:
@@ -110,8 +113,8 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
     rows=[]
     for group in groups:
         rows.extend(process_forecast_models(group,airport_cfg=site,preserve_visibility=True,
-             preserve_wind=version in (V3_VERSION,VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,VERSION) else None,
-             enhanced_local=version==VERSION))
+             preserve_wind=version in (V3_VERSION,V31_VERSION,VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,VERSION) else None,
+             enhanced_local=version in (V31_VERSION,VERSION)))
     for row,(sources,members,context) in zip(rows,records,strict=True):
         row.temp_source=("DUBAOSANBAY · lớp biên" if row.physics_diagnostics.get("temperature_delta_c",0) else "DATA gốc · "+sources["temperature_2m"])
         row.wind_source="DUBAOSANBAY · "+sources["wind_speed_10m"]
@@ -121,4 +124,5 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
         row.physics_diagnostics["field_sources"]=sources
     return rows,{"raw_hours":len(data["hourly"]["time"])+skipped,"valid_hours":len(rows),
                  "skipped_hours":skipped,"fallback_fields":fills}
+
 

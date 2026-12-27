@@ -37,7 +37,7 @@ def phenomenon(r):
     if w in (95,96,99):return ("Dông" if w==95 else "Dông, mưa đá theo NWP",3)
     if w in (56,57,66,67):return ("Giáng thủy đóng băng theo NWP",3)
     if th>=2:return ("Nguy cơ dông",th)
-    modern=(r.physics_diagnostics or {}).get("version")=="dubaosanbay-physics-v3.1"
+    modern=(r.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2")
     fog=_fog_or_mist_code(r) if modern else None
     if w in (45,48):
         if modern and fog!="FG":
@@ -71,6 +71,11 @@ def screen(r,wind_unit="m/s",cloud_unit="ft"):
     wf=3.6 if wind_unit=="km/h" else 1; cf=.3048 if cloud_unit=="m" else 1
     base=r.estimated_cloud_base_ft;top=r.estimated_cloud_top_ft
     p,p_level=phenomenon(r)
+    low=(r.physics_diagnostics or {}).get("visibility_low_scenario_m")
+    llevel=visibility_level(low)
+    if llevel>=2 and llevel>visibility_level(r.visibility_m):
+        p+=" · Kịch bản <1 km" if llevel==3 else " · Kịch bản <3 km"
+        p_level=max(p_level,llevel)
     rain=rain_amount(r)
     values=[p,round(r.visibility_m) if finite(r.visibility_m) else None,
             round(base*cf) if finite(base) else None,round(top*cf) if finite(top) else None,
@@ -98,3 +103,4 @@ def basic_cloud_vis_windows(rows):
                 active[flag]=[dt,dt]
     out.extend((flag,*ts) for flag,ts in active.items())
     return sorted(out,key=lambda x:(x[1],x[0]))
+

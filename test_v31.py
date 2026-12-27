@@ -2,7 +2,10 @@
 import unittest,math,copy
 from dataclasses import replace
 from airports import AIRPORT_DATABASE
-from independent_forecast import calculate_independent,V3_VERSION,VERSION
+from independent_forecast import calculate_independent as _calculate,V3_VERSION,V31_VERSION as VERSION
+def calculate_independent(*a,**kw):
+    kw.setdefault("version",VERSION)
+    return _calculate(*a,**kw)
 from physics_v31 import saturation_pressure
 from comparison import phenomenon
 from meteorology import _fog_or_mist_code
@@ -83,3 +86,4 @@ class V31(unittest.TestCase):
             self.assertEqual([r.visibility_m for r in rows],[r.visibility_m for r in prior])
 
 if __name__=="__main__":unittest.main()
+

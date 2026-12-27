@@ -34,7 +34,8 @@ def charts(rows,wind_unit,cloud_unit):
             [(1,"1 km"),(3,"3 km")]),
         fig("Chân mây và trần mây",cloud_unit,[
             ("Chân mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
-            ("Trần mây (ước lượng)",lambda r:scale(r.estimated_ceiling_ft,cc),"#e7a640","dash")]),
+            ("Trần mây (ước lượng)",lambda r:scale(r.estimated_ceiling_ft,cc),"#e7a640","dash"),
+            ("Kịch bản trần lớp thấp",lambda r:scale(d(r,"low_deck_ceiling_candidate_ft"),cc),"#c971a9","dot")],[(500*cc,"500 ft"),(1000*cc,"1.000 ft")]),
         fig("Gió 10 m",wind_unit,[
             ("NWP gốc",lambda r:scale(d(r,"wind_raw_kmh"),wc),"#8e9aaa","dot"),
             ("Hiệu chỉnh",lambda r:r.wind_speed_10m,"#26a5c9","solid"),
@@ -47,3 +48,4 @@ def charts(rows,wind_unit,cloud_unit):
             ("Mưa",lambda r:r.pop_calibrated,"#26a5c9","solid"),
             ("Dông",lambda r:r.thunder_probability,"#e7a640","solid")])
     ]
+

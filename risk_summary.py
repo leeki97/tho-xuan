@@ -20,8 +20,8 @@ def risks(r):
     out=[]
     if v is not None and v<1000: out.append("Tầm nhìn <1.000 m")
     elif v is not None and v<3000: out.append("Tầm nhìn <3.000 m")
-    if low is not None and low<3000 and (v is None or v>=3000): out.append("Kịch bản thấp <3.000 m")
-    elif low is not None and low<1000 and v is not None and v>=1000: out.append("Kịch bản thấp <1.000 m")
+    if low is not None and low<1000 and (v is None or v>=1000): out.append("Kịch bản thấp <1.000 m")
+    elif low is not None and low<3000 and (v is None or v>=3000): out.append("Kịch bản thấp <3.000 m")
     if c is not None and c<500: out.append("Trần mây <500 ft")
     elif c is not None and c<1000: out.append("Trần mây <1.000 ft")
     elif cl is not None and cl<1000: out.append("Kịch bản trần <1.000 ft")
@@ -53,3 +53,4 @@ def summarize(rows):
     return dict(vis=min(v,default=None),low=min(vs,default=None),ceiling=min(c,default=None),
         ceiling_low=min(cl,default=None),known_ceiling=len(c),windows=flags,
         rank=3 if severe else 2 if risk else 1 if watch else 0)
+
