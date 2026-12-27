@@ -1,7 +1,7 @@
 """V3.5 synthetic consistency tests, not observations."""
 import unittest,copy
 from airports import AIRPORT_DATABASE
-from independent_forecast import calculate_independent,V34_VERSION,VERSION
+from independent_forecast import calculate_independent,V34_VERSION,V35_VERSION as VERSION
 from test_v32 import raw
 from physics_v33 import PRESSURES
 from physics_v35 import GENERA,CU_SPECIES
@@ -120,7 +120,7 @@ class Classification(unittest.TestCase):
     def test_synoptic_contains_groups_not_legacy_fallback(self):
         p=fixture(cloud_cover_low=80,cloud_cover_mid=70,cloud_cover_high=70,weather_code=61,
             precipitation=.5,rain=.5,relative_humidity_700hPa=85)
-        rows,_=calculate_independent(p,S["VVTX"])
+        rows,_=calculate_independent(p,S["VVTX"],version=VERSION)
         s=_summarize_weather_slice(rows,19.9)
         self.assertIn("Ns?",s["cloud_hints"])
 
