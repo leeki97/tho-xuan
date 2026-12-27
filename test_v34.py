@@ -49,7 +49,7 @@ class CloudRain(unittest.TestCase):
             self.assertIn("St/Sc",r.cloud_type_hint)
             self.assertLessEqual(r.estimated_cloud_base_ft,r.estimated_ceiling_ft)
             self.assertLessEqual(r.estimated_ceiling_ft,r.estimated_cloud_top_ft)
-            self.assertNotIn("Trần mây (ft)",screen(r)[0]);self.assertIn("Đáy mây (ft)",screen(r)[0]);self.assertIn("Đỉnh mây (ft)",screen(r)[0])
+            self.assertNotIn("Trần mây (ft)",screen(r)[0]);self.assertIn("Đáy mây thấp nhất (ft)",screen(r)[0]);self.assertIn("Đỉnh mây cao nhất (ft)",screen(r)[0])
     def test_complete_and_gapped_raw_profile(self):
         d=raw(cloud_cover=100,cloud_cover_low=80,cloud_cover_mid=0,cloud_cover_high=80)
         b=d["best_match"];b["elevation"]=0
