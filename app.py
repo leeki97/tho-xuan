@@ -75,7 +75,7 @@ url=setting("SANBAY_RAW_SUPABASE_URL") or setting("SUPABASE_URL")
 private_key=setting("SANBAY_RAW_SUPABASE_SECRET_KEY")
 key=private_key or setting("SANBAY_RAW_SUPABASE_READ_KEY") or setting("SUPABASE_PUBLISHABLE_KEY")
 @st.cache_resource(ttl=300,max_entries=3,show_spinner=False)
-def get_batch(url,private,_key,slot):
+def get_batch(url,private,_key,slot,formula_version):
     now=datetime.now(TZ)
     try:
         repo=RawRepository(url,_key,private=private) if _key and (private or not _key.startswith("sb_secret_")) else None
@@ -111,13 +111,19 @@ h=240; persist("h","240"); unit="ms" if wind=="m/s" else "kmh"
 if st.session_state.get("v3_nav") not in NAV:st.session_state["v3_nav"]=NAV[0]
 nav=st.radio("Trang",NAV,horizontal=True,key="v3_nav",label_visibility="collapsed")
 with st.spinner("Đọc DATA gốc và tính độc lập các địa điểm…"):
-    batch=get_batch(url,bool(private_key),key,slot(now))
+    batch=get_batch(url,bool(private_key),key,slot(now),VERSION)
+    if any(x.rows and (x.rows[0].physics_diagnostics or {}).get("version")!=VERSION for x in batch.values()):
+        get_batch.clear()
+        batch=get_batch(url,bool(private_key),key,slot(now),VERSION)
+    if any(x.rows and (x.rows[0].physics_diagnostics or {}).get("version")!=VERSION for x in batch.values()):
+        st.error("Bộ tính chưa nạp đúng phiên bản. Không hiển thị kết quả phiên bản cũ.")
+        st.stop()
 def signature(batch):
-    return tuple((k,x.run.body_hash if x.run else None,x.run.captured_at if x.run else None,x.run.local if x.run else None) for k,x in batch.items())
+    return tuple((k,x.run.body_hash if x.run else None,x.run.captured_at if x.run else None,x.run.local if x.run else None, (x.rows[0].physics_diagnostics or {}).get("version") if x.rows else None) for k,x in batch.items())
 @st.fragment(run_every="5m")
 def refresh(shown,shown_hour):
     current=datetime.now(TZ)
-    updated=get_batch(url,bool(private_key),key,slot(current))
+    updated=get_batch(url,bool(private_key),key,slot(current),VERSION)
     if signature(updated)!=shown or current.replace(minute=0,second=0,microsecond=0)!=shown_hour:st.rerun()
     st.caption(f"Kiểm tra DATA lúc {current:%H:%M} · tự kiểm tra mỗi 5 phút khi mở trang")
 refresh(signature(batch),now.replace(minute=0,second=0,microsecond=0))
