@@ -172,14 +172,14 @@ def _render_default_presentation_tabs() -> None:
 
     with tab2:
         st.markdown(
-            "**1. Chân mây và trần mây (V3.4):**\n\n"
+            "**1. Chân mây và trần mây (V3.5):**\n\n"
             "- Ước lượng LCL gần 122(T−Td) m, với hệ số riêng từng điểm và tín hiệu tầng thấp. Trần mây là kịch bản có điều kiện theo độ phủ/độ ẩm; không mặc định bằng chân. Không có số liệu thẳng đứng thì không tự tạo tầm nhìn thẳng đứng.\n\n"
             "**2. Phương pháp tính độ cao Đỉnh mây:**\n\n"
-            "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. Dấu — nghĩa là chưa xác định.\n\n"
+            "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. Nếu chưa rõ ranh giới, hiển thị dải tầng DATA gốc thay vì số độ cao giả; dấu — nghĩa là chưa xác định.\n\n"
             "**3. Thuật toán hiệu chỉnh Tầm nhìn mượt:**\n\n"
             "- Dùng hàm chuyển tiếp mượt giữa ban ngày khô ráo và các điều kiện thuận lợi cho sương mù/mù ẩm (độ ẩm cao, điểm sương sát nhiệt độ), tránh bước nhảy đột ngột giữa các giờ.\n\n"
             "**4. Chỉ số mưa & nguy cơ dông:**\n\n"
-            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. Liệt kê ngắn gọn các nhóm mây có tín hiệu; không chọn nhóm chiếm ưu thế."
+            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. Nhận dạng ứng viên 10 loại mây (Ci, Cc, Cs, Ac, As, Ns, Sc, St, Cu, Cb) và Cu fra/hum/med/con từ tín hiệu nhiều tầng, ổn định, độ ẩm, độ phát triển đối lưu và mưa. Dấu ? nghĩa là ứng viên chứ không phải hình thái quan trắc; không chọn nhóm chiếm ưu thế."
         )
 
     with tab3:
@@ -192,14 +192,20 @@ def _render_default_presentation_tabs() -> None:
 
     with tab4:
         st.markdown(
-            "**1. Phân loại 10 loại mây cơ bản (theo độ cao & cấu trúc):**\n\n"
-            "- **Mây cao:** **Ci** (Ti, $H \approx 8000\text{ m}$, sợi trắng mịn/tóc), **Cc** (Ti tích, $H \approx 7000\text{ m}$, hạt nếp nhăn bề ngang biểu kiến $< 10^\circ$, không bóng), **Cs** (Ti tằng, $H > 6000\text{ m}$, màn sợi/nhẵn lì, dễ tạo quầng).\n"
-            "- **Mây trung ($2500\text{–}6000\text{ m}$):** **Ac** (Cao tích, khối tròn cuộn trắng xám có bóng, bề ngang biểu kiến $1^\circ\text{–}50^\circ$), **As** (Cao tằng, màn xám/xanh nhạt, nhìn mặt trời như qua kính mờ, không có quầng).\n"
-            "- **Mây thấp / Mưa:** **Ns** (Vũ tằng, $H < 2500\text{ m}$, màn xám tối dày gây mưa và thời tiết phức tạp), **Sc** (Tằng tích, $1200\text{–}2500\text{ m}$, khối tròn cuộn có phần tối, bề ngang biểu kiến $> 5^\circ$, không dạng tơ sợi trừ *virga*), **St** (Tằng, $50\text{–}300\text{ m}$, lớp trắng xám chân đồng nhất, hay gây mưa phùn, không có quầng).\n"
-            "- **Mây đối lưu:** **Cu** (Tích, chân $300\text{–}700\text{ m}$, đỉnh $< 4000\text{ m}$, gồm **Cufra** chân thấp $200\text{–}500\text{ m}$/có thể $< 100\text{ m}$ xấu khi hạ cánh, **Cuhum**, **Cumed**, **Cu con** đối lưu mạnh nguy hiểm cho HĐB/ATB) và **Cb** (Vũ tích, đáy $500\text{–}1000\text{ m}$, đỉnh $10\text{–}12\text{ km}$ hoặc cao hơn, nhiễu loạn mạnh, dòng thăng/giáng $\ge 30\text{ m/s}$, chớp, mưa rào/dông/mưa đá, đóng băng ở nhiệt độ âm).\n\n"
-            "**2. Cách xử trí của phi công đối với Mây Cb:**\n\n"
-            "- *Khi gặp Cb:* Vòng tránh cách xa **$> 10\text{ km}$**; nếu không vòng tránh được ở độ cao quy định thì vượt lên trên cách đỉnh mây **$\ge 1\text{ km}$**; trường hợp bất đắc dĩ trên địa hình bằng phẳng/đồi núi thấp ban ngày có thể bay bằng mắt dưới mây nhưng giữ cách mặt đất và cách đáy mây **$\ge 200\text{ m}$**.\n"
-            "- *Khi vô tình bay vào Cb:* Tắt thiết bị vô tuyến và ăng-ten chìa ngoài; bật đèn buồng lái, sưởi máy đo áp suất và chống đóng băng; bay cao hơn hoặc thấp hơn đường đẳng nhiệt $0^\circ\text{C}$ để giảm nguy cơ chớp đánh; tránh vùng nhiều chớp và tiếng nổ lách tách/ồn tăng trong tai nghe; giảm tốc độ về giới hạn an toàn và tuân thủ chỉ dẫn kỹ thuật bay vào dông."
+            "**10 loại mây và 4 dạng Cu — nhận dạng theo WMO**\n\n"
+            "- **Mây cao:** Ci (Ti, dạng sợi); Cc (Ti tích, phần tử nhỏ); Cs (Ti tầng, màn mỏng). "
+            "Tầng cao thường 6–18 km ở vùng nhiệt đới.\n"
+            "- **Mây trung:** Ac (Cao tích, các cụm/phần tử); As (Cao tầng, màn mây); Ns (Vũ tầng, lớp dày thường có mưa liên tục). "
+            "Tầng trung thường 2–8 km; As và Ns có thể kéo dài sang tầng khác.\n"
+            "- **Mây thấp:** Sc (Tầng tích), St (Tầng), Cu (Tích), Cb (Vũ tích). Chân thường từ mặt đất đến 2 km; "
+            "Cu/Cb có thể phát triển cao qua nhiều tầng.\n"
+            "- **Cu fra:** Cumulus fractus, rách mảnh; **Cu hum:** humilis, phát triển đứng ít; "
+            "**Cu med:** mediocris, phát triển đứng vừa phải; **Cu con:** congestus, phát triển đứng mạnh, có thể sinh mưa rào.\n\n"
+            "Các độ cao trên là dải khí hậu khái quát, không phải độ cao tính cứng. "
+            "Dấu ? trên bảng giờ là ứng viên từ NWP; không thay thế quan sát hình thái. "
+            "Mây Cb liên quan dông và nguy cơ nghiêm trọng; thông tin ứng dụng chỉ dùng nghiên cứu, không làm nguồn duy nhất cho quyết định bay. "
+            "Tham khảo tài liệu khí tượng hàng không và quy trình khai thác được phê duyệt.\n\n"
+            "[WMO International Cloud Atlas](https://cloudatlas.wmo.int/en/some-useful-concepts-levels.html)"
         )
 
     with tab5:
@@ -212,8 +218,8 @@ def _render_default_presentation_tabs() -> None:
 
     with tab6:
         st.markdown(
-            "**1. Hỗ trợ theo dõi & lập kế hoạch bay:**\n\n"
-            "- Cung cấp cái nhìn tổng quan và chi tiết từng giờ cho 23 sân bay/khu vực bay trên cả nước.\n\n"
+            "**1. Hỗ trợ nghiên cứu và theo dõi thời tiết:**\n\n"
+            "- Cung cấp cái nhìn tổng quan và chi tiết từng giờ cho 45 sân bay/điểm dự báo trên cả nước.\n\n"
             "**2. Khả năng mở rộng:**\n\n"
             "- Có thể đối chiếu thêm với METAR/SYNOP và radar thời tiết thực tế để hiệu chỉnh sai số hệ thống theo từng trạm."
         )

@@ -1,7 +1,7 @@
 """Cloud–rain consistency; synthetic inputs are not validation observations."""
 import unittest
 from airports import AIRPORT_DATABASE
-from independent_forecast import calculate_independent,V33_VERSION,VERSION
+from independent_forecast import calculate_independent,V33_VERSION,V34_VERSION as VERSION
 from test_v32 import raw
 from physics_v33 import PRESSURES
 from comparison import screen
@@ -72,4 +72,11 @@ class CloudRain(unittest.TestCase):
         r=predict(raw(cloud_cover_low=100,cloud_cover=100,weather_code=95,cape=1800))
         self.assertIn("Cb?",r.cloud_type_hint)
         self.assertIsNone(r.estimated_cloud_top_ft)
+def load_tests(loader,standard_tests,pattern):
+    # The deployed CI invokes test_v34 explicitly. Include V3.5 there while
+    # avoiding duplicate collection under unittest discovery.
+    if pattern is None:
+        standard_tests.addTests(loader.loadTestsFromName("test_v35"))
+    return standard_tests
+
 if __name__=="__main__":unittest.main()

@@ -257,7 +257,7 @@ def _fog_or_mist_code(fc: HourlyForecast, lat: float | None = None) -> str | Non
         return None
 
     spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
-    if (fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4"):
+    if (fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4","dubaosanbay-physics-v3.5"):
         if fc.visibility_m is None or fc.visibility_m>5000:
             return None
         if spread<=1.6 and fc.relative_humidity_2m>=88:
@@ -348,7 +348,7 @@ def detect_drizzle_condition(
         and wind_kmh <= 28.0
     )
     diag=_get_field(fc,"physics_diagnostics",None) or {}
-    if diag.get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4"):
+    if diag.get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4","dubaosanbay-physics-v3.5"):
         sector=diag.get("local_moist_sector")
         if sector is None:
             moist_onshore_wind=False
@@ -1144,7 +1144,12 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
 
     modern=any((fc.physics_diagnostics or {}).get("cloud_physics_v34") for fc in slice_forecasts)
     top_clouds: List[str] = []
-    if modern:
+    if any((fc.physics_diagnostics or {}).get("cloud_physics_v35") for fc in slice_forecasts):
+        # Group the exact V3.5 candidate labels; no rank by area coverage.
+        top_clouds=list(dict.fromkeys(part for hint in cloud_hints for part in hint.split(" · ")
+                            if part.endswith("?") or part=="Mây chưa rõ tầng"))
+        if not top_clouds and any(h=="Quang mây" for h in cloud_hints):top_clouds=["Quang mây"]
+    elif modern:
         # List each distinct detected group, not the three first combinations.
         # Omitting a timing note here does not remove it from the hourly table.
         groups=("Mây thấp","St/Sc","Cu/Sc","As/Ac","Mây trung","Ci/Cs/Cc","Mây cao","Cb?","Mây chưa rõ tầng")
