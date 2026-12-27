@@ -9,7 +9,7 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from physics_v35 import VERSION
+from physics_v36 import VERSION
 from raw_source import RawRepository,SourceError
 from batch_forecast import compute_batch
 from risk_summary import select_hours, low_scenario

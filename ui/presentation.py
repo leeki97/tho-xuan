@@ -161,8 +161,8 @@ def _render_default_presentation_tabs() -> None:
         st.markdown(
             "**1. Hệ thống Mô hình Số trị Toàn cầu (NWPs):**\n\n"
             "- Sử dụng API mô hình số trị độ phân giải cao **Open-Meteo**, kết hợp dữ liệu từ các trung tâm dự báo hàng đầu thế giới: **ECMWF** (Châu Âu), **GFS** (Mỹ) và **ICON** (Đức).\n"
-            "- Đọc DATA gốc 10 ngày, từng giờ: trường bề mặt, 850/700 hPa và hồ sơ độ phủ mây–độ cao địa thế vị tại 16 mực áp suất khi có. Không đọc sản phẩm SANBAY.\n\n"
-            "**2. Danh mục 21 biến khí tượng chuyên sâu được khai thác:**\n"
+            "- Đọc DATA gốc 10 ngày, từng giờ: trường bề mặt, 850/700 hPa và hồ sơ độ phủ mây, cao độ địa thế vị, nhiệt độ và độ ẩm tại tối đa 16 mực áp suất khi có. Không đọc sản phẩm SANBAY.\n\n"
+            "**2. Các biến bề mặt và hồ sơ áp suất được khai thác:**\n"
             "- *Nhiệt độ & Điểm sương:* Nhiệt độ không khí ở độ cao 2 mét (`temperature_2m`), nhiệt độ điểm sương (`dew_point_2m`).\n"
             "- *Hệ thống mây:* Lượng mây tổng cộng (`cloud_cover`), lượng mây tầng thấp, mây tầng trung và mây tầng cao.\n"
             "- *Động lực học & Đối lưu:* Năng lượng đối lưu khả dụng (`cape`), vận tốc chuyển động thẳng đứng tại mực 700hPa (`vertical_velocity_700hPa`).\n"
@@ -173,13 +173,13 @@ def _render_default_presentation_tabs() -> None:
     with tab2:
         st.markdown(
             "**1. Chân mây và trần mây (V3.6):**\n\n"
-            "- Ước lượng LCL gần 122(T−Td) m, với hệ số riêng từng điểm và tín hiệu tầng thấp. Trần mây là kịch bản có điều kiện theo độ phủ/độ ẩm; không mặc định bằng chân. Không có số liệu thẳng đứng thì không tự tạo tầm nhìn thẳng đứng.\n\n"
+            "- Ước lượng LCL theo Bolton, H ≈ cp/g × (T − TLCL), với hệ số riêng từng điểm. Chỉ dùng LCL cho lớp mây thấp có liên hệ với khí bề mặt, không dùng cho mây trung/cao. Trần mây là kịch bản có điều kiện theo độ phủ/độ ẩm; không mặc định bằng chân. Không có số liệu thẳng đứng thì không tự tạo tầm nhìn thẳng đứng.\n\n"
             "**2. Phương pháp tính độ cao Đỉnh mây:**\n\n"
             "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. Nếu chưa rõ ranh giới, hiển thị dải tầng DATA gốc thay vì số độ cao giả; dấu — nghĩa là chưa xác định.\n\n"
             "**3. Thuật toán hiệu chỉnh Tầm nhìn mượt:**\n\n"
             "- Dùng hàm chuyển tiếp mượt giữa ban ngày khô ráo và các điều kiện thuận lợi cho sương mù/mù ẩm (độ ẩm cao, điểm sương sát nhiệt độ), tránh bước nhảy đột ngột giữa các giờ.\n\n"
             "**4. Chỉ số mưa & nguy cơ dông:**\n\n"
-            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. Nhận dạng ứng viên 10 loại mây (Ci, Cc, Cs, Ac, As, Ns, Sc, St, Cu, Cb) và Cu fra/hum/med/con từ tín hiệu nhiều tầng, ổn định, độ ẩm, độ phát triển đối lưu và mưa. Dấu ? nghĩa là ứng viên chứ không phải hình thái quan trắc; không chọn nhóm chiếm ưu thế."
+            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. Nhận dạng ứng viên 10 loại mây (Ci, Cc, Cs, Ac, As, Ns, Sc, St, Cu, Cb) và Cu fra/hum/med/con từ chân mây cuối cùng, độ dày lớp, nhiệt độ theo độ cao, độ ẩm, độ phát triển đối lưu và mưa. Dấu ? nghĩa là ứng viên chứ không phải hình thái quan trắc; không chọn nhóm chiếm ưu thế."
         )
 
     with tab3:
@@ -192,7 +192,7 @@ def _render_default_presentation_tabs() -> None:
 
     with tab4:
         st.markdown(
-            "**10 loại mây và 4 dạng Cu — nhận dạng theo WMO**\n\n"
+            "**10 loại mây và 4 dạng Cu — ứng viên theo WMO**\n\n"
             "- **Mây cao:** Ci (Ti, dạng sợi); Cc (Ti tích, phần tử nhỏ); Cs (Ti tầng, màn mỏng). "
             "Tầng cao thường 6–18 km ở vùng nhiệt đới.\n"
             "- **Mây trung:** Ac (Cao tích, các cụm/phần tử); As (Cao tầng, màn mây); Ns (Vũ tầng, lớp dày thường có mưa liên tục). "
