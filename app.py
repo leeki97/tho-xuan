@@ -43,9 +43,8 @@ SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
 COUNT=len(SITES)
 def label(code):return display_name(*SITES[code])
-def selected_label(code):
-    info=SITES[code][1].get("kind","")
-    return label(code)+(f" · {info}" if info and info!="Dân dụng" else "")
+def selected_label(code):return label(code)
+def comparison_label(code):return label(code).split(" · ",1)[0]
 def saved_comparison():
     value=st.query_params.get("compare","all")
     if value=="all":return "Tất cả",[]
@@ -220,7 +219,7 @@ def render_precomputed(snapshot,selected_codes,target,zone,fil,sort,wind,cloud_u
         note=tm(captured) if captured else "Chưa có DATA gốc"
         if packed is None and captured:note="Thiếu giờ · "+note
         if captured and (current-captured).total_seconds()>12*3600:note+=" · Bản cũ"
-        table.append((selected_label(c),note,values,levels))
+        table.append((comparison_label(c),note,values,levels))
     if sort=="Mức theo dõi":table.sort(key=lambda t:max(t[3].values()),reverse=True)
     st.subheader(f"So sánh tại {tm(target)}")
     st.caption(f"{available}/{len(table)} điểm hiển thị có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
@@ -262,7 +261,7 @@ def render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit):
         elif row is None:
             note=("Thiếu giờ · "+note) if x and x.run else ("Lỗi đọc DATA" if c in failed else "Chưa có DATA gốc")
         elif x.run.local or age(x.run,current)>12:note+=" · Bản cũ"
-        table.append((selected_label(c),note,values,levels))
+        table.append((comparison_label(c),note,values,levels))
     if sort=="Mức theo dõi":table.sort(key=lambda t:max(t[3].values()),reverse=True)
     st.subheader(f"So sánh tại {tm(target)}")
     st.caption(f"{available}/{len(table)} điểm hiển thị có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
