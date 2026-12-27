@@ -257,7 +257,7 @@ def _fog_or_mist_code(fc: HourlyForecast, lat: float | None = None) -> str | Non
         return None
 
     spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
-    if (fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2"):
+    if (fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3"):
         if fc.visibility_m is None or fc.visibility_m>5000:
             return None
         if spread<=1.6 and fc.relative_humidity_2m>=88:
@@ -348,7 +348,7 @@ def detect_drizzle_condition(
         and wind_kmh <= 28.0
     )
     diag=_get_field(fc,"physics_diagnostics",None) or {}
-    if diag.get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2"):
+    if diag.get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3"):
         sector=diag.get("local_moist_sector")
         if sector is None:
             moist_onshore_wind=False

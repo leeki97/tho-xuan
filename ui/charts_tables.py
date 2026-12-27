@@ -227,7 +227,7 @@ def filter_forecasts_by_day_24h(
 def get_weather_icon(fc: HourlyForecast) -> str:
     if fc.weather_code in (95,96,99) or fc.thunder_probability >= 45:
         return "⛈️"
-    if fc.weather_code in (45,48) or ((fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2") and fc.visibility_m is not None and fc.visibility_m<=5000 and fc.relative_humidity_2m>=88 and fc.temperature_2m-fc.dew_point_2m<=1.6):
+    if fc.weather_code in (45,48) or ((fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3") and fc.visibility_m is not None and fc.visibility_m<=5000 and fc.relative_humidity_2m>=88 and fc.temperature_2m-fc.dew_point_2m<=1.6):
         return "🌫️"
     if fc.weather_code in (51,53,55,56,57) or fc.drizzle_risk:
         return "🌦️"
@@ -404,6 +404,7 @@ def render_rp5_horizontal_table(
         "dew": ("Điểm sương", "°C"),
         "cloud_base": ("Chân mây", unit_label_pair),
         "cloud_top": ("Đỉnh mây", unit_label_pair),
+        "marine_ceiling": ("Trần mây (ước lượng)", unit_label_pair),
         "wind": ("Gió duy trì", wind_unit),
         "gust": ("Gió giật", wind_unit),
         "rh": ("Độ ẩm 2 m", "%"),
@@ -452,12 +453,18 @@ def render_rp5_horizontal_table(
             base_main = f"{convert_cloud_ft(base_ft, 'm'):.0f} m"
             base_sub = f"{base_ft:.0f} ft"
 
+        diag=fc.physics_diagnostics or {}
         if top_ft is None:
             top_main, top_sub = "—", "—"
-        elif cloud_unit == "ft":
+            if diag.get("marine_upper_cloud") or diag.get("marine_convective"):
+                top_sub=html.escape(diag.get("marine_cloud_top_note","Chưa rõ đỉnh"))
+        low_top=_cloud_ft_or_none(diag.get("marine_low_top_ft"))
+        if low_top is not None and top_ft is None:
+            top_main=f"Lớp thấp ~{convert_cloud_ft(low_top,cloud_unit):.0f} {cloud_unit}"
+        if top_ft is not None and cloud_unit == "ft":
             top_main = f"{top_ft:.0f} ft"
             top_sub = f"{int(round(top_ft * 0.3048))} m"
-        else:
+        elif top_ft is not None:
             top_main = f"{convert_cloud_ft(top_ft, 'm'):.0f} m"
             top_sub = f"{top_ft:.0f} ft"
 
@@ -497,6 +504,10 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}">'
             f'<div>{base_main}</div><div class="rp5-unit">{base_sub}</div></td>'
         )
+        cei=_cloud_ft_or_none(fc.estimated_ceiling_ft)
+        cei_text="—" if cei is None else f"{convert_cloud_ft(cei,cloud_unit):.0f} {cloud_unit}"
+        rows_by_key["marine_ceiling"].append(
+            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(cei)}" title="{html.escape(fc.ceiling_note)}">{cei_text}</td>')
         rows_by_key["cloud_top"].append(
             f'<td class="{cell_cls}" style="background:#f8fafc;color:#0f172a;">'
             f'<div>{top_main}</div><div class="rp5-unit">{top_sub}</div></td>'
@@ -536,7 +547,8 @@ def render_rp5_horizontal_table(
         rows_by_key["vis_low"].append(f'<td class="{cell_cls}" style="background:{get_vis_bg(low_km)}">{low_text}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
-    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")
+    marine_rows=("marine_ceiling",) if any((r.physics_diagnostics or {}).get("marine_physics") for r in display_forecasts) else ()
+    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", *marine_rows, "cloud_top", "wind", "gust")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":

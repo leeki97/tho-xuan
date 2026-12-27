@@ -1,7 +1,8 @@
 """V3.2 regression / physical invariants; no external data or observations."""
 import unittest,copy
 from airports import AIRPORT_DATABASE
-from independent_forecast import calculate_independent,V31_VERSION,VERSION
+from independent_forecast import calculate_independent as _calculate,V31_VERSION,V32_VERSION as VERSION
+def calculate_independent(*args,version=VERSION,**kwargs):return _calculate(*args,version=version,**kwargs)
 from test_raw_independence import base_raw,SITE
 from comparison import screen
 from risk_summary import risks
