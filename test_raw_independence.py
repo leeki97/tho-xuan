@@ -98,7 +98,7 @@ if __name__=="__main__":unittest.main()
 
 class ProfileRevisionTest(unittest.TestCase):
     def test_core_age_is_not_renewed_when_profile_is_published(self):
-        from raw_source import RawRun,TZ
+        from raw_source import RawRun,TZ,core_capture
         from datetime import datetime,timedelta
         now=datetime.now(TZ)
         prior=now-timedelta(hours=4)
@@ -107,6 +107,10 @@ class ProfileRevisionTest(unittest.TestCase):
         raw={"best_match":{},"cloud_profile_revision_v36":mark}
         run=RawRun(raw,now,cycle,"hash")
         self.assertEqual(run.core_captured_at,prior)
+        # Simulate an in-memory Streamlit cache from the previous class.
+        from types import SimpleNamespace
+        cached=SimpleNamespace(inputs=raw,captured_at=now,cycle=cycle)
+        self.assertEqual(core_capture(cached),prior)
         # A subsequent core refresh can carry old metadata; ignore the stale marker.
         refreshed=RawRun(raw,now+timedelta(minutes=5),cycle,"new")
         self.assertEqual(refreshed.core_captured_at,refreshed.captured_at)

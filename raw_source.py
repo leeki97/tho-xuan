@@ -32,15 +32,18 @@ class RawRun:
 
     @property
     def core_captured_at(self):
-        """Profile-only revisions must not make core weather look fresher."""
-        try:
-            revision=self.inputs["cloud_profile_revision_v36"]
-            published=datetime.fromisoformat(revision["published_at"].replace("Z","+00:00"))
-            original=datetime.fromisoformat(revision["core_captured_at"].replace("Z","+00:00"))
-            if published.tzinfo and original.tzinfo and published==self.captured_at and self.cycle<=original<=published:
-                return original.astimezone(TZ)
-        except (KeyError,ValueError,TypeError,AttributeError):pass
-        return self.captured_at
+        return core_capture(self)
+
+def core_capture(run):
+    """Compatible with RawRun objects cached before the new field existed."""
+    try:
+        revision=run.inputs["cloud_profile_revision_v36"]
+        published=datetime.fromisoformat(revision["published_at"].replace("Z","+00:00"))
+        original=datetime.fromisoformat(revision["core_captured_at"].replace("Z","+00:00"))
+        if published.tzinfo and original.tzinfo and published==run.captured_at and run.cycle<=original<=published:
+            return original.astimezone(TZ)
+    except (KeyError,ValueError,TypeError,AttributeError):pass
+    return run.captured_at
 
 def station_key(code, site):
     return f"site-v1-{code}-{site['lat']}-{site['lon']}"
