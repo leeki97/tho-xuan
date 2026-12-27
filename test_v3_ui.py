@@ -38,7 +38,7 @@ class DashboardSmoke(unittest.TestCase):
         batch={s["code"]:StationForecast(n,s,error="No fixture data") for n,s in AIRPORT_DATABASE.items()}
         name=next(n for n,s in AIRPORT_DATABASE.items() if s["code"]=="VVTX")
         batch["VVTX"]=StationForecast(name,SITE,run,tuple(forecast),qc)
-        with patch("batch_forecast.compute_batch",return_value=batch),patch("history_store.init_history_db"),patch("history_store.save_forecast_snapshots_once_per_hour"):
+        with patch("forecast_snapshot.read_remote",return_value=None),patch("batch_forecast.compute_batch",return_value=batch),patch("history_store.init_history_db"),patch("history_store.save_forecast_snapshots_once_per_hour"):
             app=AppTest.from_file(str(Path(__file__).with_name("app.py")),default_timeout=30)
             app.query_params["h"]="48"
             app.query_params["fav"]="VVTX,VVNB"
@@ -84,7 +84,7 @@ class DashboardSmoke(unittest.TestCase):
         rows,qc=calculate_independent(raw,site,cycle=run.cycle)
         batch={s["code"]:StationForecast(n,s,error="No fixture data") for n,s in AIRPORT_DATABASE.items()}
         batch["X-PHULAM"]=StationForecast(name,site,run,tuple(rows),qc)
-        with patch("batch_forecast.compute_batch",return_value=batch),patch("history_store.init_history_db"),patch("history_store.save_forecast_snapshots_once_per_hour"):
+        with patch("forecast_snapshot.read_remote",return_value=None),patch("batch_forecast.compute_batch",return_value=batch),patch("history_store.init_history_db"),patch("history_store.save_forecast_snapshots_once_per_hour"):
             app=AppTest.from_file(str(Path(__file__).with_name("app.py")),default_timeout=30)
             app.query_params["site"]="X-PHULAM"
             app.run()

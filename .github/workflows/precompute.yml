@@ -1,0 +1,52 @@
+name: Precompute DUBAOSANBAY forecast
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '**.py'
+      - '.github/workflows/precompute.yml'
+      - 'requirements.txt'
+permissions:
+  contents: write
+concurrency:
+  group: tho-xuan-precompute
+  cancel-in-progress: false
+jobs:
+  calculate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SANBAY_RAW_SUPABASE_URL: 'https://qzkgvarclyihfphbfamo.supabase.co'
+      # Supabase publishable key: read-only public latest mirror; not a secret.
+      SANBAY_RAW_SUPABASE_READ_KEY: ${{ secrets.SANBAY_RAW_SUPABASE_READ_KEY || 'sb_publishable_pb_ElyTFzX-ESzDxSCe-2Q_z5LxNPfC' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v test_forecast_snapshot
+      - uses: actions/checkout@v4
+        with:
+          ref: forecast-cache
+          path: .forecast-cache
+      - name: Check new raw revisions and calculate independently
+        run: python forecast_precompute.py --file .forecast-cache/snapshot.json.gz
+      - name: Publish only changed forecast cache
+        shell: bash
+        run: |
+          git -C .forecast-cache add snapshot.json.gz
+          if git -C .forecast-cache diff --cached --quiet; then
+            echo "No new forecast revisions"
+            exit 0
+          fi
+          git -C .forecast-cache config user.name 'github-actions[bot]'
+          git -C .forecast-cache config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C .forecast-cache commit -m "Refresh independent 45-point forecast cache"
+          git -C .forecast-cache push origin HEAD:forecast-cache

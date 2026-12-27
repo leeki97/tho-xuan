@@ -65,3 +65,7 @@ viên và dải khi thiếu. Giữ các công thức tầm nhìn, gió và mưa 
 
 ## V3.7 Cloud Morphology (45 điểm)
 [Xem công thức, kiểm chứng và giới hạn](PHYSICS_V37_VALIDATION.md). Nhận dạng theo vùng độ cao điển hình của tài liệu người dùng và WMO, bề dày, độ phủ, nhiệt ẩm, đối lưu và mưa. Bảo toàn hình học V3.6.1; chẩn đoán từng lớp và giữ khoảng chưa xác định thay vì gán số giả.
+
+## Tính sẵn độc lập khi không mở web
+
+`.github/workflows/precompute.yml` kiểm tra bản DATA mới mỗi 15 phút và khi cập nhật mã. Worker chỉ đọc mirror NWP gốc bằng khóa publishable; tính riêng V3.7 cho điểm thay đổi, lưu bảng so sánh gọn theo giờ (cả 45 điểm, hai đơn vị gió/mây) tại nhánh `forecast-cache`. Đây là dữ liệu dự báo nghiên cứu đã hiển thị công khai trên web, không phải raw archive hay khóa bí mật. Không ghi Supabase và không dùng dự báo SANBAY. Web ưu tiên bản tính sẵn khớp phiên bản/công thức, kiểm tra lại mỗi 5 phút; nếu thiếu bản hợp lệ thì dùng cơ chế tính nền hiện có. GitHub Actions có thể chạy muộn so với lịch, không cam kết thời gian tuyệt đối. Các tab xem riêng vẫn tính theo yêu cầu; lịch sử cục bộ không tạo khi web đóng.

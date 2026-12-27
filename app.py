@@ -28,6 +28,7 @@ except ImportError:
 from batch_forecast import compute_batch
 from risk_summary import select_hours, low_scenario
 from comparison import forecast_slots, exact_at, screen
+from forecast_snapshot import read_remote, decode_row, exact_packed
 from cloud_display import readable_cloud_hint
 from ui.comparison_table import render_table, color_legend
 from meteorology import convert_forecast_wind,parse_local_dt,generate_synoptic_outlook,wind_deg_to_dir
@@ -188,7 +189,49 @@ def monitor_network(shown):
         st.rerun()
     st.caption("Tự kiểm tra DATA 5 phút/lần.")
 
+@st.cache_resource(ttl=300,max_entries=2,show_spinner=False)
+def get_precomputed(window,formula_version):
+    return read_remote()
+
+@st.fragment(run_every="5m")
+def monitor_precomputed(shown,shown_hour):
+    current=datetime.now(TZ)
+    latest=get_precomputed(slot(current),VERSION)
+    version=latest.get("generated_at") if latest else None
+    if version!=shown or current.replace(minute=0,second=0,microsecond=0)!=shown_hour:st.rerun()
+
+def render_precomputed(snapshot,selected_codes,target,zone,fil,sort,wind,cloud_unit):
+    current=datetime.now(TZ)
+    sites=snapshot["sites"]
+    valid=sum(bool(x.get("hours")) for x in sites.values())
+    generated=datetime.fromisoformat(snapshot["generated_at"]).astimezone(TZ)
+    st.caption(f"DATA · {valid}/{COUNT} điểm có bản tính sẵn · tính nền {tm(generated)} · tự kiểm tra mỗi 5 phút")
+    monitor_precomputed(snapshot["generated_at"],current.replace(minute=0,second=0,microsecond=0))
+    table=[];available=0
+    for c in selected_codes:
+        if zone!="Tất cả" and SITES[c][1]["group"]!=zone:continue
+        x=sites[c]
+        packed=exact_packed(x,target)
+        values,levels=decode_row(packed,wind,cloud_unit)
+        if fil=="Có tín hiệu theo dõi" and max(levels.values())<1:continue
+        if fil=="Thiếu dữ liệu" and packed is not None:continue
+        if packed is not None:available+=1
+        captured=datetime.fromisoformat(x["core_captured"]).astimezone(TZ) if x.get("core_captured") else None
+        note=tm(captured) if captured else "Chưa có DATA gốc"
+        if packed is None and captured:note="Thiếu giờ · "+note
+        if captured and (current-captured).total_seconds()>12*3600:note+=" · Bản cũ"
+        table.append((selected_label(c),note,values,levels))
+    if sort=="Mức theo dõi":table.sort(key=lambda t:max(t[3].values()),reverse=True)
+    st.subheader(f"So sánh tại {tm(target)}")
+    st.caption(f"{available}/{len(table)} điểm hiển thị có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
+    if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
+    else:st.info("Không có sân bay phù hợp bộ lọc.")
+
 def render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit):
+    snapshot=get_precomputed(slot(datetime.now(TZ)),VERSION)
+    if snapshot is not None:
+        render_precomputed(snapshot,selected_codes,target,zone,fil,sort,wind,cloud_unit)
+        return
     current=datetime.now(TZ)
     futures=network_job(url,bool(private_key),key,slot(current),VERSION)
     completed,pending,failed=network_snapshot(futures)
