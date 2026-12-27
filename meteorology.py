@@ -257,7 +257,7 @@ def _fog_or_mist_code(fc: HourlyForecast, lat: float | None = None) -> str | Non
         return None
 
     spread = dewpoint_spread(fc.temperature_2m, fc.dew_point_2m)
-    if (fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3"):
+    if (fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4"):
         if fc.visibility_m is None or fc.visibility_m>5000:
             return None
         if spread<=1.6 and fc.relative_humidity_2m>=88:
@@ -348,7 +348,7 @@ def detect_drizzle_condition(
         and wind_kmh <= 28.0
     )
     diag=_get_field(fc,"physics_diagnostics",None) or {}
-    if diag.get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3"):
+    if diag.get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4"):
         sector=diag.get("local_moist_sector")
         if sector is None:
             moist_onshore_wind=False
@@ -1118,7 +1118,7 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
         is_dz = _is_drizzle_hit(fc, lat)
 
         if fc.cloud_type_hint:
-            cloud_hints.append(_strip_st_when_dry(fc.cloud_type_hint, has_rain))
+            cloud_hints.append(fc.cloud_type_hint if (fc.physics_diagnostics or {}).get("cloud_physics_v34") else _strip_st_when_dry(fc.cloud_type_hint, has_rain))
         if fc.convection_alert and fc.convection_alert != "Ít đối lưu":
             conv_alerts.append(f"{dt.strftime('%d/%m %H:%M')} ({fc.convection_alert})")
 

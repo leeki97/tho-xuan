@@ -1,4 +1,4 @@
-# DUBAOSANBAY Physics V3.3 — dự báo khí tượng sân bay
+# DUBAOSANBAY Physics V3.4 — dự báo khí tượng sân bay
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
@@ -15,14 +15,14 @@ Mở [web chính](https://dubaosanbay.streamlit.app/).
 ## Chạy và kiểm thử
 ```bash
 pip install -r requirements.txt
-python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_v32 test_comparison test_v3_ui
+python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_v32 test_v33 test_v34 test_comparison test_v3_ui
 streamlit run app.py
 ```
 
 App tự kiểm tra DATA mỗi 5 phút khi có phiên mở; không phải worker lưu dự báo 24/7.
 Đây là dự báo nghiên cứu, không thay thế METAR/TAF chính thức hay quyết định an toàn bay.
 
-Giao diện mặc định cố định 240 giờ (chỉ hiện dữ liệu thực có). Bảng so sánh không nội suy giờ thiếu. Chỉ biểu đồ mây còn đường trần mây ước lượng; bảng giờ hiển thị chân/đỉnh mây. Màu là ngưỡng sàng lọc nghiên cứu, không phải tiêu chuẩn khai thác.
+Giao diện mặc định cố định 240 giờ (chỉ hiện dữ liệu thực có). Bảng so sánh không nội suy giờ thiếu. Bảng giờ, biểu đồ và so sánh thống nhất chân/trần/đỉnh mây ước lượng. Màu là ngưỡng sàng lọc nghiên cứu, không phải tiêu chuẩn khai thác.
 
 
 ## Mở rộng danh mục
@@ -47,3 +47,6 @@ giữ V3.2. Tách đỉnh lớp thấp và đỉnh cao nhất, không suy độ 
 tỷ lệ phủ. Nhận hồ sơ mây/độ cao 16 mực áp suất trong DATA gốc nếu có; nếu
 thiếu, hiển thị tín hiệu mây trung/cao và kịch bản lớp thấp, không tự tạo độ
 cao giả. Không cần METAR, không đọc sản phẩm SANBAY.
+
+## V3.4 Cloud–Rain (45 điểm)
+[Xem công thức, replay và giới hạn](PHYSICS_V34_VALIDATION.md). Mọi tầng có tín hiệu được liệt kê ngắn gọn, không gán loại mây chiếm ưu thế. Giữ lượng mưa DATA nguyên gốc, phân biệt thời điểm mây với lượng mưa tích lũy giờ liền trước; tách chỉ số mưa khỏi loại mây cao. Cả 45 điểm nhận hồ sơ mây theo mực áp suất nếu có.

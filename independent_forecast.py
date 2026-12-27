@@ -7,7 +7,8 @@ from airport_physics import calculate, REVISION
 from physics_v3 import optics, winds, VERSION as V3_VERSION
 from physics_v31 import prepare as prepare_v31, VERSION as V31_VERSION
 from physics_v32 import prepare, VERSION as V32_VERSION
-from physics_v33 import apply as apply_v33, VERSION, PRESSURES
+from physics_v33 import apply as apply_v33, VERSION as V33_VERSION, PRESSURES
+from physics_v34 import apply as apply_v34, VERSION
 from site_profiles import REGIMES
 # Old parser uses convenient defaults; prevent them from manufacturing a
 # forecast: all core fields must be present, finite, in-range and in units.
@@ -113,7 +114,7 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
         rows=winds(optics(rows,records,site,cycle=cycle),site)
     elif version == V31_VERSION:
         rows=prepare_v31(rows,records,site,cycle=cycle)
-    elif version in (V32_VERSION,VERSION):
+    elif version in (V32_VERSION,V33_VERSION,VERSION):
         rows=prepare(rows,records,site,cycle=cycle)
     else:
         raise ValueError("Phiên bản vật lý không hỗ trợ")
@@ -125,9 +126,10 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
     rows=[]
     for group in groups:
         rows.extend(process_forecast_models(group,airport_cfg=site,preserve_visibility=True,
-             preserve_wind=version in (V3_VERSION,V31_VERSION,V32_VERSION,VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,V32_VERSION,VERSION) else None,
-             enhanced_local=version in (V31_VERSION,V32_VERSION,VERSION)))
-    if version==VERSION:rows=apply_v33(rows,records,site)
+             preserve_wind=version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,VERSION) else None,
+             enhanced_local=version in (V31_VERSION,V32_VERSION,V33_VERSION,VERSION)))
+    if version in (V33_VERSION,VERSION):rows=apply_v33(rows,records,site)
+    if version==VERSION:rows=apply_v34(rows,records,site)
     for row,(sources,members,context) in zip(rows,records,strict=True):
         row.temp_source=("DUBAOSANBAY · lớp biên" if row.physics_diagnostics.get("temperature_delta_c",0) else "DATA gốc · "+sources["temperature_2m"])
         row.wind_source="DUBAOSANBAY · "+sources["wind_speed_10m"]

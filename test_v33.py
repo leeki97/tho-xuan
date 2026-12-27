@@ -2,7 +2,7 @@
 import unittest
 from dataclasses import asdict
 from airports import AIRPORT_DATABASE
-from independent_forecast import calculate_independent,V32_VERSION,VERSION
+from independent_forecast import calculate_independent,V32_VERSION,V33_VERSION as VERSION
 from physics_v33 import marine,PRESSURES,profile_layers
 from test_v32 import raw
 from comparison import screen
