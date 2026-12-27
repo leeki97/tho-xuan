@@ -5,7 +5,7 @@ All level thresholds operate on canonical units (m, ft, m/s, mm/h, °C).
 from datetime import timedelta
 from math import isfinite
 from meteorology import parse_local_dt, _fog_or_mist_code
-from cloud_display import band_note, readable_cloud_hint
+from cloud_display import band_note, readable_cloud_hint, sky_class
 
 COLORS={
     -1:("#edf0f4","#526376","Chưa xác định / không phân mức"),
@@ -53,7 +53,7 @@ def phenomenon(r):
     if th==1:return ("Theo dõi dông",1)
     if (r.physics_diagnostics or {}).get("cloud_physics_v34") and r.pop_calibrated>=60:return ("Khả năng mưa",1)
     if w in (0,1,2,3):
-        return ({0:"Quang mây",1:"Ít mây",2:"Mây rải rác",3:"Nhiều mây"}[w],0)
+        return ({0:"Quang mây",1:"Ít mây",2:"Mây rải rác",3:"Nhiều mây"}[sky_class(r)],0)
     return ("Hiện tượng chưa xác định",-1)
 def cloud_top_level(r):
     """A high top alone is not a hazard; mark only corroborated convection."""
@@ -67,7 +67,7 @@ def exact_at(rows,target):
     return next((r for r in rows if parse_local_dt(r.forecast_time)==target),None)
 def screen(r,wind_unit="m/s",cloud_unit="ft"):
     """Return display values and matching per-field levels (no synthesized values)."""
-    labels=["Hiện tượng","Tầm nhìn (m)","Dạng mây",f"Đáy mây thấp nhất ({cloud_unit})",f"Đỉnh mây cao nhất ({cloud_unit})",
+    labels=["Hiện tượng","Tầm nhìn (m)","Dạng mây",f"Chân mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})",
             f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)"]
     if r is None:return dict.fromkeys(labels),dict.fromkeys(labels,-1)
     w=r.wind_speed_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
@@ -89,8 +89,10 @@ def screen(r,wind_unit="m/s",cloud_unit="ft"):
         p+=" · Kịch bản <1 km" if llevel==3 else " · Kịch bản <3 km"
         p_level=max(p_level,llevel)
     rain=rain_amount(r)
+    cloud_name=readable_cloud_hint(r.cloud_type_hint, base)
+    if cloud_name=="Quang mây" and sky_class(r)>0:cloud_name="Mây chưa rõ dạng"
     values=[p,round(r.visibility_m) if finite(r.visibility_m) else None,
-            readable_cloud_hint(r.cloud_type_hint, base), round(base*cf) if finite(base) else band_note(diag,"base",cloud_unit),top_value,
+            cloud_name, round(base*cf) if finite(base) else band_note(diag,"base",cloud_unit),top_value,
             round(w*wf,1),round(g*wf,1),round(r.thunder_probability,1),round(rain,1),round(r.temperature_2m,1)]
     levels=[p_level,visibility_level(r.visibility_m),-1,base_level(base),cloud_top_level(r),wind_level(w),
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]

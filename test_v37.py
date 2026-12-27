@@ -4,7 +4,7 @@ from dataclasses import replace, asdict
 from test_v35 import fixture,S
 from test_v36 import bestprofile
 from independent_forecast import calculate_independent,VERSION,V36_VERSION
-from physics_v37 import label_layer,group
+from physics_v37 import label_layer,group,reconcile_high_top
 from physics_v33 import FT
 
 def pred(d,code="VVTX",version=VERSION):
@@ -65,6 +65,24 @@ class V37(unittest.TestCase):
         self.assertIsNone(r.estimated_cloud_base_ft)
         self.assertIn("chưa rõ tầng",r.cloud_type_hint.lower())
         self.assertTrue(all(group(n)!=0 for n in r.physics_diagnostics["cloud_genus_candidates"]))
+    def test_high_top_requires_matching_layer(self):
+        r=pred(fixture(cloud_cover_low=80,cloud_cover_mid=0,cloud_cover_high=0))
+        r.estimated_cloud_base_ft=1000;r.estimated_ceiling_ft=1200;r.estimated_cloud_top_ft=45000
+        r.physics_diagnostics={}
+        ref=(3000*FT,8000*FT)
+        notes=[{"source":"Hồ sơ DATA","band":[0],"top_ft":5000,"genus":"Sc?"}]
+        reconcile_high_top(r,notes,(True,False,False),ref,True,["Sc?"])
+        self.assertEqual(r.estimated_cloud_top_ft,5000)
+        self.assertEqual(r.physics_diagnostics["cloud_v37_rejected_top_ft"],45000)
+        r.estimated_cloud_top_ft=45000;r.physics_diagnostics={}
+        reconcile_high_top(r,notes,(True,False,True),ref,True,["Sc?","Ci?"])
+        self.assertIsNone(r.estimated_cloud_top_ft)
+        self.assertIsNone(r.physics_diagnostics["cloud_top_band_ft"][1])
+        r.estimated_cloud_top_ft=45000;r.physics_diagnostics={}
+        high=notes+[{"source":"Hồ sơ DATA","band":[2],"top_ft":45000,"genus":"Ci?"}]
+        reconcile_high_top(r,high,(True,False,True),ref,True,["Sc?","Ci?"])
+        self.assertEqual(r.estimated_cloud_top_ft,45000)
+        self.assertEqual(r.physics_diagnostics["cloud_v37_top_qc"],"high_supported")
     def test_45_numeric_forecast_invariance(self):
         d=fixture(cloud_cover_low=80,cloud_cover_mid=60,cloud_cover_high=70,
                 cape=550,vertical_velocity_700hPa=.07,weather_code=81,showers=.5,precipitation=.5)
@@ -72,6 +90,7 @@ class V37(unittest.TestCase):
             a,b=[pred(d,code,v) for v in (V36_VERSION,VERSION)]
             aa,bb=asdict(a),asdict(b)
             for k in aa:
+                if k=="estimated_cloud_top_ft" and b.physics_diagnostics.get("cloud_v37_top_qc")=="high_unconfirmed":continue
                 if k not in ("cloud_type_hint","physics_diagnostics","confidence_note","mos_values"):
                     self.assertEqual(aa[k],bb[k],(code,k))
             self.assertEqual(b.physics_diagnostics["version"],VERSION)

@@ -35,12 +35,12 @@ def charts(rows,wind_unit,cloud_unit):
             ("Hiệu chỉnh",lambda r:scale(r.visibility_m,.001),"#26a5c9","solid"),
             ("Kịch bản thấp",lambda r:scale(low_scenario(r),.001),"#e7a640","dash")],
             [(1,"1 km"),(3,"3 km")]),
-        fig("Đáy mây thấp nhất",cloud_unit,[
-            ("Đáy mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
+        fig("Chân mây",cloud_unit,[
+            ("Chân mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
             ("Dải đáy · dưới",lambda r:bound(r,"cloud_base_band_ft",0),"#8e9aaa","dot"),
             ("Dải đáy · trên",lambda r:bound(r,"cloud_base_band_ft",1),"#8e9aaa","dot")],
             [(500*cc,"500 ft"),(1000*cc,"1.000 ft")]),
-        fig("Đỉnh mây cao nhất",cloud_unit,[
+        fig("Đỉnh mây",cloud_unit,[
             ("Đỉnh cao nhất",lambda r:scale(r.estimated_cloud_top_ft,cc),"#26a5c9","solid"),
             ("Đỉnh lớp thấp (nếu có)",lambda r:scale(d(r,"marine_low_top_ft"),cc),"#e7a640","dash"),
             ("Dải đỉnh · dưới",lambda r:bound(r,"cloud_top_band_ft",0),"#8e9aaa","dot"),

@@ -55,8 +55,8 @@ class HourlyComparison(unittest.TestCase):
         r=replace(self.rows[0],estimated_cloud_base_ft=492,estimated_cloud_top_ft=8590,
                   estimated_ceiling_ft=600,cloud_type_hint="Cu fra/St?")
         values,levels=screen(r,cloud_unit="m")
-        self.assertEqual(values["Đáy mây thấp nhất (m)"],150)
-        self.assertEqual(values["Đỉnh mây cao nhất (m)"],2618)
+        self.assertEqual(values["Chân mây (m)"],150)
+        self.assertEqual(values["Đỉnh mây (m)"],2618)
         self.assertEqual(values["Dạng mây"],readable_cloud_hint(r.cloud_type_hint,492))
         self.assertEqual(list(values),list(levels))
         self.assertFalse(any("Trần" in k for k in values))
@@ -69,6 +69,19 @@ class HourlyComparison(unittest.TestCase):
         r=replace(self.rows[0],estimated_cloud_top_ft=35000,thunder_probability=0,weather_code=0)
         self.assertEqual(cloud_top_level(r),-1)
         self.assertEqual(cloud_top_level(replace(r,weather_code=95)),3)
+    def test_sky_and_cloud_agreement(self):
+        row=replace(self.rows[0],weather_code=0,cloud_type_hint="St?",cloud_cover=25,
+                    cloud_cover_low=25,cloud_cover_mid=0,cloud_cover_high=0,
+                    rain=0,precipitation=0,showers=0,drizzle_risk=False,
+                    thunder_probability=0,pop_calibrated=0)
+        self.assertEqual(phenomenon(row),("Ít mây",0))
+        self.assertEqual(screen(row)[0]["Dạng mây"],"Mây St")
+        high=replace(row,cloud_cover=80,cloud_cover_low=0,cloud_cover_high=80,cloud_type_hint="Cs/Ci?")
+        self.assertEqual(phenomenon(high),("Nhiều mây",0))
+        clear=replace(row,cloud_cover=0,cloud_cover_low=0,cloud_type_hint="Quang mây",
+                      estimated_cloud_base_ft=None,estimated_cloud_top_ft=None)
+        self.assertEqual(phenomenon(clear),("Quang mây",0))
+        self.assertEqual(phenomenon(replace(row,weather_code=51)),("Mưa phùn",max(1,visibility_level(row.visibility_m))))
     def test_drizzle_and_thunder(self):
         r=replace(self.rows[0],weather_code=51,visibility_m=10000,thunder_probability=0,precipitation=.1,rain=.1,showers=0)
         self.assertEqual(phenomenon(r),("Mưa phùn",1))

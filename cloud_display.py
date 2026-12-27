@@ -43,6 +43,25 @@ def readable_cloud_hint(hint, base_ft=None):
     return " + ".join(("Mây "+name if known else name) for name,known in groups)
 
 
+def sky_class(row):
+    """Consistent dry-sky class from model cover and cloud evidence.
+    WMO 0–3 stays a lower bound; never replace rain/fog/thunder here.
+    """
+    from math import isfinite
+    def numeric(v):return isinstance(v,(int,float)) and isfinite(v) and v>=0
+    cover=max((v for v in (row.cloud_cover,row.cloud_cover_low,row.cloud_cover_mid,row.cloud_cover_high) if numeric(v)),default=0)
+    hint=str(row.cloud_type_hint or "")
+    named=False
+    for part in hint.split(" · "):
+        codes=[c.strip() for c in part.strip().removesuffix("?").split("/")]
+        codes=["Cu "+c if c in ("fra","hum","med","con") else c for c in codes]
+        if all(c in _NAMES for c in codes) or part.startswith(("Mây thấp","Mây sâu","Mây cao")):
+            named=True;break
+    geometry=any(numeric(v) for v in (row.estimated_cloud_base_ft,row.estimated_cloud_top_ft))
+    amount=3 if cover>=75 else 2 if cover>=35 else 1 if cover>=5 or named or geometry else 0
+    return max(amount,row.weather_code if row.weather_code in (0,1,2,3) else 0)
+
+
 def cloud_layer_detail(d, unit="m"):
     """Readable per-layer geometry from V3.7 diagnostics; not a new height
     estimate. Omit unknown genus, report unavailable boundaries explicitly."""

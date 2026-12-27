@@ -3,16 +3,16 @@
 The user's 10-cloud guide supplies *typical* heights, not hard bounds.
 WMO tropical levels overlap; Ns/Cb/Cu can extend through several levels.
 NWP pressure samples are not optical imagery: labels remain candidates.
-Geometry and the non-cloud outputs of V3.6.1 are deliberately preserved.
+Non-cloud outputs of V3.6.1 are preserved. High cloud tops require matching profile evidence.
 """
 from math import isfinite
 from airport_physics import PROFILES
 from physics_v33 import FT
 from physics_v34 import CONVECTIVE, DRIZZLE, THUNDER
-from physics_v35 import classify, near, positive, rounded
+from physics_v35 import classify, near, positive, rounded, band
 from physics_v36 import geometry, lcl_m
 
-VERSION="dubaosanbay-physics-v3.7.1"
+VERSION="dubaosanbay-physics-v3.7.2"
 LOW=("St","Sc","Cu","Cb")
 MID=("As","Ac","Ns")
 HIGH=("Ci","Cs","Cc")
@@ -158,9 +158,73 @@ def note(f,n,b,t,source,l=None,band=None):
         lapse_c_km=round(f["lapse"],2) if f and f["lapse"] is not None else None,
         source=source,band=band)
 
+def reconcile_high_top(r,notes,flags,ref,complete,labels):
+    """Reject a high numerical boundary when it came from an unmatched layer.
+    A low cloud genus alone cannot justify a high top. Keep a genuinely high
+    layer or vertically deep convection backed by the same sampled layer.
+    """
+    top=r.estimated_cloud_top_ft
+    if not valid(top) or top<ref[1]:return
+    d=r.physics_diagnostics
+    L,M,H=flags
+    resolved=[n for n in notes if n.get("source")=="Hồ sơ DATA" and n.get("band")]
+    def deep_confirmed(n):
+        genus=n.get("genus") or ""
+        return ((genus.startswith("Cb") and r.weather_code in THUNDER) or
+                (genus.startswith(("Cu con","Cu med/con")) and r.weather_code not in DRIZZLE
+                 and (r.showers>=.2 or r.weather_code in CONVECTIVE) and r.cape>=450))
+    support=[n for n in resolved if valid(n.get("top_ft")) and abs(n["top_ft"]-top)<=100
+             and (2 in n["band"] or deep_confirmed(n))]
+    if support:
+        d["cloud_v37_top_qc"]="high_supported"
+        # A continuous deep layer can be real but its genus unresolved.
+        # Do not imply the top belongs to St/Sc or invent a separate Ci layer.
+        if not any(n.startswith(("Ci","Cs","Cc","Cu","Cb","Ns","As")) for n in labels):
+            for n in support:
+                original=n.get("genus")
+                if original and group(original)==0:
+                    revised="Mây sâu chưa rõ dạng?"
+                    n["genus"]=revised
+                    labels[:]=[revised if x==original else x for x in labels]
+                elif "Mây cao chưa rõ dạng?" not in labels:
+                    labels.append("Mây cao chưa rõ dạng?")
+        return
+
+    # V3.6 could take max(top) over every geometry segment, including those
+    # not matched to the supported model cloud bands. Keep the original for QC.
+    d["cloud_v37_rejected_top_ft"]=top
+    d["cloud_v37_top_qc"]="high_unconfirmed"
+    replacement=None
+    expected={i for i,flag in enumerate(flags) if flag}
+    covered={i for n in resolved for i in n["band"]}
+    limit=ref[1] if M else ref[0]
+    if not H and complete and expected and expected<=covered and resolved and all(
+            valid(n.get("top_ft")) and n["top_ft"]<=limit for n in resolved):
+        replacement=max(n["top_ft"] for n in resolved)
+    lowtop=d.get("marine_low_top_ft")
+    if valid(lowtop) and lowtop>=ref[1]:
+        lowtop=None;d["marine_low_top_ft"]=None
+    if replacement is None and L and not (M or H) and valid(lowtop) and lowtop<=ref[0] and not any(
+            n.startswith(("Cb","Ns","Cu con","Cu med/con")) for n in labels):
+        replacement=lowtop
+    floor=max((v for v in (r.estimated_cloud_base_ft,r.estimated_ceiling_ft,lowtop) if valid(v)),default=0)
+    if replacement is not None and replacement<floor:replacement=None
+    r.estimated_cloud_top_ft=rounded(replacement)
+    if replacement is not None:
+        d["cloud_top_band_ft"]=None
+        d["cloud_top_band_note"]=""
+        d["marine_cloud_top_note"]="Đỉnh lớp đã xác nhận (ước lượng)"
+    else:
+        deep=any(n.startswith(("Cb","Ns","Cu con","Cu med/con")) for n in labels)
+        bounds=band(ref[1],None) if H else None if deep else band(ref[0],ref[1]) if M else band(0,ref[0]) if L else None
+        message="Tầng cao; chưa rõ đỉnh" if H else "Đối lưu sâu; chưa rõ đỉnh" if deep else "Tầng trung; chưa rõ đỉnh" if M else "Tầng thấp; chưa rõ đỉnh" if L else "Chưa rõ đỉnh"
+        d["cloud_top_band_ft"]=bounds
+        d["cloud_top_band_note"]=message
+        d["marine_cloud_top_note"]=message
+
 def apply(rows,records,site):
-    """Refine cloud names/association after V3.6.1. Do not change numerical
-    base/top, visibility, wind, rain or thunder. No fresh observations.
+    """Refine morphology and verify high tops; retain base, visibility,
+    wind, rain and thunder. No fresh observations.
     """
     prior=PROFILES[site["code"]]
     for i,(r,(_,_,ctx)) in enumerate(zip(rows,records,strict=True)):
@@ -172,10 +236,10 @@ def apply(rows,records,site):
         L,M,H=flags;ns=d.get("cloud_ns_candidate",False);cb=d.get("cloud_cb_candidate",False)
         elev=ctx.get("grid_elevation")
         ref=(max(0,(3000-elev)*FT),max(0,(8000-elev)*FT)) if valid(elev) else (3000*FT,8000*FT)
-        labels=[];notes=[];covered=set();profile=ctx.get("vertical_profile")
+        labels=[];notes=[];covered=set();profile=ctx.get("vertical_profile");complete=False
         if profile and valid(elev) and r.cloud_cover>=5:
             lcl=max(20,lcl_m(d["temperature_raw_c"],d["dewpoint_raw_c"])*prior.lcl)*FT
-            ls,_=geometry(profile,elev,lcl,d["rh_raw_pct"])
+            ls,complete=geometry(profile,elev,lcl,d["rh_raw_pct"])
             for l in ls:
                 b,t=l["base"],l["top"]
                 low=b if b is not None else l["first"]
@@ -196,7 +260,7 @@ def apply(rows,records,site):
         base_low=valid(base) and base<2500*FT and L
         lowtop=d.get("marine_low_top_ft")
         if base_low:
-            if not valid(lowtop) and not (M or H):lowtop=top
+            if not valid(lowtop) and not (M or H) and valid(top) and top<=ref[0]:lowtop=top
             if not valid(lowtop) or lowtop<base:lowtop=None
             # An earlier estimated top is not independent evidence of Cu
             # species/thickness. Keep it in the display, not in morphology.
@@ -233,6 +297,7 @@ def apply(rows,records,site):
             labels.append(n)
             notes.append(note(None,n,base,None,"Ước lượng DATA nền",band=[0]))
         if not labels:labels=list(old) or ["Mây chưa rõ tầng"]
+        reconcile_high_top(r,notes,flags,ref,complete,labels)
         labels=sorted(dict.fromkeys(labels),key=group)
         r.cloud_type_hint=" · ".join(labels)
         d.update(version=VERSION,cloud_physics_v37=True,cloud_genus_candidates=tuple(labels),

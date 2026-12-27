@@ -100,7 +100,7 @@ class DashboardSmoke(unittest.TestCase):
                 if page=="Dự báo giờ":
                     self.assertTrue(any("Ci/Cs/Cc" in x.value or "Cs/Ci" in x.value or "tầng cao" in x.value.lower() or "Mây Ci" in x.value for x in app.markdown))
                     self.assertFalse(any("Trần mây (ước lượng)" in x.value for x in app.markdown))
-                    self.assertTrue(any("Đáy mây" in x.value and "Đỉnh mây" in x.value and "Dạng mây" in x.value for x in app.markdown))
+                    self.assertTrue(any("Chân mây" in x.value and "Đỉnh mây" in x.value and "Dạng mây" in x.value for x in app.markdown))
 
 if __name__=="__main__":unittest.main()
 

@@ -2,7 +2,7 @@
 """Bảng số liệu từng giờ, kéo chuột ngang và biểu đồ khí tượng hàng không."""
 
 from __future__ import annotations
-from cloud_display import format_band, readable_cloud_hint, cloud_layer_detail
+from cloud_display import format_band, readable_cloud_hint, cloud_layer_detail, sky_class
 
 import html
 import json
@@ -237,18 +237,14 @@ def get_weather_icon(fc: HourlyForecast) -> str:
         if fc.weather_code in (56,57,66,67):return "🌧️"
         if fc.weather_code in (61,63,65,80,81,82) or max(fc.precipitation,fc.rain,fc.showers)>0:
             return "🌧️" if max(fc.precipitation,fc.rain,fc.showers)>=.5 else "🌦️"
-        if fc.cloud_cover>=75:return "☁️"
-        if fc.cloud_cover>=35:return "⛅"
-        return "☀️"
+        sky=sky_class(fc)
+        return "☁️" if sky==3 else "⛅" if sky else "☀️"
     if fc.pop_calibrated >= 60 or max(fc.precipitation, fc.rain) >= 0.5:
         return "🌧️"
     if fc.pop_calibrated >= 35 or max(fc.precipitation, fc.rain) >= 0.1:
         return "🌦️"
-    if fc.cloud_cover >= 75:
-        return "☁️"
-    if fc.cloud_cover >= 35:
-        return "⛅"
-    return "☀️"
+    sky=sky_class(fc)
+    return "☁️" if sky==3 else "⛅" if sky else "☀️"
 
 
 def get_temp_bg(temp: float) -> str:
@@ -414,8 +410,8 @@ def render_rp5_horizontal_table(
         "rain": ("Lượng mưa", "mm"),
         "temp": ("Nhiệt độ 2 m", "°C"),
         "dew": ("Điểm sương", "°C"),
-        "cloud_base": ("Đáy mây thấp nhất", unit_label_pair),
-        "cloud_top": ("Đỉnh mây cao nhất", unit_label_pair),
+        "cloud_base": ("Chân mây", unit_label_pair),
+        "cloud_top": ("Đỉnh mây", unit_label_pair),
         "wind": ("Gió duy trì", wind_unit),
         "gust": ("Gió giật", wind_unit),
         "rh": ("Độ ẩm 2 m", "%"),

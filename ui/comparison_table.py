@@ -16,14 +16,14 @@ def color_legend(wind_unit,cloud_unit):
 | Yếu tố | Theo dõi (vàng) | Cảnh báo (cam) | Mức cao (đỏ) |
 |---|---|---|---|
 | Tầm nhìn (m) | 3.000–<5.000 | 1.000–<3.000 | <1.000 |
-| Đáy mây thấp nhất ({cloud_unit}) | {cs[1]}–<{cs[0]} | {cs[2]}–<{cs[1]} | <{cs[2]} |
+| Chân mây ({cloud_unit}) | {cs[1]}–<{cs[0]} | {cs[2]}–<{cs[1]} | <{cs[2]} |
 | Gió ({wind_unit}) | {ws[0]}–<{ws[1]} | {ws[1]}–<{ws[2]} | ≥{ws[2]} |
 | Gió giật ({wind_unit}) | {gs[0]}–<{gs[1]} | {gs[1]}–<{gs[2]} | ≥{gs[2]} |
 | Dông (chỉ số) | 30–<50 | 50–<75 | ≥75 hoặc NWP báo dông |
 | Mưa (mm/h) | 1–<5 | 5–<15 | ≥15 |
 | Nhiệt độ (°C) | 0 < T ≤ 5 hoặc 35–<38 | −5 < T ≤ 0 hoặc 38–<40 | ≤−5 hoặc ≥40 |
 
-Hiện tượng được tô màu theo tín hiệu sương mù, mưa, dông hoặc giáng thủy đóng băng; mức mưa phùn nhẹ không mặc nhiên là tầm nhìn thấp. Đỉnh mây không được phân mức chỉ bởi độ cao; chỉ tô theo tín hiệu đối lưu/dông đi kèm. Màu xám là thiếu dữ liệu hoặc không phân mức. Đáy thấp nhất và đỉnh cao nhất là ước lượng; có thể thuộc hai lớp mây khác nhau.
+Hiện tượng được tô màu theo tín hiệu sương mù, mưa, dông hoặc giáng thủy đóng băng; mức mưa phùn nhẹ không mặc nhiên là tầm nhìn thấp. Đỉnh mây không được phân mức chỉ bởi độ cao; chỉ tô theo tín hiệu đối lưu/dông đi kèm. Màu xám là thiếu dữ liệu hoặc không phân mức. Chân thấp nhất và đỉnh cao nhất là ước lượng; có thể thuộc hai lớp mây khác nhau.
 
 **Ngưỡng sàng lọc nội bộ**, chưa được hiệu chuẩn xác suất và không phải các giới hạn cất/hạ cánh, tiêu chuẩn khai thác hay xác nhận an toàn.
 """)
