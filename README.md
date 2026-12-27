@@ -1,4 +1,4 @@
-# DUBAOSANBAY Physics V3.5 — dự báo khí tượng sân bay
+# DUBAOSANBAY Physics V3.7 — dự báo khí tượng sân bay
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
@@ -15,14 +15,14 @@ Mở [web chính](https://dubaosanbay.streamlit.app/).
 ## Chạy và kiểm thử
 ```bash
 pip install -r requirements.txt
-python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_v32 test_v33 test_v34 test_comparison test_v3_ui
+python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_v32 test_v33 test_v34 test_v35 test_v36 test_v37 test_comparison test_v3_ui
 streamlit run app.py
 ```
 
 App tự kiểm tra DATA mỗi 5 phút khi có phiên mở; không phải worker lưu dự báo 24/7.
 Đây là dự báo nghiên cứu, không thay thế METAR/TAF chính thức hay quyết định an toàn bay.
 
-Giao diện mặc định cố định 240 giờ (chỉ hiện dữ liệu thực có). Bảng so sánh không nội suy giờ thiếu. Bảng giờ, biểu đồ và so sánh thống nhất chân/trần/đỉnh mây ước lượng. Màu là ngưỡng sàng lọc nghiên cứu, không phải tiêu chuẩn khai thác.
+Giao diện mặc định cố định 240 giờ (chỉ hiện dữ liệu thực có). Bảng so sánh không nội suy giờ thiếu. Bảng giờ, biểu đồ và so sánh thống nhất đáy mây thấp nhất và đỉnh cao nhất ước lượng; trần mây không hiển thị. Màu là ngưỡng sàng lọc nghiên cứu, không phải tiêu chuẩn khai thác.
 
 
 ## Mở rộng danh mục
@@ -61,3 +61,7 @@ chân mây thấp; phân giải từng lớp từ dữ liệu áp suất và ph�
 Đọc hồ sơ bổ sung GFS/IFS gốc có nguồn, cùng giờ và kiểm tra vị trí; không trộn
 các mực áp suất khác mô hình. Hiển thị số điểm/giờ có hồ sơ thực tế, giữ ứng
 viên và dải khi thiếu. Giữ các công thức tầm nhìn, gió và mưa DATA nguyên gốc.
+
+
+## V3.7 Cloud Morphology (45 điểm)
+[Xem công thức, kiểm chứng và giới hạn](PHYSICS_V37_VALIDATION.md). Nhận dạng theo vùng độ cao điển hình của tài liệu người dùng và WMO, bề dày, độ phủ, nhiệt ẩm, đối lưu và mưa. Bảo toàn hình học V3.6.1; chẩn đoán từng lớp và giữ khoảng chưa xác định thay vì gán số giả.

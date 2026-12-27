@@ -62,3 +62,21 @@ def readable_cloud_hint(hint, base_ft=None):
             name += " (đáy rất thấp)"
         groups.append(("Nghi mây " if candidate else "Mây ") + name)
     return " + ".join(dict.fromkeys(groups))
+
+
+
+def cloud_layer_detail(d, unit="m"):
+    """Readable per-layer geometry from V3.7 diagnostics; not a new height
+    estimate. Omit unknown genus, report unavailable boundaries explicitly."""
+    layers=(d or {}).get("cloud_v37_layers") or []
+    f=.3048 if unit=="m" else 1.
+    def height(v):
+        return "chưa rõ" if not isinstance(v,(int,float)) else f"{round(v*f):,} {unit}".replace(","," ")
+    parts=[]
+    for l in layers:
+        if not l.get("genus"):
+            continue
+        name=readable_cloud_hint(l["genus"])
+        source=l.get("source","DATA")
+        parts.append(f"{name}: đáy {height(l.get('base_ft'))}, đỉnh {height(l.get('top_ft'))} ({source})")
+    return "; ".join(dict.fromkeys(parts))

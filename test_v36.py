@@ -3,7 +3,7 @@ import unittest,copy
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from test_v35 import fixture,S
-from independent_forecast import calculate_independent,V35_VERSION,VERSION
+from independent_forecast import calculate_independent,V35_VERSION,V36_VERSION as VERSION
 from physics_v36 import lcl_m,geometry,genres_layer,PRESSURES,FT,ANCHORS
 Z=(110,320,500,800,1000,1500,1900,3000,4200,5600,7200,9200,10400,11800,13500,15800)
 def bestprofile(d,cover):
