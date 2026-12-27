@@ -39,12 +39,12 @@ def charts(rows,wind_unit,cloud_unit):
         *([fig("Đỉnh mây · cao nhất và lớp thấp",cloud_unit,[
             ("Đỉnh cao nhất",lambda r:scale(r.estimated_cloud_top_ft,cc),"#26a5c9","solid"),
             ("Đỉnh lớp thấp",lambda r:scale(d(r,"marine_low_top_ft"),cc),"#e7a640","dash")])]
-            if any(d(r,"marine_physics") for r in rows) else []),
+            if any(d(r,"marine_physics") or d(r,"cloud_physics_v34") for r in rows) else []),
         fig("Gió 10 m",wind_unit,[
             ("NWP gốc",lambda r:scale(d(r,"wind_raw_kmh"),wc),"#8e9aaa","dot"),
             ("Hiệu chỉnh",lambda r:r.wind_speed_10m,"#26a5c9","solid"),
             ("Gió giật",lambda r:r.wind_gusts_10m,"#e7a640","dash")]),
-        fig("Mưa theo giờ","mm",[("DATA gốc",lambda r:d(r,"precipitation_raw_mm"),"#8e9aaa","dot"),("Hiệu chỉnh",lambda r:r.precipitation,"#26a5c9","solid")]),
+        fig("Mưa · tích lũy giờ liền trước","mm",[("DATA gốc",lambda r:max(r.precipitation,r.rain,r.showers),"#26a5c9","solid")]),
         fig("Nhiệt độ và điểm sương","°C",[
             ("Nhiệt độ",lambda r:r.temperature_2m,"#e7a640","solid"),
             ("Điểm sương",lambda r:r.dew_point_2m,"#26a5c9","dash")]),

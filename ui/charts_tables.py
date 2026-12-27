@@ -227,10 +227,18 @@ def filter_forecasts_by_day_24h(
 def get_weather_icon(fc: HourlyForecast) -> str:
     if fc.weather_code in (95,96,99) or fc.thunder_probability >= 45:
         return "⛈️"
-    if fc.weather_code in (45,48) or ((fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3") and fc.visibility_m is not None and fc.visibility_m<=5000 and fc.relative_humidity_2m>=88 and fc.temperature_2m-fc.dew_point_2m<=1.6):
+    if fc.weather_code in (45,48) or ((fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4") and fc.visibility_m is not None and fc.visibility_m<=5000 and fc.relative_humidity_2m>=88 and fc.temperature_2m-fc.dew_point_2m<=1.6):
         return "🌫️"
     if fc.weather_code in (51,53,55,56,57) or fc.drizzle_risk:
         return "🌦️"
+    if (fc.physics_diagnostics or {}).get("cloud_physics_v34"):
+        if fc.weather_code in (71,73,75,77,85,86):return "🌨️"
+        if fc.weather_code in (56,57,66,67):return "🌧️"
+        if fc.weather_code in (61,63,65,80,81,82) or max(fc.precipitation,fc.rain,fc.showers)>0:
+            return "🌧️" if max(fc.precipitation,fc.rain,fc.showers)>=.5 else "🌦️"
+        if fc.cloud_cover>=75:return "☁️"
+        if fc.cloud_cover>=35:return "⛅"
+        return "☀️"
     if fc.pop_calibrated >= 60 or max(fc.precipitation, fc.rain) >= 0.5:
         return "🌧️"
     if fc.pop_calibrated >= 35 or max(fc.precipitation, fc.rain) >= 0.1:
@@ -547,7 +555,7 @@ def render_rp5_horizontal_table(
         rows_by_key["vis_low"].append(f'<td class="{cell_cls}" style="background:{get_vis_bg(low_km)}">{low_text}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
-    marine_rows=("marine_ceiling",) if any((r.physics_diagnostics or {}).get("marine_physics") for r in display_forecasts) else ()
+    marine_rows=("marine_ceiling",) if any(((r.physics_diagnostics or {}).get("marine_physics") or (r.physics_diagnostics or {}).get("cloud_physics_v34")) for r in display_forecasts) else ()
     aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", *marine_rows, "cloud_top", "wind", "gust")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")

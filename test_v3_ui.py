@@ -82,7 +82,7 @@ class DashboardSmoke(unittest.TestCase):
                 app.radio(key="v3_nav").set_value(page).run()
                 self.assertFalse(app.exception,str(app.exception))
                 if page=="Dự báo giờ":
-                    self.assertTrue(any("Có mây cao" in x.value for x in app.markdown))
+                    self.assertTrue(any("Mây cao" in x.value or "Có mây cao" in x.value or "Có mây trung/cao" in x.value for x in app.markdown))
                     self.assertTrue(any("Trần mây (ước lượng)" in x.value for x in app.markdown))
 
 if __name__=="__main__":unittest.main()

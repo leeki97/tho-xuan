@@ -37,7 +37,7 @@ def phenomenon(r):
     if w in (95,96,99):return ("Dông" if w==95 else "Dông, mưa đá theo NWP",3)
     if w in (56,57,66,67):return ("Giáng thủy đóng băng theo NWP",3)
     if th>=2:return ("Nguy cơ dông",th)
-    modern=(r.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3")
+    modern=(r.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4")
     fog=_fog_or_mist_code(r) if modern else None
     if w in (45,48):
         if modern and fog!="FG":
@@ -48,6 +48,7 @@ def phenomenon(r):
     if w in (61,63,65,80,81,82) or rain_amount(r)>=.1:return ("Mưa rào" if w in (80,81,82) else "Mưa",max(1,rain_level(rain_amount(r))))
     if fog:return ("Nguy cơ sương mù" if fog=="FG" else "Mù ẩm",max(1,visibility_level(r.visibility_m)))
     if th==1:return ("Theo dõi dông",1)
+    if (r.physics_diagnostics or {}).get("cloud_physics_v34") and r.pop_calibrated>=60:return ("Khả năng mưa",1)
     if w in (0,1,2,3):
         return ({0:"Quang mây",1:"Ít mây",2:"Mây rải rác",3:"Nhiều mây"}[w],0)
     return ("Hiện tượng chưa xác định",-1)
@@ -63,7 +64,7 @@ def exact_at(rows,target):
     return next((r for r in rows if parse_local_dt(r.forecast_time)==target),None)
 def screen(r,wind_unit="m/s",cloud_unit="ft"):
     """Return display values and matching per-field levels (no synthesized values)."""
-    labels=["Hiện tượng","Tầm nhìn (m)",f"Chân mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})",
+    labels=["Hiện tượng","Tầm nhìn (m)","Mây",f"Chân mây ({cloud_unit})",f"Trần mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})",
             f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)"]
     if r is None:return dict.fromkeys(labels),dict.fromkeys(labels,-1)
     w=r.wind_speed_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
@@ -75,7 +76,7 @@ def screen(r,wind_unit="m/s",cloud_unit="ft"):
     top_value=round(top*cf) if finite(top) else (diag.get("marine_cloud_top_note") if diag.get("marine_upper_cloud") or diag.get("marine_convective") else None)
     if not finite(top) and finite(diag.get("marine_low_top_ft")):
         top_value=f"Lớp thấp ~{round(diag['marine_low_top_ft']*cf)}; "+(diag.get("marine_cloud_top_note") or "chưa rõ đỉnh cao nhất")
-    if diag.get("marine_physics"):
+    if diag.get("marine_physics") or diag.get("cloud_physics_v34"):
         cv=diag.get("ceiling_low_scenario_ft")
         if finite(cv) and cv<1000:
             p+=" · Trần thấp ước lượng";p_level=max(p_level,base_level(cv))
@@ -86,9 +87,9 @@ def screen(r,wind_unit="m/s",cloud_unit="ft"):
         p_level=max(p_level,llevel)
     rain=rain_amount(r)
     values=[p,round(r.visibility_m) if finite(r.visibility_m) else None,
-            round(base*cf) if finite(base) else None,top_value,
+            r.cloud_type_hint, round(base*cf) if finite(base) else None,round(r.estimated_ceiling_ft*cf) if finite(r.estimated_ceiling_ft) else None,top_value,
             round(w*wf,1),round(g*wf,1),round(r.thunder_probability,1),round(rain,1),round(r.temperature_2m,1)]
-    levels=[p_level,visibility_level(r.visibility_m),base_level(base),cloud_top_level(r),wind_level(w),
+    levels=[p_level,visibility_level(r.visibility_m),-1,base_level(base),base_level(r.estimated_ceiling_ft),cloud_top_level(r),wind_level(w),
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]
     return dict(zip(labels,values)),dict(zip(labels,levels))
 
