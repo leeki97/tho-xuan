@@ -47,8 +47,8 @@ def fmt(v,unit="",digits=0):return "—" if v is None else f"{v:,.{digits}f}{uni
 def cloud(v,unit):return fmt(None if v is None else v*(.3048 if unit=="m" else 1),f" {unit}")
 def tm(dt):return dt.strftime("%H:%M %d/%m")
 def ts(r):return tm(parse_local_dt(r.forecast_time))
-def age(run,now):return max(0,(now-run.captured_at).total_seconds()/3600)
-def stamp(item):return tm(item.run.captured_at) if item.run else "—"
+def age(run,now):return max(0,(now-run.core_captured_at).total_seconds()/3600)
+def stamp(item):return tm(item.run.core_captured_at) if item.run else "—"
 def css(theme):
     fixed="" if theme=="Theo thiết bị" else (
         "--v3-bg:#101923;--v3-panel:#172635;--v3-fg:#eaf2fa;--v3-muted:#a5b9c7;--v3-line:#304557;" if theme=="Tối" else
@@ -139,7 +139,13 @@ except (sqlite3.Error,OSError):history=False
 item=batch[code];rows=select_hours(item.rows,now,h)
 st.caption(f"DATA gốc duy nhất · {sum(bool(x.rows) for x in batch.values())}/{COUNT} điểm có bản hợp lệ · 10 ngày (240 giờ) · UTC+7")
 profile_count=sum(any(r.physics_diagnostics.get("cloud_v36_profile_available") for r in x.rows) for x in batch.values())
-st.caption(f"Hồ sơ mây theo độ cao: {profile_count}/{COUNT} điểm có mẫu · tự bổ sung từ DATA")
+from physics_v36 import supplemental
+def full_levels(item):
+    if not item.run:return False
+    profile=supplemental(item.run.inputs,item.config,item.run.cycle)
+    return bool(profile and set(profile[2])==set(profile[3]) and any(r.physics_diagnostics.get("cloud_v36_profile_available") for r in item.rows))
+profile_full=sum(full_levels(x) for x in batch.values())
+st.caption(f"Hồ sơ mây theo độ cao: {profile_count}/{COUNT} điểm có mẫu hợp lệ · {profile_full}/{COUNT} điểm đủ danh sách mực của mô hình · DATA gốc")
 if nav=="So sánh sân bay":
     if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
         saved_mode,saved_codes=saved_comparison()
@@ -208,7 +214,9 @@ if item.config.get("kind") and item.config["kind"]!="Dân dụng":
 if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
     st.info("Điểm dự báo địa lý trên Biển Đông; lưới NWP không phân giải quy mô đảo nhỏ, không phải METAR/TAF hay thông tin khai thác sân bay.")
 st.caption("Mây: phân loại theo chân, độ dày, độ ẩm và đối lưu; dấu ? là ứng viên loại mây; dải tầng là giới hạn khả dĩ, không phải độ cao đo được. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
-st.caption(f"Bản DATA {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
+st.caption(f"Bản DATA cơ bản {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
+if run.core_captured_at!=run.captured_at:
+    st.caption(f"Phiên bổ sung hồ sơ mây {tm(run.captured_at)} · không thay đổi thời điểm thu DATA cơ bản")
 profile_rows=[r for r in rows if r.physics_diagnostics.get("cloud_v36_profile_available")]
 if profile_rows:
     pm=", ".join(sorted({r.physics_diagnostics["cloud_v36_profile_model"] for r in profile_rows}))
@@ -246,7 +254,7 @@ if nav=="Dự báo giờ":
     for r in daily:
         # Historical rows are marked; do not attach the current capture to old forecasts.
         historical=parse_local_dt(r.forecast_time)<now.replace(minute=0,second=0,microsecond=0)
-        export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),
+        export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),"core_captured":None if historical else run.core_captured_at.isoformat(),
             "cycle":(r.physics_diagnostics or {}).get("raw_cycle"),"historical_forecast":historical,
             "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
             "cloud_type":r.cloud_type_hint,"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_ft":(r.physics_diagnostics or {}).get("cloud_base_band_ft"),"cloud_ceiling_band_ft":(r.physics_diagnostics or {}).get("cloud_ceiling_band_ft"),"cloud_top_band_ft":(r.physics_diagnostics or {}).get("cloud_top_band_ft"),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_ceiling_band_note":(r.physics_diagnostics or {}).get("cloud_ceiling_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_ft":r.estimated_cloud_base_ft,"cloud_top_ft":r.estimated_cloud_top_ft,"marine_low_top_ft":(r.physics_diagnostics or {}).get("marine_low_top_ft"),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),

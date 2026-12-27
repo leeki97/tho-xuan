@@ -93,3 +93,22 @@ class RawIndependent(unittest.TestCase):
         self.assertEqual(DB_PATH,"tho_xuan_raw_history_v3.db")
 if __name__=="__main__":unittest.main()
 
+
+
+
+class ProfileRevisionTest(unittest.TestCase):
+    def test_core_age_is_not_renewed_when_profile_is_published(self):
+        from raw_source import RawRun,TZ
+        from datetime import datetime,timedelta
+        now=datetime.now(TZ)
+        prior=now-timedelta(hours=4)
+        cycle=now-timedelta(hours=6)
+        mark={"published_at":now.isoformat(),"core_captured_at":prior.isoformat()}
+        raw={"best_match":{},"cloud_profile_revision_v36":mark}
+        run=RawRun(raw,now,cycle,"hash")
+        self.assertEqual(run.core_captured_at,prior)
+        # A subsequent core refresh can carry old metadata; ignore the stale marker.
+        refreshed=RawRun(raw,now+timedelta(minutes=5),cycle,"new")
+        self.assertEqual(refreshed.core_captured_at,refreshed.captured_at)
+        bad=RawRun({"cloud_profile_revision_v36":{**mark,"core_captured_at":(now+timedelta(hours=1)).isoformat()}},now,cycle,"bad")
+        self.assertEqual(bad.core_captured_at,now)
