@@ -10,7 +10,8 @@ from physics_v32 import prepare, VERSION as V32_VERSION
 from physics_v33 import apply as apply_v33, VERSION as V33_VERSION, PRESSURES
 from physics_v34 import apply as apply_v34, VERSION as V34_VERSION
 from physics_v35 import apply as apply_v35, VERSION as V35_VERSION
-from physics_v36 import apply as apply_v36, supplemental, data_at, VERSION
+from physics_v36 import apply as apply_v36, supplemental, data_at, VERSION as V36_VERSION
+from physics_v37 import apply as apply_v37, VERSION
 from site_profiles import REGIMES
 # Old parser uses convenient defaults; prevent them from manufacturing a
 # forecast: all core fields must be present, finite, in-range and in units.
@@ -113,7 +114,7 @@ def clean_inputs(inputs,*,site=None,cycle=None):
     return data,records,skipped,dict(fills)
 
 def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
-    data,records,skipped,fills=clean_inputs(inputs,site=site if version==VERSION else None,cycle=cycle)
+    data,records,skipped,fills=clean_inputs(inputs,site=site if version in (V36_VERSION,VERSION) else None,cycle=cycle)
     if not records:raise ValueError("Không có giờ NWP đủ dữ liệu. Không tự tạo giá trị thay thế.")
     rows=parse_forecasts(data)
     if version == REVISION:
@@ -122,7 +123,7 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
         rows=winds(optics(rows,records,site,cycle=cycle),site)
     elif version == V31_VERSION:
         rows=prepare_v31(rows,records,site,cycle=cycle)
-    elif version in (V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,VERSION):
+    elif version in (V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,VERSION):
         rows=prepare(rows,records,site,cycle=cycle)
     else:
         raise ValueError("Phiên bản vật lý không hỗ trợ")
@@ -134,12 +135,13 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
     rows=[]
     for group in groups:
         rows.extend(process_forecast_models(group,airport_cfg=site,preserve_visibility=True,
-             preserve_wind=version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,VERSION) else None,
-             enhanced_local=version in (V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,VERSION)))
-    if version in (V33_VERSION,V34_VERSION,V35_VERSION,VERSION):rows=apply_v33(rows,records,site)
-    if version in (V34_VERSION,V35_VERSION,VERSION):rows=apply_v34(rows,records,site)
-    if version in (V35_VERSION,VERSION):rows=apply_v35(rows,records,site)
-    if version==VERSION:rows=apply_v36(rows,records,site)
+             preserve_wind=version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,VERSION) else None,
+             enhanced_local=version in (V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,VERSION)))
+    if version in (V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,VERSION):rows=apply_v33(rows,records,site)
+    if version in (V34_VERSION,V35_VERSION,V36_VERSION,VERSION):rows=apply_v34(rows,records,site)
+    if version in (V35_VERSION,V36_VERSION,VERSION):rows=apply_v35(rows,records,site)
+    if version in (V36_VERSION,VERSION):rows=apply_v36(rows,records,site)
+    if version==VERSION:rows=apply_v37(rows,records,site)
     for row,(sources,members,context) in zip(rows,records,strict=True):
         row.temp_source=("DUBAOSANBAY · lớp biên" if row.physics_diagnostics.get("temperature_delta_c",0) else "DATA gốc · "+sources["temperature_2m"])
         row.wind_source="DUBAOSANBAY · "+sources["wind_speed_10m"]
