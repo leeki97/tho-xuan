@@ -12,6 +12,13 @@ from batch_forecast import StationForecast
 from test_raw_independence import base_raw,record,TZ,SITE
 
 class DashboardSmoke(unittest.TestCase):
+    def setUp(self):
+        # AppTest sessions share global Streamlit caches; each patched batch
+        # fixture must start independently rather than inherit the prior site.
+        import streamlit as st
+        st.cache_resource.clear()
+        st.cache_data.clear()
+
     def test_pages(self):
         now=datetime.now(TZ).replace(minute=0,second=0,microsecond=0)
         raw=base_raw()
