@@ -14,55 +14,33 @@ def band_note(d,kind,unit):
     return f"{bounds} · {note}"
 
 
-# Pure presentation vocabulary; the original candidate strings and all
-# meteorological values remain unchanged in the forecast and history.
-_NAMES = {
-    "St": "St (mây tầng thấp)", "Sc": "Sc (mây tầng tích)",
-    "Cu": "Cu (mây tích)", "Cu fra": "Cu fra (mây tích vỡ)",
-    "Cu hum": "Cu hum (mây tích dẹt)",
-    "Cu med": "Cu med (mây tích phát triển vừa)",
-    "Cu con": "Cu con (mây tích phát triển mạnh)",
-    "Cb": "Cb (mây dông)", "Ns": "Ns (mây vũ tầng)",
-    "As": "As (mây cao tầng)", "Ac": "Ac (mây cao tích)",
-    "Ci": "Ci (mây ti)", "Cs": "Cs (mây ti tầng)", "Cc": "Cc (mây ti tích)",
-}
-_LOW = {"St", "Sc", "Cu", "Cu fra", "Cu hum", "Cu med", "Cu con"}
-_MID = {"As", "Ac"}
-_HIGH = {"Ci", "Cs", "Cc"}
-
+# Compact ICA/WMO genus abbreviations. Candidate markers remain in the
+# forecast diagnostics; the web caption and layer detail explain uncertainty.
+_NAMES = {"St","Sc","Cu","Cu fra","Cu hum","Cu med","Cu con","Cb","Ns","As","Ac","Ci","Cs","Cc"}
 
 def readable_cloud_hint(hint, base_ft=None):
-    """Render alternatives with '/', distinct groups with '+', and retain
-    uncertainty. Never infer a cloud type or height during presentation."""
+    """One prefix, slash for alternatives, plus for separate cloud groups."""
     if not hint:
         return "Mây chưa xác định"
-    groups = []
+    groups=[]
     for part in str(hint).split(" · "):
-        part = part.strip()
-        candidate = part.endswith("?")
-        codes = [s.strip() for s in part.removesuffix("?").split("/")]
-        codes = ["Cu " + c if c in ("fra", "hum", "med", "con") else c for c in codes]
-        if not all(c in _NAMES for c in codes):
-            # Unknowns, prior-hour rain notices and older descriptive text.
-            groups.append(part.replace("trần khai thác, ", ""))
-            continue
-        if len(codes) == 1:
-            name = _NAMES[codes[0]]
+        part=part.strip()
+        codes=[s.strip() for s in part.removesuffix("?").split("/")]
+        codes=["Cu "+c if c in ("fra","hum","med","con") else c for c in codes]
+        if all(c in _NAMES for c in codes):
+            if len(codes)>1 and all(c.startswith("Cu ") for c in codes):
+                name="Cu "+"/".join(c[3:] for c in codes)
+            else:
+                name="/".join(codes)
+            groups.append((name,True))
         else:
-            name = " / ".join(codes)
-            if set(codes) <= _LOW and not all(c.startswith("Cu ") for c in codes):
-                name += " thấp"
-            elif set(codes) <= _MID:
-                name += " (tầng trung)"
-            elif set(codes) <= _HIGH:
-                name += " (tầng cao)"
-        low = (not groups and set(codes) <= _LOW and
-               isinstance(base_ft, (int, float)) and 0 <= base_ft <= 500)
-        if low:
-            name += " (đáy rất thấp)"
-        groups.append(("Nghi mây " if candidate else "Mây ") + name)
-    return " + ".join(dict.fromkeys(groups))
-
+            name=part.replace("trần khai thác, ","").removesuffix("?")
+            name=name.replace("Mây thấp phát triển dày; chưa rõ dạng","Mây thấp dày")
+            groups.append((name,False))
+    groups=list(dict.fromkeys(groups))
+    if all(known for _,known in groups):
+        return "Mây "+"+".join(name for name,_ in groups)
+    return " + ".join(("Mây "+name if known else name) for name,known in groups)
 
 
 def cloud_layer_detail(d, unit="m"):
@@ -77,6 +55,7 @@ def cloud_layer_detail(d, unit="m"):
         if not l.get("genus"):
             continue
         name=readable_cloud_hint(l["genus"])
+        if str(l["genus"]).endswith("?"):name+=" (ước lượng)"
         source=l.get("source","DATA")
         parts.append(f"{name}: đáy {height(l.get('base_ft'))}, đỉnh {height(l.get('top_ft'))} ({source})")
     return "; ".join(dict.fromkeys(parts))

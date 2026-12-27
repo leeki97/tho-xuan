@@ -40,13 +40,15 @@ class HourlyComparison(unittest.TestCase):
     def test_readable_names_and_height_display(self):
         from cloud_display import readable_cloud_hint
         self.assertEqual(readable_cloud_hint("Cu fra/St?",492),
-                         "Nghi mây Cu fra / St thấp (đáy rất thấp)")
+                         "Mây Cu fra/St")
         self.assertEqual(readable_cloud_hint("Cu med/con? · As/Ac? · Ci/Cs/Cc?"),
-                         "Nghi mây Cu med / Cu con + Nghi mây As / Ac (tầng trung) + Nghi mây Ci / Cs / Cc (tầng cao)")
+                         "Mây Cu med/con+As/Ac+Ci/Cs/Cc")
         for code in ("Ci","Cc","Cs","Ac","As","Ns","Sc","St","Cu","Cb","Cu fra","Cu hum","Cu med","Cu con"):
             text=readable_cloud_hint(code+"?")
-            self.assertIn("Nghi mây "+code,text)
+            self.assertEqual("Mây "+code,text)
             self.assertNotIn("?",text)
+        self.assertEqual(readable_cloud_hint("Cu? · As/Ac? · Cs/Ci?"),"Mây Cu+As/Ac+Cs/Ci")
+        self.assertEqual(readable_cloud_hint("Mây thấp dày?"),"Mây thấp dày")
         self.assertEqual(readable_cloud_hint("Quang mây"),"Quang mây")
         self.assertEqual(readable_cloud_hint("Mây chưa rõ tầng · Chưa rõ tầng mưa"),
                          "Mây chưa rõ tầng + Chưa rõ tầng mưa")

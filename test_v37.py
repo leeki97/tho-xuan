@@ -35,6 +35,11 @@ class V37(unittest.TestCase):
             self.assertNotIn("Cu con",n);self.assertNotIn("Cb",n);self.assertNotIn("Ns",n)
         rag=replace(r,weather_code=61,showers=0,precipitation=.1,rain=.1,cape=10,vertical_velocity_700hPa=0)
         self.assertEqual(label_layer(rag,f(150,170,28,4,20,95),False,False),"Cu fra/St?")
+    def test_deep_low_candidate_and_drizzle(self):
+        r=pred(fixture(cloud_cover_low=85,weather_code=3,precipitation=0,rain=0,showers=0,cape=20,vertical_velocity_700hPa=0))
+        self.assertEqual(label_layer(r,f(500,2800,85,4),False,False),"Cu?")
+        wet=replace(r,weather_code=51,rain=.2,precipitation=.2)
+        self.assertEqual(label_layer(wet,f(150,2800,85,3),False,False),"Mây thấp dày?")
     def test_deep_cb_ns_candidates(self):
         r=pred(fixture(cloud_cover_low=80,cloud_cover_mid=85,weather_code=95,cape=2200,
                        precipitation=2,showers=2,vertical_velocity_700hPa=.2))

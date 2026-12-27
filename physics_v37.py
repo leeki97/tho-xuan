@@ -12,7 +12,7 @@ from physics_v34 import CONVECTIVE, DRIZZLE, THUNDER
 from physics_v35 import classify, near, positive, rounded
 from physics_v36 import geometry, lcl_m
 
-VERSION="dubaosanbay-physics-v3.7"
+VERSION="dubaosanbay-physics-v3.7.1"
 LOW=("St","Sc","Cu","Cb")
 MID=("As","Ac","Ns")
 HIGH=("Ci","Cs","Cc")
@@ -95,9 +95,11 @@ def label_layer(r,f,ns,cb,*,raw_only=False):
             dep is None or dep<900):
             return "Cu fra/St?"
         if dep is not None and dep>=2400 and conv<.40 and not shower:
-            # Vertically extensive non-convective layer with unclear genus.
-            # A shallow St label would conflict with diagnosed geometry.
-            return "Mây thấp phát triển dày; chưa rõ dạng"
+            # A vertically developed low cloud is a Cu candidate, not a
+            # confirmed Cu genus. Keep widespread stratiform/drizzle layers
+            # uncertain rather than assigning a convective genus from depth.
+            if drizzle or (wet and stability>=.7):return "Mây thấp dày?"
+            return "Cu?"
         # Document priors: St 50–300; Sc 1200–2500 with a broad lower
         # shoulder; ordinary Cu 300–700 with wider environmental range.
         st_h=membership(h,-150,50,300,1400)

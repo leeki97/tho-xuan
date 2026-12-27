@@ -37,7 +37,7 @@ from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
 
-st.set_page_config(page_title="DUBAOSANBAY V3.7 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
+st.set_page_config(page_title="DUBAOSANBAY V3.7.1 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
@@ -108,7 +108,7 @@ if st.session_state.get("v3_site") not in SITES:
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_c","cloud",cu,"ft"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
-st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.7</span></div>',unsafe_allow_html=True)
+st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.7.1</span></div>',unsafe_allow_html=True)
 a,b=st.columns([3,1])
 with a:
     code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
@@ -305,7 +305,7 @@ if nav=="So sánh sân bay":
     fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi","Thiếu dữ liệu"])
     sort=st.radio("Sắp xếp",["Thứ tự sân bay","Mức theo dõi"],horizontal=True,key="network_sort")
     render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit)
-    st.caption("Điểm biển: nếu DATA chưa đủ hồ sơ độ cao, đỉnh mây ghi tín hiệu tầng mây thay vì số ft suy diễn.")
+    st.caption("Dạng mây là ước lượng: / là các dạng khó phân biệt, + là các nhóm cùng có tín hiệu. Điểm biển thiếu hồ sơ độ cao chỉ hiển thị tín hiệu tầng mây.")
     color_legend(wind,cloud_unit)
     st.caption("Dự báo nghiên cứu · không thay thế METAR/TAF chính thức hoặc quyết định an toàn bay.")
     st.stop()
@@ -358,7 +358,7 @@ if item.config.get("kind") and item.config["kind"]!="Dân dụng":
     st.caption(item.config["kind"]+" · "+item.config.get("coordinate_kind",""))
 if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
     st.info("Điểm dự báo địa lý trên Biển Đông; lưới NWP không phân giải quy mô đảo nhỏ, không phải METAR/TAF hay thông tin khai thác sân bay.")
-st.caption("Mây: đáy thấp nhất và đỉnh cao nhất có thể thuộc các lớp khác nhau. Tên \"Nghi mây\" là ứng viên từ độ cao, bề dày, nhiệt ẩm và đối lưu; / chỉ các dạng khó phân biệt, + chỉ các nhóm cùng có tín hiệu; dải tầng là giới hạn khả dĩ, không phải độ cao đo được. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
+st.caption("Mây: đáy thấp nhất và đỉnh cao nhất có thể thuộc các lớp khác nhau. Ký hiệu dạng mây là ước lượng từ độ cao, bề dày, nhiệt ẩm và đối lưu; / chỉ các dạng khó phân biệt, + chỉ các nhóm cùng có tín hiệu; dải tầng là giới hạn khả dĩ, không phải độ cao đo được. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
 st.caption(f"Bản DATA cơ bản {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
 if core_capture(run)!=run.captured_at:
     st.caption(f"Phiên bổ sung hồ sơ mây {tm(run.captured_at)} · không thay đổi thời điểm thu DATA cơ bản")
