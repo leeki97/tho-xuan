@@ -1,4 +1,4 @@
-# DUBAOSANBAY Physics V3.2 — dự báo khí tượng sân bay
+# DUBAOSANBAY Physics V3.3 — dự báo khí tượng sân bay
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
@@ -39,3 +39,11 @@ Xem [công thức và kiểm thử V3.1](PHYSICS_V31_VALIDATION.md). Giữ nguy�
 
 ## V3.2
 Xem [kiểm định V3.2](PHYSICS_V32_VALIDATION.md). Phân biệt dự báo tầm nhìn chính và kịch bản thấp; điều kiện mây tầng thấp, chân mây mưa rào, đỉnh mây giới hạn bởi lớp khô. Giữ 45 hồ sơ địa phương, chỉ đọc DATA gốc. V3.1 còn dùng được cho hồi cứu.
+
+## V3.3 Marine Physics (15 điểm)
+[Xem đối chứng và giới hạn](PHYSICS_V33_VALIDATION.md). Chỉ thay đổi phần
+chân/trần/đỉnh mây của 15 điểm biển; các yếu tố khác và 30 địa điểm còn lại
+giữ V3.2. Tách đỉnh lớp thấp và đỉnh cao nhất, không suy độ cao mây cao từ
+tỷ lệ phủ. Nhận hồ sơ mây/độ cao 16 mực áp suất trong DATA gốc nếu có; nếu
+thiếu, hiển thị tín hiệu mây trung/cao và kịch bản lớp thấp, không tự tạo độ
+cao giả. Không cần METAR, không đọc sản phẩm SANBAY.

@@ -12,6 +12,13 @@ from batch_forecast import StationForecast
 from test_raw_independence import base_raw,record,TZ,SITE
 
 class DashboardSmoke(unittest.TestCase):
+    def setUp(self):
+        # AppTest sessions share global Streamlit caches; each patched batch
+        # fixture must start independently rather than inherit the prior site.
+        import streamlit as st
+        st.cache_resource.clear()
+        st.cache_data.clear()
+
     def test_pages(self):
         now=datetime.now(TZ).replace(minute=0,second=0,microsecond=0)
         raw=base_raw()
@@ -54,4 +61,29 @@ class DashboardSmoke(unittest.TestCase):
                     self.assertEqual(app.selectbox(key="v3_table_day").value,"Tất cả ngày")
                     app.selectbox(key="v3_table_group").set_value("Mây, Tầm nhìn & Gió").run()
                     self.assertFalse(app.exception,str(app.exception))
+    def test_marine_pages(self):
+        now=datetime.now(TZ).replace(minute=0,second=0,microsecond=0)
+        site=next(s for s in AIRPORT_DATABASE.values() if s["code"]=="X-PHULAM")
+        name=next(n for n,s in AIRPORT_DATABASE.items() if s["code"]=="X-PHULAM")
+        raw=base_raw()
+        h=raw["best_match"]["hourly"]
+        h["time"]=[(now+timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(3)]
+        h["cloud_cover_high"]=[95]*3;h["cloud_cover_low"]=[25]*3
+        run=replace(unpack(record(raw)),captured_at=now-timedelta(minutes=30),cycle=now-timedelta(hours=6))
+        rows,qc=calculate_independent(raw,site,cycle=run.cycle)
+        batch={s["code"]:StationForecast(n,s,error="No fixture data") for n,s in AIRPORT_DATABASE.items()}
+        batch["X-PHULAM"]=StationForecast(name,site,run,tuple(rows),qc)
+        with patch("batch_forecast.compute_batch",return_value=batch),patch("history_store.init_history_db"),patch("history_store.save_forecast_snapshots_once_per_hour"):
+            app=AppTest.from_file(str(Path(__file__).with_name("app.py")),default_timeout=30)
+            app.query_params["site"]="X-PHULAM"
+            app.run()
+            self.assertFalse(app.exception,str(app.exception))
+            for page in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
+                app.radio(key="v3_nav").set_value(page).run()
+                self.assertFalse(app.exception,str(app.exception))
+                if page=="Dự báo giờ":
+                    self.assertTrue(any("Có mây cao" in x.value for x in app.markdown))
+                    self.assertTrue(any("Trần mây (ước lượng)" in x.value for x in app.markdown))
+
 if __name__=="__main__":unittest.main()
+

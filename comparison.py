@@ -37,7 +37,7 @@ def phenomenon(r):
     if w in (95,96,99):return ("Dông" if w==95 else "Dông, mưa đá theo NWP",3)
     if w in (56,57,66,67):return ("Giáng thủy đóng băng theo NWP",3)
     if th>=2:return ("Nguy cơ dông",th)
-    modern=(r.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2")
+    modern=(r.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3")
     fog=_fog_or_mist_code(r) if modern else None
     if w in (45,48):
         if modern and fog!="FG":
@@ -71,6 +71,14 @@ def screen(r,wind_unit="m/s",cloud_unit="ft"):
     wf=3.6 if wind_unit=="km/h" else 1; cf=.3048 if cloud_unit=="m" else 1
     base=r.estimated_cloud_base_ft;top=r.estimated_cloud_top_ft
     p,p_level=phenomenon(r)
+    diag=r.physics_diagnostics or {}
+    top_value=round(top*cf) if finite(top) else (diag.get("marine_cloud_top_note") if diag.get("marine_upper_cloud") or diag.get("marine_convective") else None)
+    if not finite(top) and finite(diag.get("marine_low_top_ft")):
+        top_value=f"Lớp thấp ~{round(diag['marine_low_top_ft']*cf)}; "+(diag.get("marine_cloud_top_note") or "chưa rõ đỉnh cao nhất")
+    if diag.get("marine_physics"):
+        cv=diag.get("ceiling_low_scenario_ft")
+        if finite(cv) and cv<1000:
+            p+=" · Trần thấp ước lượng";p_level=max(p_level,base_level(cv))
     low=(r.physics_diagnostics or {}).get("visibility_low_scenario_m")
     llevel=visibility_level(low)
     if llevel>=2 and llevel>visibility_level(r.visibility_m):
@@ -78,7 +86,7 @@ def screen(r,wind_unit="m/s",cloud_unit="ft"):
         p_level=max(p_level,llevel)
     rain=rain_amount(r)
     values=[p,round(r.visibility_m) if finite(r.visibility_m) else None,
-            round(base*cf) if finite(base) else None,round(top*cf) if finite(top) else None,
+            round(base*cf) if finite(base) else None,top_value,
             round(w*wf,1),round(g*wf,1),round(r.thunder_probability,1),round(rain,1),round(r.temperature_2m,1)]
     levels=[p_level,visibility_level(r.visibility_m),base_level(base),cloud_top_level(r),wind_level(w),
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]

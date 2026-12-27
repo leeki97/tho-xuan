@@ -13,6 +13,8 @@ def low_scenario(r):
 def ceiling_possible(r):
     if r.ceiling_range_ft and r.ceiling_range_ft[0] is not None:
         return r.ceiling_range_ft[0]
+    candidate=(r.physics_diagnostics or {}).get("low_deck_ceiling_candidate_ft")
+    if (r.physics_diagnostics or {}).get("marine_physics") and candidate is not None:return candidate
     return r.estimated_ceiling_ft
 
 def risks(r):
