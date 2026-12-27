@@ -4,6 +4,7 @@ from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
@@ -125,9 +126,149 @@ with st.expander("Đơn vị · giao diện",expanded=False):
 h=240; persist("h","240"); unit="ms" if wind=="m/s" else "kmh"
 if st.session_state.get("v3_nav") not in NAV:st.session_state["v3_nav"]=NAV[0]
 nav=st.radio("Trang",NAV,horizontal=True,key="v3_nav",label_visibility="collapsed")
-# Single-site pages need no data or forecasts for other locations.
-# Keep the full independent network for the comparison page only.
-active_codes=tuple(SITES) if nav=="So sánh sân bay" else (code,)
+# A shared non-blocking job: calculate 9 sites per group, two groups at once.
+# The public latest mirror contains the same raw records as the private archive.
+# Private reads are used only for missing/unavailable mirror records.
+@st.cache_resource(ttl=600,max_entries=2,show_spinner=False)
+def network_job(url,private,_key,window,formula_version):
+    def group(codes):
+        sites={name:site for name,site in AIRPORT_DATABASE.items() if site["code"] in codes}
+        repo=None
+        try:
+            if _key and (private or not _key.startswith("sb_secret_")):
+                repo=RawRepository(url,_key,private=False)
+        except SourceError:pass
+        current=datetime.now(TZ)
+        result=compute_batch(repo,current,sites=sites)
+        if private and _key:
+            missing={name:site for name,site in sites.items() if site["code"] not in result or
+                not result[site["code"]].run or result[site["code"]].run.local}
+            if missing:
+                try:
+                    direct=compute_batch(RawRepository(url,_key,private=True),current,sites=missing)
+                    for c,x in direct.items():
+                        if x.run or c not in result:result[c]=x
+                except SourceError:pass
+        return {c:result[c] for c in codes if c in result}
+    ordered=tuple(SITES)
+    # VVTX appears early even if its registry order changes.
+    ordered=tuple(sorted(ordered,key=lambda c:c!="VVTX"))
+    pool=ThreadPoolExecutor(max_workers=2,thread_name_prefix="compare-data")
+    parts=[ordered[i:i+9] for i in range(0,len(ordered),9)]
+    futures=tuple((part,pool.submit(group,part)) for part in parts)
+    pool.shutdown(wait=False)
+    return futures
+
+def network_snapshot(futures):
+    done={};pending=set();failed=set()
+    for codes,future in futures:
+        if not future.done():
+            pending.update(codes)
+            continue
+        try:
+            records=future.result()
+            for c in codes:
+                x=records.get(c)
+                if x is None or (x.rows and (x.rows[0].physics_diagnostics or {}).get("version")!=VERSION):
+                    failed.add(c)
+                else:done[c]=x
+        except Exception:
+            failed.update(codes)
+    return done,pending,failed
+
+def network_signature(window,completed,pending,failed):
+    return (window,tuple(sorted(completed)),tuple(sorted(pending)),tuple(sorted(failed)))
+
+@st.fragment(run_every="5s")
+def monitor_network(shown):
+    current=datetime.now(TZ)
+    window=slot(current)
+    completed,pending,failed=network_snapshot(network_job(url,bool(private_key),key,window,VERSION))
+    if network_signature(window,completed,pending,failed)!=shown:
+        st.rerun()
+    st.caption("Tự kiểm tra DATA 5 phút/lần.")
+
+def render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit):
+    current=datetime.now(TZ)
+    futures=network_job(url,bool(private_key),key,slot(current),VERSION)
+    completed,pending,failed=network_snapshot(futures)
+    previous=st.session_state.get("network_last",{})
+    batch={c:x for c,x in previous.items() if c in pending and x.rows and
+           (x.rows[0].physics_diagnostics or {}).get("version")==VERSION}
+    batch.update(completed)
+    st.session_state["network_last"]=batch
+    if pending:
+        st.progress((COUNT-len(pending))/COUNT,text=f"Đang tải nền · {COUNT-len(pending)}/{COUNT} điểm đã kiểm tra")
+        st.caption("Điểm đang cập nhật có thể hiện bản trước, được ghi rõ trong cột Bản DATA.")
+    else:
+        st.caption(f"DATA · {sum(bool(x.rows) for x in completed.values())}/{COUNT} điểm có bản hợp lệ · tự kiểm tra mỗi 5 phút")
+    if failed:st.warning(f"{len(failed)} điểm chưa xử lý được; thử lại ở lần kiểm tra tiếp theo.")
+    monitor_network(network_signature(slot(current),completed,pending,failed))
+    table=[];available=0
+    for c in selected_codes:
+        if zone!="Tất cả" and SITES[c][1]["group"]!=zone:continue
+        x=batch.get(c)
+        row=exact_at(x.rows,target) if x else None
+        values,levels=screen(row,wind,cloud_unit)
+        if fil=="Có tín hiệu theo dõi" and max(levels.values())<1:continue
+        if fil=="Thiếu dữ liệu" and (row is not None or c in pending):continue
+        if row is not None:available+=1
+        note=stamp(x) if x and x.run else "—"
+        if c in pending:
+            note=("Đang cập nhật · "+note) if x and x.run else "Đang tải"
+        elif row is None:
+            note=("Thiếu giờ · "+note) if x and x.run else ("Lỗi đọc DATA" if c in failed else "Chưa có DATA gốc")
+        elif x.run.local or age(x.run,current)>12:note+=" · Bản cũ"
+        table.append((selected_label(c),note,values,levels))
+    if sort=="Mức theo dõi":table.sort(key=lambda t:max(t[3].values()),reverse=True)
+    st.subheader(f"So sánh tại {tm(target)}")
+    st.caption(f"{available}/{len(table)} điểm hiển thị có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
+    if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
+    else:st.info("Đang chờ kết quả phù hợp bộ lọc." if pending else "Không có sân bay phù hợp bộ lọc.")
+
+if nav=="So sánh sân bay":
+    if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
+        saved_mode,saved_codes=saved_comparison()
+        st.session_state.setdefault("network_choice_mode",saved_mode)
+        st.session_state.setdefault("network_chosen",saved_codes if saved_mode=="Chọn riêng" else list(SITES))
+    cleaned=[c for c in st.session_state.network_chosen if c in SITES]
+    if cleaned!=st.session_state.network_chosen:st.session_state.network_chosen=cleaned
+    with st.expander("Cài đặt sân bay hiển thị",expanded=st.session_state.network_choice_mode=="Chọn riêng"):
+        mode=st.radio("Danh sách",["Tất cả","Chọn riêng"],horizontal=True,key="network_choice_mode")
+        if mode=="Chọn riêng":
+            a,b=st.columns(2)
+            if a.button("Chọn tất cả",use_container_width=True):st.session_state.network_chosen=list(SITES)
+            if b.button("Bỏ chọn hết",use_container_width=True):st.session_state.network_chosen=[]
+            chosen=st.multiselect("Chọn sân bay",list(SITES),format_func=selected_label,key="network_chosen")
+            persist("compare",",".join(chosen) if chosen else "none")
+        else:
+            chosen=list(SITES)
+            persist("compare","all")
+        st.caption("Lựa chọn được lưu trong liên kết đang mở; các bộ lọc bên dưới chỉ lọc danh sách này.")
+    selected_codes=[c for c in SITES if c in chosen]
+    st.caption(f"Đang chọn {len(selected_codes)}/{COUNT} điểm dự báo.")
+
+    slots=forecast_slots(now,h)
+    days=sorted({t.date() for t in slots})
+    a,b=st.columns(2)
+    day=a.selectbox("Ngày dự báo",days,format_func=lambda d:d.strftime("%d/%m/%Y"),key="network_day")
+    hour_options=[t.hour for t in slots if t.date()==day]
+    if st.session_state.get("network_hour") not in hour_options:
+        st.session_state["network_hour"]=hour_options[0]
+    hour=b.selectbox("Giờ dự báo (UTC+7)",hour_options,format_func=lambda t:f"{t:02d}:00",key="network_hour")
+    target=next(t for t in slots if t.date()==day and t.hour==hour)
+    a,b=st.columns(2)
+    zone=a.selectbox("Khu vực",["Tất cả"]+GROUPS,key="network_region")
+    fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi","Thiếu dữ liệu"])
+    sort=st.radio("Sắp xếp",["Thứ tự sân bay","Mức theo dõi"],horizontal=True,key="network_sort")
+    render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit)
+    st.caption("Điểm biển: nếu DATA chưa đủ hồ sơ độ cao, đỉnh mây ghi tín hiệu tầng mây thay vì số ft suy diễn.")
+    color_legend(wind,cloud_unit)
+    st.caption("Dự báo nghiên cứu · không thay thế METAR/TAF chính thức hoặc quyết định an toàn bay.")
+    st.stop()
+
+# Single-site pages remain synchronous and preserve local history.
+active_codes=(code,)
 with st.spinner("Đọc DATA gốc và tính dự báo…"):
     batch=get_batch(url,bool(private_key),key,slot(now),VERSION,active_codes)
     if any(x.rows and (x.rows[0].physics_diagnostics or {}).get("version")!=VERSION for x in batch.values()):
@@ -164,63 +305,6 @@ def full_levels(item):
     return bool(profile and set(profile[2])==set(profile[3]) and any(r.physics_diagnostics.get("cloud_v36_profile_available") for r in item.rows))
 profile_full=sum(full_levels(x) for x in batch.values())
 st.caption(f"Hồ sơ mây theo độ cao: {profile_count}/{len(active_codes)} điểm đang xem có mẫu hợp lệ · {profile_full}/{len(active_codes)} điểm đủ danh sách mực của mô hình · DATA gốc")
-if nav=="So sánh sân bay":
-    if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
-        saved_mode,saved_codes=saved_comparison()
-        st.session_state.setdefault("network_choice_mode",saved_mode)
-        st.session_state.setdefault("network_chosen",saved_codes if saved_mode=="Chọn riêng" else list(SITES))
-    cleaned=[c for c in st.session_state.network_chosen if c in SITES]
-    if cleaned!=st.session_state.network_chosen:st.session_state.network_chosen=cleaned
-    with st.expander("Cài đặt sân bay hiển thị",expanded=st.session_state.network_choice_mode=="Chọn riêng"):
-        mode=st.radio("Danh sách",["Tất cả","Chọn riêng"],horizontal=True,key="network_choice_mode")
-        if mode=="Chọn riêng":
-            a,b=st.columns(2)
-            if a.button("Chọn tất cả",use_container_width=True):st.session_state.network_chosen=list(SITES)
-            if b.button("Bỏ chọn hết",use_container_width=True):st.session_state.network_chosen=[]
-            chosen=st.multiselect("Chọn sân bay",list(SITES),format_func=selected_label,key="network_chosen")
-            persist("compare",",".join(chosen) if chosen else "none")
-        else:
-            chosen=list(SITES)
-            persist("compare","all")
-        st.caption("Lựa chọn được lưu trong liên kết đang mở; các bộ lọc bên dưới chỉ lọc danh sách này.")
-    selected_codes=[c for c in SITES if c in chosen]
-    st.caption(f"Đang chọn {len(selected_codes)}/{COUNT} điểm dự báo.")
-
-    slots=forecast_slots(now,h)
-    days=sorted({t.date() for t in slots})
-    a,b=st.columns(2)
-    day=a.selectbox("Ngày dự báo",days,format_func=lambda d:d.strftime("%d/%m/%Y"),key="network_day")
-    hour_options=[t.hour for t in slots if t.date()==day]
-    if st.session_state.get("network_hour") not in hour_options:
-        st.session_state["network_hour"]=hour_options[0]
-    hour=b.selectbox("Giờ dự báo (UTC+7)",hour_options,format_func=lambda t:f"{t:02d}:00",key="network_hour")
-    target=next(t for t in slots if t.date()==day and t.hour==hour)
-    a,b=st.columns(2)
-    zone=a.selectbox("Khu vực",["Tất cả"]+GROUPS,key="network_region")
-    fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi","Thiếu dữ liệu"])
-    sort=st.radio("Sắp xếp",["Thứ tự sân bay","Mức theo dõi"],horizontal=True,key="network_sort")
-    table=[];available=0
-    for c in selected_codes:
-        x=batch[c]
-        row=exact_at(x.rows,target)
-        if zone!="Tất cả" and SITES[c][1]["group"]!=zone:continue
-        values,levels=screen(row,wind,cloud_unit)
-        if fil=="Có tín hiệu theo dõi" and max(levels.values())<1:continue
-        if fil=="Thiếu dữ liệu" and row is not None:continue
-        if row is not None:available+=1
-        note=stamp(x) if x.run else "—"
-        if row is None:note=("Thiếu giờ · "+note) if x.run else "Chưa có DATA gốc"
-        elif x.run.local or age(x.run,now)>12:note+=" · Bản cũ"
-        table.append((selected_label(c),note,values,levels))
-    if sort=="Mức theo dõi":table.sort(key=lambda t:max(t[3].values()),reverse=True)
-    st.subheader(f"So sánh tại {tm(target)}")
-    st.caption(f"{available}/{len(table)} điểm hiển thị có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
-    if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
-    else:st.info("Không có sân bay phù hợp bộ lọc.")
-    st.caption("Điểm biển: nếu DATA chưa đủ hồ sơ độ cao, đỉnh mây ghi tín hiệu tầng mây thay vì số ft suy diễn.")
-    color_legend(wind,cloud_unit)
-    st.caption("Dự báo nghiên cứu · không thay thế METAR/TAF chính thức hoặc quyết định an toàn bay.")
-    st.stop()
 if not rows:
     st.warning(f"{label(code)} · {item.error or 'Không có giờ dự báo trong thời hạn đã chọn.'}")
     if st.button("Đọc lại DATA"):get_batch.clear();st.rerun()

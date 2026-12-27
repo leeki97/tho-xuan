@@ -1,5 +1,6 @@
 """Streamlit smoke; raw fixture computed by V3, no network or private data."""
 import unittest
+import time
 from datetime import datetime,timedelta
 from dataclasses import replace
 from unittest.mock import patch
@@ -18,6 +19,15 @@ class DashboardSmoke(unittest.TestCase):
         import streamlit as st
         st.cache_resource.clear()
         st.cache_data.clear()
+
+    def wait_network(self,app):
+        # Comparison intentionally returns before its background jobs finish.
+        deadline=time.monotonic()+5
+        while not any(x.value.startswith("DATA · ") for x in app.caption) and time.monotonic()<deadline:
+            time.sleep(.05)
+            app.run()
+        self.assertFalse(app.exception,str(app.exception))
+        self.assertTrue(any(x.value.startswith("DATA · ") for x in app.caption))
 
     def test_pages(self):
         now=datetime.now(TZ).replace(minute=0,second=0,microsecond=0)
@@ -45,6 +55,7 @@ class DashboardSmoke(unittest.TestCase):
                 app.radio(key="v3_nav").set_value(page).run()
                 self.assertFalse(app.exception,f"{page}: {app.exception}")
                 if page=="So sánh sân bay":
+                    self.wait_network(app)
                     self.assertFalse(any("Sân bay ưu tiên" in sb.options for sb in app.selectbox))
                     self.assertEqual(app.selectbox(key="network_hour").value,now.hour)
                     self.assertTrue(any("1/45 điểm hiển thị có dữ liệu đúng giờ" in x.value for x in app.caption))
@@ -81,6 +92,7 @@ class DashboardSmoke(unittest.TestCase):
             for page in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
                 app.radio(key="v3_nav").set_value(page).run()
                 self.assertFalse(app.exception,str(app.exception))
+                if page=="So sánh sân bay":self.wait_network(app)
                 if page=="Dự báo giờ":
                     self.assertTrue(any("Ci / Cs / Cc" in x.value or "Cs / Ci" in x.value or "tầng cao" in x.value.lower() or "Nghi mây Ci" in x.value for x in app.markdown))
                     self.assertFalse(any("Trần mây (ước lượng)" in x.value for x in app.markdown))
