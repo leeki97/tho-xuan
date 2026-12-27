@@ -227,7 +227,7 @@ def filter_forecasts_by_day_24h(
 def get_weather_icon(fc: HourlyForecast) -> str:
     if fc.weather_code in (95,96,99) or fc.thunder_probability >= 45:
         return "⛈️"
-    if fc.weather_code in (45,48) or ((fc.physics_diagnostics or {}).get("version")=="dubaosanbay-physics-v3.1" and fc.visibility_m is not None and fc.visibility_m<=5000 and fc.relative_humidity_2m>=88 and fc.temperature_2m-fc.dew_point_2m<=1.6):
+    if fc.weather_code in (45,48) or ((fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2") and fc.visibility_m is not None and fc.visibility_m<=5000 and fc.relative_humidity_2m>=88 and fc.temperature_2m-fc.dew_point_2m<=1.6):
         return "🌫️"
     if fc.weather_code in (51,53,55,56,57) or fc.drizzle_risk:
         return "🌦️"
@@ -822,5 +822,6 @@ def render_aviation_charts(
                     unsafe_allow_html=True)
         plot([("Nhiệt độ", temp, "#dc592b", "solid"),
               ("Điểm sương", dew, "#3473cb", "dash")], "°C")
+
 
 
