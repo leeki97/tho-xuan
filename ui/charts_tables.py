@@ -2,6 +2,7 @@
 """Bảng số liệu từng giờ, kéo chuột ngang và biểu đồ khí tượng hàng không."""
 
 from __future__ import annotations
+from cloud_display import format_band
 
 import html
 import json
@@ -227,7 +228,7 @@ def filter_forecasts_by_day_24h(
 def get_weather_icon(fc: HourlyForecast) -> str:
     if fc.weather_code in (95,96,99) or fc.thunder_probability >= 45:
         return "⛈️"
-    if fc.weather_code in (45,48) or ((fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4") and fc.visibility_m is not None and fc.visibility_m<=5000 and fc.relative_humidity_2m>=88 and fc.temperature_2m-fc.dew_point_2m<=1.6):
+    if fc.weather_code in (45,48) or ((fc.physics_diagnostics or {}).get("version") in ("dubaosanbay-physics-v3.1","dubaosanbay-physics-v3.2","dubaosanbay-physics-v3.3","dubaosanbay-physics-v3.4","dubaosanbay-physics-v3.5") and fc.visibility_m is not None and fc.visibility_m<=5000 and fc.relative_humidity_2m>=88 and fc.temperature_2m-fc.dew_point_2m<=1.6):
         return "🌫️"
     if fc.weather_code in (51,53,55,56,57) or fc.drizzle_risk:
         return "🌦️"
@@ -462,13 +463,23 @@ def render_rp5_horizontal_table(
             base_sub = f"{base_ft:.0f} ft"
 
         diag=fc.physics_diagnostics or {}
+        if base_ft is None and diag.get("cloud_base_band_ft"):
+            base_main=format_band(diag["cloud_base_band_ft"],cloud_unit) or "—"
+            base_sub=html.escape(diag.get("cloud_base_band_note") or "Dải tầng")
         if top_ft is None:
             top_main, top_sub = "—", "—"
             if diag.get("marine_upper_cloud") or diag.get("marine_convective"):
                 top_sub=html.escape(diag.get("marine_cloud_top_note","Chưa rõ đỉnh"))
         low_top=_cloud_ft_or_none(diag.get("marine_low_top_ft"))
-        if low_top is not None and top_ft is None:
-            top_main=f"Lớp thấp ~{convert_cloud_ft(low_top,cloud_unit):.0f} {cloud_unit}"
+        if top_ft is None:
+            top_band=format_band(diag.get("cloud_top_band_ft"),cloud_unit)
+            if top_band:
+                top_main=top_band
+                top_sub=html.escape(diag.get("cloud_top_band_note") or "Dải tầng; chưa rõ đỉnh")
+            if low_top is not None:
+                low_note=f"Lớp thấp ~{convert_cloud_ft(low_top,cloud_unit):.0f} {cloud_unit}"
+                if top_band:top_sub=html.escape(low_note)+" · "+top_sub
+                else:top_main=low_note
         if top_ft is not None and cloud_unit == "ft":
             top_main = f"{top_ft:.0f} ft"
             top_sub = f"{int(round(top_ft * 0.3048))} m"
@@ -491,7 +502,11 @@ def render_rp5_horizontal_table(
             f'<th scope="col" class="hour-cell sticky-top-hour{current_cls} {cell_cls}">'
             f'{dt:%H:%M}{hour_badge}</th>'
         )
-        rows_by_key["icon"].append(f'<td class="{cell_cls}" style="font-size:17px;">{get_weather_icon(fc)}</td>')
+        regime=diag.get("cloud_rain_regime")
+        wet_labels={"mưa tầng":"Mưa tầng?","mưa rào":"Mưa rào","mưa phùn":"Mưa phùn","mưa":"Mưa","dông":"Dông","đóng băng/tuyết":"Giáng thủy lạnh"}
+        label=wet_labels.get(regime)
+        regime_html=f'<div class="rp5-unit">{html.escape(label)}</div>' if label else ""
+        rows_by_key["icon"].append(f'<td class="{cell_cls}" style="font-size:17px;">{get_weather_icon(fc)}{regime_html}</td>')
         rows_by_key["cloud_hint"].append(
             f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}">{html.escape(fc.cloud_type_hint)}</td>'
         )
@@ -514,6 +529,10 @@ def render_rp5_horizontal_table(
         )
         cei=_cloud_ft_or_none(fc.estimated_ceiling_ft)
         cei_text="—" if cei is None else f"{convert_cloud_ft(cei,cloud_unit):.0f} {cloud_unit}"
+        if cei is None and diag.get("cloud_ceiling_band_ft"):
+            cei_text=html.escape(format_band(diag["cloud_ceiling_band_ft"],cloud_unit) or "—")+f'<div class="rp5-unit">{html.escape(diag.get("cloud_ceiling_band_note") or "Dải tầng")}</div>' 
+        if cei is None and not diag.get("cloud_ceiling_band_ft") and diag.get("cloud_ceiling_band_note"):
+            cei_text=f'—<div class="rp5-unit">{html.escape(diag["cloud_ceiling_band_note"])}</div>'
         rows_by_key["marine_ceiling"].append(
             f'<td class="{cell_cls}" style="background:{get_ceiling_bg(cei)}" title="{html.escape(fc.ceiling_note)}">{cei_text}</td>')
         rows_by_key["cloud_top"].append(

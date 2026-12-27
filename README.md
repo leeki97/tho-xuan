@@ -1,4 +1,4 @@
-# DUBAOSANBAY Physics V3.4 — dự báo khí tượng sân bay
+# DUBAOSANBAY Physics V3.5 — dự báo khí tượng sân bay
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
@@ -50,3 +50,6 @@ cao giả. Không cần METAR, không đọc sản phẩm SANBAY.
 
 ## V3.4 Cloud–Rain (45 điểm)
 [Xem công thức, replay và giới hạn](PHYSICS_V34_VALIDATION.md). Mọi tầng có tín hiệu được liệt kê ngắn gọn, không gán loại mây chiếm ưu thế. Giữ lượng mưa DATA nguyên gốc, phân biệt thời điểm mây với lượng mưa tích lũy giờ liền trước; tách chỉ số mưa khỏi loại mây cao. Cả 45 điểm nhận hồ sơ mây theo mực áp suất nếu có.
+
+## V3.5 Cloud Classification Physics (45 điểm)
+[Xem phương pháp, đối chứng và giới hạn](PHYSICS_V35_VALIDATION.md). Nhận dạng ứng viên 10 loại mây và Cu fra/hum/med/con, Ns trong mưa tầng ẩm kéo dài, từng tầng độc lập. Dấu ? là ứng viên, không phải hình thái thực đo. Dải tầng được hiển thị riêng với số ước lượng chân/trần/đỉnh; không tự suy ra trần cao khi đang có mưa. Lượng mưa DATA, mã WMO, gió, nhiệt độ và tầm nhìn không đổi.
