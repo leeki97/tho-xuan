@@ -2,6 +2,7 @@
 from html import escape
 import streamlit as st
 from comparison import COLORS
+from cloud_display import compact_cloud_cell
 
 def color_legend(wind_unit,cloud_unit):
     def seq(numbers,factor):
@@ -34,12 +35,13 @@ def render_table(records,columns):
     body=[]
     for airport,note,values,levels in records:
         rank=max(levels.values(),default=-1)
-        def cell(v,level):
+        def cell(v,level,column=None):
             bg,fg,desc=COLORS[level]
             shown="—" if v is None else (f"{v:,}".replace(","," ") if isinstance(v,int) else f"{v:.1f}" if isinstance(v,float) else str(v))
+            if column and column.startswith(("Chân mây (","Đỉnh mây (")):shown=compact_cloud_cell(v)
             return f'<td style="background:{bg};color:{fg}" title="{escape(desc)}">{escape(shown)}</td>'
         body.append(f'<tr><th scope="row">{escape(airport)}</th>'+cell(COLORS[rank][2],rank)+
-                    ''.join(cell(values.get(c),levels.get(c,-1)) for c in columns)+f'<td>{escape(note)}</td></tr>')
+                    ''.join(cell(values.get(c),levels.get(c,-1),c) for c in columns)+f'<td>{escape(note)}</td></tr>')
     st.markdown('''<style>
     .network-scroll{overflow:auto;max-height: min(740px,76vh);border:1px solid #cbd8e4;border-radius:11px;background:#fff}
     .network-scroll table{width:max-content;min-width:100%;border-spacing:0;border-collapse:separate;font-size:13px;line-height:1.35;color:#1d3348;font-variant-numeric:tabular-nums;margin:0}

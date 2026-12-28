@@ -63,20 +63,26 @@ class HourlyComparison(unittest.TestCase):
         self.assertEqual(r.cloud_type_hint,"Cu fra/St?")
         self.assertEqual(r.estimated_ceiling_ft,600)
     def test_compact_cloud_values(self):
-        from cloud_display import cloud_height_label, cloud_height_detail
+        from cloud_display import cloud_height_label, cloud_height_detail, compact_cloud_cell
         d={"cloud_base_band_ft":[0,9900],"cloud_top_band_ft":[0,9900],
            "cloud_base_band_note":"Dải tầng thấp; chưa rõ chân",
            "cloud_top_band_note":"Dải tầng thấp; chưa rõ đỉnh"}
         r=replace(self.rows[0],estimated_cloud_base_ft=None,estimated_cloud_top_ft=None,physics_diagnostics=d)
         vals,levels=screen(r)
-        self.assertEqual(vals["Chân mây (m)"],"0–3 100 m (dải)")
-        self.assertEqual(vals["Đỉnh mây (m)"],"0–3 100 m (dải)")
+        self.assertEqual(vals["Chân mây (m)"],"0–3100 m")
+        self.assertEqual(vals["Đỉnh mây (m)"],"0–3100 m")
         self.assertEqual(levels["Chân mây (m)"],-1)
-        self.assertEqual(screen(r,cloud_unit="ft")[0]["Đỉnh mây (ft)"],"0–9 900 ft (dải)")
+        self.assertEqual(screen(r,cloud_unit="ft")[0]["Đỉnh mây (ft)"],"0–9900 ft")
         self.assertEqual(cloud_height_detail(d,"base"),d["cloud_base_band_note"])
         self.assertEqual(cloud_height_label(492,d,"base"),"150 m")
         self.assertEqual(cloud_height_label(None,{},"top"),"—")
-        self.assertEqual(cloud_height_label(None,{"marine_low_top_ft":492},"top"),"~150 m (lớp thấp)")
+        self.assertEqual(cloud_height_label(None,{"marine_low_top_ft":492},"top"),"—")
+        self.assertIn("~150 m",cloud_height_detail({"marine_low_top_ft":492},"top"))
+        self.assertEqual(compact_cloud_cell("0–3 000 m (dải)"),"0–3000 m")
+        self.assertEqual(compact_cloud_cell("≥7 900 m · Tầng cao; chưa rõ đỉnh"),"≥7900 m")
+        self.assertEqual(compact_cloud_cell("Lớp thấp ~4600 ft; 9 800–26 300 ft · Tầng trung; chưa rõ đỉnh"),"9800–26300 ft")
+        self.assertEqual(compact_cloud_cell("~150 m (lớp thấp)"),"—")
+        self.assertEqual(compact_cloud_cell(7900),"7900")
     def test_no_data_and_cloud_top(self):
         values,levels=screen(None)
         self.assertTrue(all(v is None for v in values.values()))

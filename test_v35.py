@@ -73,7 +73,7 @@ class Classification(unittest.TestCase):
         self.assertIn("Chưa rõ tầng mưa",r.cloud_type_hint)
         self.assertIsNone(d["cloud_top_band_ft"][1])
         self.assertGreater(d["cloud_top_band_ft"][0],25000)
-        self.assertIn("(dải)",screen(r)[0]["Đỉnh mây (m)"])
+        self.assertTrue(screen(r)[0]["Đỉnh mây (m)"].startswith("≥"))
         self.assertFalse(d["cloud_ns_candidate"])
         a=pred(fixture(cloud_cover_low=0,cloud_cover_mid=0,cloud_cover_high=0,cloud_cover=0))
         b=pred(fixture(cloud_cover_low=0,cloud_cover_mid=0,cloud_cover_high=90,cloud_cover=90))
