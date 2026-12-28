@@ -6,29 +6,46 @@ def format_band(bounds,unit):
     from math import floor,ceil
     lo=int(floor(bounds[0]*f/100)*100)
     hi=None if bounds[1] is None else int(ceil(bounds[1]*f/100)*100)
-    return f"≥{lo:,} {unit}".replace(","," ") if hi is None else f"{lo:,}–{hi:,} {unit}".replace(","," ")
+    return f"≥{lo} {unit}" if hi is None else f"{lo}–{hi} {unit}"
 def band_note(d,kind,unit):
     bounds=format_band(d.get(f"cloud_{kind}_band_ft"),unit)
     if not bounds:return None
-    return f"{bounds} (dải)"
+    return bounds
 
 def cloud_height_label(value_ft,d,kind,unit="m"):
     """One compact value or explicitly uncertain band; never a fabricated height."""
     from math import isfinite
     f=.3048 if unit=="m" else 1.
     def valid(v):return isinstance(v,(int,float)) and isfinite(v) and v>=0
-    if valid(value_ft):return f"{round(value_ft*f):,} {unit}".replace(","," ")
+    if valid(value_ft):return f"{round(value_ft*f)} {unit}"
     band=band_note(d,kind,unit)
     if band:return band
-    low=d.get("marine_low_top_ft")
-    if kind=="top" and valid(low):
-        return f"~{round(low*f):,} {unit} (lớp thấp)".replace(","," ")
+    # The overall top is unknown if only a low-layer top was diagnosed.
     return "—"
 
-def cloud_height_detail(d,kind):
-    """Keep the full uncertainty note in the hourly-cell tooltip."""
+def compact_cloud_cell(value):
+    """Render both freshly calculated and older precomputed height strings."""
+    import re
+    if value is None:return "—"
+    if isinstance(value,(int,float)):return str(round(value))
+    text=str(value)
+    # Older snapshots can contain long textual notes; prefer the bound, not
+    # a low-layer-only top or an invented upper endpoint.
+    match=re.search(r"(≥\s*\d[\d ]*|\d[\d ]*–\s*\d[\d ]*)\s*(m|ft)\b",text)
+    if match:return f"{match[1].replace(' ','')} {match[2]}"
+    match=re.fullmatch(r"\s*(\d[\d ]*)\s*(m|ft)?\s*",text)
+    if match:return match[1].replace(" ","")+(f" {match[2]}" if match[2] else "")
+    return "—"
+
+def cloud_height_detail(d,kind,unit="m"):
+    """Retain full uncertainty and lower-layer geometry in a tooltip."""
+    from math import isfinite
     notes=[d.get(f"cloud_{kind}_band_note")]
-    if kind=="top":notes.append(d.get("marine_cloud_top_note"))
+    if kind=="top":
+        notes.append(d.get("marine_cloud_top_note"))
+        low=d.get("marine_low_top_ft")
+        if isinstance(low,(int,float)) and isfinite(low) and low>=0:
+            notes.append(f"Đỉnh lớp thấp ~{round(low*(.3048 if unit=='m' else 1))} {unit}; chưa xác định đỉnh cao nhất")
     return " · ".join(dict.fromkeys(n for n in notes if n))
 
 
