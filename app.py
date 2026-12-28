@@ -101,10 +101,10 @@ def get_batch(url,private,_key,slot,formula_version,codes):
 now=datetime.now(TZ)
 def slot(now):return int(now.timestamp())//300
 # Persistent URL choices: independent of a browser session and shareable.
-wu=["m/s","km/h"]; cu=["m","ft"]; themes=["Theo thiết bị","Sáng","Tối"]
+wu=["m/s","km/h"]; themes=["Theo thiết bị","Sáng","Tối"]
 if st.session_state.get("v3_site") not in SITES:
     st.session_state.v3_site=default("site",SITES,"VVTX")
-for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_c","cloud",cu,"m"),("v3_theme","theme",themes,"Theo thiết bị")]:
+for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
 st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.8</span></div>',unsafe_allow_html=True)
@@ -117,12 +117,16 @@ with b:
 persist("site",code)
 if "fav" in st.query_params: del st.query_params["fav"]
 st.session_state.pop("v3_fav",None)
+# Metres only for all cloud heights. Migrate saved ft URLs and old sessions.
+st.session_state.pop("v3_c",None)
+cloud_unit="m"
+persist("cloud",cloud_unit)
 with st.expander("Đơn vị · giao diện",expanded=False):
     a,b,c=st.columns(3)
     wind=a.selectbox("Gió",wu,key="v3_w")
-    cloud_unit=b.selectbox("Mây",cu,key="v3_c")
+    b.caption("Độ cao mây: m")
     theme=c.selectbox("Giao diện thẻ",themes,key="v3_theme")
-    for p,v in [("wind",wind),("cloud",cloud_unit),("theme",theme)]:persist(p,v)
+    for p,v in [("wind",wind),("theme",theme)]:persist(p,v)
 h=240; persist("h","240"); unit="ms" if wind=="m/s" else "kmh"
 if st.session_state.get("v3_nav") not in NAV:st.session_state["v3_nav"]=NAV[0]
 nav=st.radio("Trang",NAV,horizontal=True,key="v3_nav",label_visibility="collapsed")
@@ -395,14 +399,22 @@ if nav=="Dự báo giờ":
     st.markdown(render_rp5_horizontal_table(daily,wind,cloud_unit,group_filter=group,selected_day=selected_day,reference_now=now,show_past_hours=past),unsafe_allow_html=True)
     enable_horizontal_drag_scroll("rp5-container",render_nonce=f"{code}-{day}-{wind}-{cloud_unit}-{group}-{past}")
     export=[]
-    def metres(ft):return None if ft is None else round(ft*.3048,1)
+    def metres(ft):
+        if ft is None:return None
+        if isinstance(ft,(list,tuple)):return [metres(v) for v in ft]
+        return round(ft*.3048,1)
+    def layers_metres(diag):
+        layers=diag.get("cloud_v38_layers",diag.get("cloud_v37_layers"))
+        if layers is None:return None
+        return [{(k[:-3]+"_m" if k.endswith("_ft") else k):
+                 (metres(v) if k.endswith("_ft") else v) for k,v in layer.items()} for layer in layers]
     for r in daily:
         # Historical rows are marked; do not attach the current capture to old forecasts.
         historical=parse_local_dt(r.forecast_time)<now.replace(minute=0,second=0,microsecond=0)
         export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),"core_captured":None if historical else core_capture(run).isoformat(),
             "cycle":(r.physics_diagnostics or {}).get("raw_cycle"),"historical_forecast":historical,
             "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
-            "cloud_type":readable_cloud_hint(r.cloud_type_hint, r.estimated_cloud_base_ft),"cloud_morphology_layers":(r.physics_diagnostics or {}).get("cloud_v38_layers",(r.physics_diagnostics or {}).get("cloud_v37_layers")),"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_ft":(r.physics_diagnostics or {}).get("cloud_base_band_ft"),"cloud_top_band_ft":(r.physics_diagnostics or {}).get("cloud_top_band_ft"),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_m":metres(r.estimated_cloud_base_ft),"cloud_top_m":metres(r.estimated_cloud_top_ft),"cloud_base_ft":r.estimated_cloud_base_ft,"cloud_top_ft":r.estimated_cloud_top_ft,"marine_low_top_ft":(r.physics_diagnostics or {}).get("marine_low_top_ft"),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),
+            "cloud_type":readable_cloud_hint(r.cloud_type_hint, r.estimated_cloud_base_ft),"cloud_morphology_layers":layers_metres(r.physics_diagnostics or {}),"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_m":metres((r.physics_diagnostics or {}).get("cloud_base_band_ft")),"cloud_top_band_m":metres((r.physics_diagnostics or {}).get("cloud_top_band_ft")),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_m":metres(r.estimated_cloud_base_ft),"cloud_top_m":metres(r.estimated_cloud_top_ft),"marine_low_top_m":metres((r.physics_diagnostics or {}).get("marine_low_top_ft")),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),
             f"wind_{wind}":r.wind_speed_10m,f"gust_{wind}":r.wind_gusts_10m,"wind_deg":r.wind_direction_10m,"temperature_c":r.temperature_2m,
             "dewpoint_c":r.dew_point_2m,"rain_mm":max(r.precipitation,r.rain,r.showers),"precipitation_raw_mm":r.precipitation,"rain_index":r.pop_calibrated,"thunder_index":r.thunder_probability})
     st.download_button("Tải CSV bảng đang xem",pd.DataFrame(export).to_csv(index=False).encode("utf-8-sig"),file_name=f"{code}-DUBAOSANBAY.csv",mime="text/csv")

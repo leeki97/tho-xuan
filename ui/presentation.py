@@ -211,7 +211,7 @@ def _render_default_presentation_tabs() -> None:
     with tab5:
         st.markdown(
             "**1. Tích hợp dữ liệu đa tầng & chuẩn hóa thông số bay:**\n\n"
-            "- Quy đổi trực tiếp đáy mây, đỉnh mây giữa **feet (ft)** và **mét (m)**, tầm nhìn sang **km**, gió giữa **km/h** và **m/s**.\n\n"
+            "- Tất cả độ cao chân mây, đỉnh mây và khoảng độ cao mây hiển thị bằng **mét (m)**; tầm nhìn bằng **m**; gió mặc định **m/s** (có thể đổi sang km/h).\n\n"
             "**2. Cảnh báo trực quan & lọc nhóm thông số:**\n\n"
             "- Phân tách rõ từng ngày trên bảng ngang, làm nổi bật ngưỡng tầm nhìn thấp, đáy mây thấp, dạng mây/đối lưu và gió giật."
         )

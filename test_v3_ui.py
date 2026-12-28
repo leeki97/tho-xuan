@@ -45,6 +45,9 @@ class DashboardSmoke(unittest.TestCase):
             app=AppTest.from_file(str(Path(__file__).with_name("app.py")),default_timeout=30)
             app.query_params["h"]="48"
             app.query_params["fav"]="VVTX,VVNB"
+            # Legacy links and sessions that formerly selected ft must migrate.
+            app.query_params["cloud"]="ft"
+            app.session_state["v3_c"]="ft"
             app.run()
             self.assertFalse(app.exception, str(app.exception))
             self.assertNotIn("fav",app.query_params)
@@ -53,7 +56,9 @@ class DashboardSmoke(unittest.TestCase):
             self.assertIn(app.query_params["h"],("240",["240"]))
             self.assertEqual(app.radio(key="v3_nav").options,["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"])
             self.assertEqual(app.radio(key="v3_nav").value,"Hình thế")
-            self.assertEqual(app.selectbox(key="v3_c").value,"m")
+            self.assertIn(app.query_params["cloud"],("m",["m"]))
+            self.assertTrue(any("Độ cao mây: m" in x.value for x in app.caption))
+            self.assertFalse(any(sb.key=="v3_c" for sb in app.selectbox))
             self.assertEqual(app.selectbox(key="v3_w").value,"m/s")
             self.assertFalse(any("Móng Cái" in x for x in app.selectbox(key="v3_site").options))
             for page in ("So sánh sân bay","Dự báo giờ","Biểu đồ","Hình thế"):
@@ -68,6 +73,10 @@ class DashboardSmoke(unittest.TestCase):
                     self.assertIn('<th scope="row">Thổ Chu</th>',table)
                     self.assertIn('<th scope="row">Thọ Xuân</th>',table)
                     self.assertNotIn("Quy hoạch · điểm khí tượng đảo",table)
+                    self.assertIn("Chân mây (m)",table)
+                    self.assertIn("Đỉnh mây (m)",table)
+                    self.assertNotIn("Chân mây (ft)",table)
+                    self.assertNotIn("Đỉnh mây (ft)",table)
                     app.selectbox(key="network_day").set_value(now.date()+timedelta(days=7)).run()
                     self.assertFalse(app.exception,str(app.exception))
                     self.assertTrue(any("0/45 điểm hiển thị có dữ liệu đúng giờ" in x.value for x in app.caption))
@@ -79,6 +88,10 @@ class DashboardSmoke(unittest.TestCase):
                     self.assertIn(app.query_params["compare"],("VVTX,VVDB,X-TRUONGSA",["VVTX,VVDB,X-TRUONGSA"]))
                 if page=="Dự báo giờ":
                     self.assertEqual(app.selectbox(key="v3_table_day").value,"Tất cả ngày")
+                    table=" ".join(x.value for x in app.markdown if "rp5-container" in x.value)
+                    self.assertIn('Chân mây <span class="rp5-unit">(m)</span>',table)
+                    self.assertIn('Đỉnh mây <span class="rp5-unit">(m)</span>',table)
+                    self.assertNotIn('class="rp5-unit">(ft)</span>',table)
                     app.selectbox(key="v3_table_group").set_value("Mây, Tầm nhìn & Gió").run()
                     self.assertFalse(app.exception,str(app.exception))
     def test_metric_display(self):
