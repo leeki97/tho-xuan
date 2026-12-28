@@ -5,7 +5,7 @@ All level thresholds operate on canonical units (m, ft, m/s, mm/h, °C).
 from datetime import timedelta
 from math import isfinite
 from meteorology import parse_local_dt, _fog_or_mist_code
-from cloud_display import band_note, readable_cloud_hint, sky_class
+from cloud_display import cloud_height_label, readable_cloud_hint, sky_class
 
 COLORS={
     -1:("#edf0f4","#526376","Chưa xác định / không phân mức"),
@@ -65,7 +65,7 @@ def forecast_slots(now,hours=240):
     return [anchor+timedelta(hours=i) for i in range(hours)]
 def exact_at(rows,target):
     return next((r for r in rows if parse_local_dt(r.forecast_time)==target),None)
-def screen(r,wind_unit="m/s",cloud_unit="ft"):
+def screen(r,wind_unit="m/s",cloud_unit="m"):
     """Return display values and matching per-field levels (no synthesized values)."""
     labels=["Hiện tượng","Tầm nhìn (m)","Dạng mây",f"Chân mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})",
             f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)"]
@@ -76,13 +76,10 @@ def screen(r,wind_unit="m/s",cloud_unit="ft"):
     base=r.estimated_cloud_base_ft;top=r.estimated_cloud_top_ft
     p,p_level=phenomenon(r)
     diag=r.physics_diagnostics or {}
-    top_value=round(top*cf) if finite(top) else (diag.get("marine_cloud_top_note") if diag.get("marine_upper_cloud") or diag.get("marine_convective") else None)
-    if not finite(top) and finite(diag.get("marine_low_top_ft")):
-        top_value=f"Lớp thấp ~{round(diag['marine_low_top_ft']*cf)}; "+(diag.get("marine_cloud_top_note") or "chưa rõ đỉnh cao nhất")
-    if not finite(top) and diag.get("cloud_top_band_ft"):
-        top_value=band_note(diag,"top",cloud_unit)
-        if finite(diag.get("marine_low_top_ft")):
-            top_value=f"Lớp thấp ~{round(diag['marine_low_top_ft']*cf)} {cloud_unit}; "+top_value
+    top_value=round(top*cf) if finite(top) else cloud_height_label(None,diag,"top",cloud_unit)
+    if top_value=="—":top_value=None
+    base_value=round(base*cf) if finite(base) else cloud_height_label(None,diag,"base",cloud_unit)
+    if base_value=="—":base_value=None
     low=(r.physics_diagnostics or {}).get("visibility_low_scenario_m")
     llevel=visibility_level(low)
     if llevel>=2 and llevel>visibility_level(r.visibility_m):
@@ -92,7 +89,7 @@ def screen(r,wind_unit="m/s",cloud_unit="ft"):
     cloud_name=readable_cloud_hint(r.cloud_type_hint, base)
     if cloud_name=="Quang mây" and sky_class(r)>0:cloud_name="Mây chưa rõ dạng"
     values=[p,round(r.visibility_m) if finite(r.visibility_m) else None,
-            cloud_name, round(base*cf) if finite(base) else band_note(diag,"base",cloud_unit),top_value,
+            cloud_name, base_value,top_value,
             round(w*wf,1),round(g*wf,1),round(r.thunder_probability,1),round(rain,1),round(r.temperature_2m,1)]
     levels=[p_level,visibility_level(r.visibility_m),-1,base_level(base),cloud_top_level(r),wind_level(w),
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]
