@@ -3,7 +3,7 @@ import unittest
 from dataclasses import replace, asdict
 from test_v35 import fixture,S
 from test_v36 import bestprofile
-from independent_forecast import calculate_independent,VERSION,V36_VERSION
+from independent_forecast import calculate_independent,V37_VERSION as VERSION,V36_VERSION
 from physics_v37 import label_layer,group,reconcile_high_top
 from physics_v33 import FT
 

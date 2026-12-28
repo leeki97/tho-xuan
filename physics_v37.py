@@ -151,6 +151,8 @@ def note(f,n,b,t,source,l=None,band=None):
     return dict(genus=n,base_ft=rounded(b),top_ft=rounded(t),
         base_bracket_ft=l.get("base_range") if l else None,
         top_bracket_ft=l.get("top_range") if l else None,
+        first_cloudy_ft=l.get("first") if l else None,
+        last_cloudy_ft=l["samples"][-1][0] if l and l.get("samples") else None,
         thickness_m=round(f["depth"]) if f and f["depth"] is not None else None,
         cover_pct=round(f["cover"],1) if f else None,
         temp_min_c=round(f["tmin"],1) if f and f["tmin"] is not None else None,

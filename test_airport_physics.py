@@ -114,7 +114,13 @@ class AirportPhysics(unittest.TestCase):
         lo,hi=f.ceiling_range_ft
         self.assertLessEqual(lo,f.estimated_ceiling_ft)
         self.assertLessEqual(f.estimated_ceiling_ft,hi)
-        self.assertLessEqual(hi,f.estimated_cloud_top_ft)
+        if f.estimated_cloud_top_ft is not None:
+            self.assertLessEqual(hi,f.estimated_cloud_top_ft)
+        else:
+            top_band=f.physics_diagnostics["cloud_top_band_ft"]
+            self.assertIsNotNone(top_band)
+            self.assertGreaterEqual(top_band[0],f.estimated_ceiling_ft)
+            if top_band[1] is not None:self.assertLessEqual(hi,top_band[1])
         self.assertIn("dưới",f.ceiling_risk)
         d["best_match"]["hourly"]["cloud_cover"]=[0]*3
         d["best_match"]["hourly"]["cloud_cover_low"]=[0]*3
