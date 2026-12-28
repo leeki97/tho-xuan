@@ -455,8 +455,8 @@ def render_rp5_horizontal_table(
         diag=fc.physics_diagnostics or {}
         base_main=html.escape(cloud_height_label(base_ft,diag,"base",cloud_unit))
         top_main=html.escape(cloud_height_label(top_ft,diag,"top",cloud_unit))
-        base_detail=html.escape(cloud_height_detail(diag,"base"),quote=True)
-        top_detail=html.escape(cloud_height_detail(diag,"top"),quote=True)
+        base_detail=html.escape(cloud_height_detail(diag,"base",cloud_unit),quote=True)
+        top_detail=html.escape(cloud_height_detail(diag,"top",cloud_unit),quote=True)
 
         if "Cb cao" in fc.convection_alert:
             hint_bg = "#fee2e2; color:#7f1d1d; font-weight:600;"
