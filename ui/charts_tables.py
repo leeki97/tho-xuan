@@ -2,7 +2,7 @@
 """Bảng số liệu từng giờ, kéo chuột ngang và biểu đồ khí tượng hàng không."""
 
 from __future__ import annotations
-from cloud_display import format_band, readable_cloud_hint, cloud_layer_detail, sky_class
+from cloud_display import cloud_height_label, cloud_height_detail, readable_cloud_hint, cloud_layer_detail, sky_class
 
 import html
 import json
@@ -331,10 +331,11 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
             if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) and km is not None and km >= 10:
                 vis = "≥10"
             base_ft = fc.estimated_cloud_base_ft
-            base_str = "—" if base_ft is None else f"{convert_cloud_ft(base_ft, cloud_unit):.0f}"
+            diag=fc.physics_diagnostics or {}
+            base_str = html.escape(cloud_height_label(base_ft,diag,"base",cloud_unit))
             base_str = f'<b style="background:{get_ceiling_bg(base_ft)}">{base_str}</b>'
             top_ft = _cloud_ft_or_none(fc.estimated_cloud_top_ft)
-            top_str = "—" if top_ft is None else f"{convert_cloud_ft(top_ft, cloud_unit):.0f}"
+            top_str = html.escape(cloud_height_label(top_ft,diag,"top",cloud_unit))
             base_str += f'<small style="display:block;color:#496380">{top_str}</small>' 
             nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
                     base_str,
@@ -355,7 +356,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
 def render_rp5_horizontal_table(
     forecasts: List[HourlyForecast],
     wind_unit_text: str,
-    cloud_unit: str = "ft",
+    cloud_unit: str = "m",
     group_filter: str = "Tất cả thông số",
     selected_day: str | None = None,
     reference_now: datetime | None = None,
@@ -387,7 +388,7 @@ def render_rp5_horizontal_table(
         day_label = f"{viet_days[dt.weekday()]}, {dt.strftime('%d/%m')}"
         days_map.setdefault(day_label, []).append(fc)
 
-    unit_label_pair = "ft / m" if cloud_unit == "ft" else "m / ft"
+    unit_label_pair = cloud_unit
     wind_unit = html.escape(wind_unit_text)
     active_day = selected_day if selected_day is not None else get_selected_day_from_query()
 
@@ -451,39 +452,11 @@ def render_rp5_horizontal_table(
         base_ft = _cloud_ft_or_none(fc.estimated_cloud_base_ft)
         top_ft = _cloud_ft_or_none(fc.estimated_cloud_top_ft)
 
-        if base_ft is None:
-            base_main, base_sub = "—", "—"
-        elif cloud_unit == "ft":
-            base_main = f"{base_ft:.0f} ft"
-            base_sub = f"{int(round(base_ft * 0.3048))} m"
-        else:
-            base_main = f"{convert_cloud_ft(base_ft, 'm'):.0f} m"
-            base_sub = f"{base_ft:.0f} ft"
-
         diag=fc.physics_diagnostics or {}
-        if base_ft is None and diag.get("cloud_base_band_ft"):
-            base_main=format_band(diag["cloud_base_band_ft"],cloud_unit) or "—"
-            base_sub=html.escape(diag.get("cloud_base_band_note") or "Dải tầng")
-        if top_ft is None:
-            top_main, top_sub = "—", "—"
-            if diag.get("marine_upper_cloud") or diag.get("marine_convective"):
-                top_sub=html.escape(diag.get("marine_cloud_top_note","Chưa rõ đỉnh"))
-        low_top=_cloud_ft_or_none(diag.get("marine_low_top_ft"))
-        if top_ft is None:
-            top_band=format_band(diag.get("cloud_top_band_ft"),cloud_unit)
-            if top_band:
-                top_main=top_band
-                top_sub=html.escape(diag.get("cloud_top_band_note") or "Dải tầng; chưa rõ đỉnh")
-            if low_top is not None:
-                low_note=f"Lớp thấp ~{convert_cloud_ft(low_top,cloud_unit):.0f} {cloud_unit}"
-                if top_band:top_sub=html.escape(low_note)+" · "+top_sub
-                else:top_main=low_note
-        if top_ft is not None and cloud_unit == "ft":
-            top_main = f"{top_ft:.0f} ft"
-            top_sub = f"{int(round(top_ft * 0.3048))} m"
-        elif top_ft is not None:
-            top_main = f"{convert_cloud_ft(top_ft, 'm'):.0f} m"
-            top_sub = f"{top_ft:.0f} ft"
+        base_main=html.escape(cloud_height_label(base_ft,diag,"base",cloud_unit))
+        top_main=html.escape(cloud_height_label(top_ft,diag,"top",cloud_unit))
+        base_detail=html.escape(cloud_height_detail(diag,"base"),quote=True)
+        top_detail=html.escape(cloud_height_detail(diag,"top"),quote=True)
 
         if "Cb cao" in fc.convection_alert:
             hint_bg = "#fee2e2; color:#7f1d1d; font-weight:600;"
@@ -522,12 +495,10 @@ def render_rp5_horizontal_table(
         )
         rows_by_key["dew"].append(f'<td class="{cell_cls}">{fc.dew_point_2m:.1f}</td>')
         rows_by_key["cloud_base"].append(
-            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}">'
-            f'<div>{base_main}</div><div class="rp5-unit">{base_sub}</div></td>'
+            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}" title="{base_detail}">{base_main}</td>'
         )
         rows_by_key["cloud_top"].append(
-            f'<td class="{cell_cls}" style="background:#f8fafc;color:#0f172a;">'
-            f'<div>{top_main}</div><div class="rp5-unit">{top_sub}</div></td>'
+            f'<td class="{cell_cls}" style="background:#f8fafc;color:#0f172a;" title="{top_detail}">{top_main}</td>'
         )
         rows_by_key["wind"].append(f'<td class="{cell_cls}">{wind_dir} {fc.wind_speed_10m:{fmt_wind}}</td>')
         rows_by_key["gust"].append(
