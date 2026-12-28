@@ -1138,7 +1138,7 @@ def _summarize_weather_slice(slice_forecasts: List[HourlyForecast], lat: float |
 
         if vis_km is not None and vis_km < 6.0:
             fog_tag = " - mù/sương" if is_mist_or_fog_condition(fc, lat) else ""
-            low_vis_candidates.append((vis_km, f"{dt.strftime('%d/%m %H:%M')} ({vis_km:.1f}km{fog_tag})"))
+            low_vis_candidates.append((vis_km, f"{dt.strftime('%d/%m %H:%M')} ({vis_km*1000:.0f} m{fog_tag})"))
 
     low_vis_candidates.sort(key=lambda item: item[0])
     low_vis_slots = [item[1] for item in low_vis_candidates]
@@ -1259,12 +1259,12 @@ def generate_synoptic_outlook(
         vis_preview = ", ".join(td["low_vis_slots"][:4])
         more_vis = f" (+{len(td['low_vis_slots']) - 4} mốc)" if len(td["low_vis_slots"]) > 4 else ""
         td_vis_line = (
-            f"• <b>Tầm nhìn:</b> Trung bình ~<b>{td['avg_vis_km']:.1f} km</b>, thấp nhất ~<b>{td['min_vis_km']:.1f} km</b> — "
+            f"• <b>Tầm nhìn:</b> Trung bình ~<b>{td['avg_vis_km']*1000:.0f} m</b>, thấp nhất ~<b>{td['min_vis_km']*1000:.0f} m</b> — "
             f"giờ thấp nhất: {vis_preview}{more_vis}."
         )
     else:
         td_vis_line = (
-            f"• <b>Tầm nhìn:</b> Khá tốt, trung bình ~<b>{td['avg_vis_km']:.1f} km</b>, thấp nhất ~<b>{td['min_vis_km']:.1f} km</b>."
+            f"• <b>Tầm nhìn:</b> Khá tốt, trung bình ~<b>{td['avg_vis_km']*1000:.0f} m</b>, thấp nhất ~<b>{td['min_vis_km']*1000:.0f} m</b>."
         )
 
     cloud_txt = readable_cloud_hint(" · ".join(td["cloud_hints"])) if td["cloud_hints"] else "Mây hỗn hợp"
@@ -1321,7 +1321,7 @@ def generate_synoptic_outlook(
 
         if vis_km is not None and vis_km < 6.0:
             fog_tag = " - mù/sương" if is_mist_or_fog_condition(fc, lat) else ""
-            b["low_vis_items"].append((vis_km, f"{dt.strftime('%H:%M')} ({vis_km:.1f}km{fog_tag})"))
+            b["low_vis_items"].append((vis_km, f"{dt.strftime('%H:%M')} ({vis_km*1000:.0f} m{fog_tag})"))
 
     for day_str, m in daily_summary.items():
         day_total_rain = sum(m["rains"])
@@ -1350,7 +1350,7 @@ def generate_synoptic_outlook(
             m["low_vis_items"].sort(key=lambda item: item[0])
             top_low_vis = ", ".join(item[1] for item in m["low_vis_items"][:3])
             low_vis_day_notes.append(
-                f"▪ <b>{day_str}:</b> đáy ~{m['min_vis_km']:.1f}km ({top_low_vis})"
+                f"▪ <b>{day_str}:</b> đáy ~{m['min_vis_km']*1000:.0f} m ({top_low_vis})"
             )
 
     hor_d = _summarize_weather_slice(forecasts, lat)
@@ -1384,13 +1384,13 @@ def generate_synoptic_outlook(
         d10_vis_line = "• <b>Tầm nhìn:</b> Thiếu số liệu."
     elif low_vis_day_notes:
         d10_vis_line = (
-            f"• <b>Tầm nhìn:</b> Trung bình ~<b>{hor_d['avg_vis_km']:.1f} km</b>, thấp nhất ~<b>{hor_d['min_vis_km']:.1f} km</b> — "
+            f"• <b>Tầm nhìn:</b> Trung bình ~<b>{hor_d['avg_vis_km']*1000:.0f} m</b>, thấp nhất ~<b>{hor_d['min_vis_km']*1000:.0f} m</b> — "
             f"các ngày giảm tầm nhìn:\n" + "\n".join(low_vis_day_notes[:5])
         )
     else:
         d10_vis_line = (
-            f"• <b>Tầm nhìn:</b> Khá tốt trong khung dự báo (trung bình ~<b>{hor_d['avg_vis_km']:.1f} km</b>, "
-            f"thấp nhất ~<b>{hor_d['min_vis_km']:.1f} km</b>)."
+            f"• <b>Tầm nhìn:</b> Khá tốt trong khung dự báo (trung bình ~<b>{hor_d['avg_vis_km']*1000:.0f} m</b>, "
+            f"thấp nhất ~<b>{hor_d['min_vis_km']*1000:.0f} m</b>)."
         )
 
     sec3_horizon = (

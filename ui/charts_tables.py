@@ -269,6 +269,11 @@ def get_pop_bg(pop: float) -> str:
     return "#ffffff; color:#64748b;"
 
 
+def format_visibility_m(value):
+    """User-facing visibility in metres; preserve missing data."""
+    return "—" if value is None or not math.isfinite(value) else f"{value:,.0f}".replace(",", " ")
+
+
 def get_vis_bg(vis_km: float | None) -> str:
     if vis_km is None:
         return "#f1f5f9"
@@ -305,7 +310,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
     rain_mode = group_filter == "Mưa & Dông"
     cloud_mode = group_filter == "Mây, Tầm nhìn & Gió"
     titles = ("Giờ", "Mưa|0–100", "Dông|0–100", "Mưa|mm", "Ẩm 850|%") if rain_mode else (
-        "Giờ", "Tầm nhìn|km", f"Đáy / đỉnh|{cloud_unit}", f"Gió|{wind_unit}",
+        "Giờ", "Tầm nhìn|m", f"Đáy / đỉnh|{cloud_unit}", f"Gió|{wind_unit}",
         f"Giật|{wind_unit}" if cloud_mode else "Mưa|mm")
     headings = "".join(f'<span>{t.partition("|")[0]}<small>{t.partition("|")[2]}</small></span>' for t in titles)
     parts = ['<div class="sb-list">']
@@ -327,9 +332,9 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
                     f"{rain:.1f}", f"{fc.relative_humidity_850hPa:.0f}"]
         else:
             km = None if fc.visibility_m is None else fc.visibility_m / 1000
-            vis = "—" if km is None else (f"{km:.3f}".rstrip("0").rstrip(".") if km < 5 else f"{km:.1f}")
+            vis = format_visibility_m(fc.visibility_m)
             if (getattr(fc, "station_calibrated", False) or getattr(fc, "vvtx_calibrated", False)) and km is not None and km >= 10:
-                vis = "≥10"
+                vis = "≥10 000"
             base_ft = fc.estimated_cloud_base_ft
             diag=fc.physics_diagnostics or {}
             base_str = html.escape(cloud_height_label(base_ft,diag,"base",cloud_unit))
@@ -416,9 +421,9 @@ def render_rp5_horizontal_table(
         "wind": ("Gió duy trì", wind_unit),
         "gust": ("Gió giật", wind_unit),
         "rh": ("Độ ẩm 2 m", "%"),
-        "vis_cal": ("Tầm nhìn", "km"),
-        "vis_raw": ("Tầm nhìn gốc", "km"),
-        "vis_low": ("Kịch bản thấp", "km"),
+        "vis_cal": ("Tầm nhìn", "m"),
+        "vis_raw": ("Tầm nhìn gốc", "m"),
+        "vis_low": ("Kịch bản thấp", "m"),
         "cloud_total": ("Mây tổng", "%"),
         "cloud_low": ("Mây thấp", "%"),
         "cloud_mid": ("Mây trung", "%"),
@@ -505,22 +510,20 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_gust_bg(fc.wind_gusts_10m, wind_unit_text)}">{fc.wind_gusts_10m:{fmt_wind}}</td>'
         )
         rows_by_key["rh"].append(f'<td class="{cell_cls}">{fc.relative_humidity_2m:.0f}%</td>')
-        vis_text = "—" if vis_km is None else (f"{vis_km:.3f}" if vis_km<5 else f"{vis_km:.1f}")
+        vis_text = format_visibility_m(fc.visibility_m)
         source = html.escape(getattr(fc, "vis_source", "Best Match"))
         if getattr(fc, "station_calibrated", False):
-            source += " · tại trạm · giới hạn 10 km"
+            source += " · tại trạm · giới hạn 10 000 m"
             if getattr(fc, "vvtx_site", False):
                 source += " · ngày 6–10 chưa kiểm định"
             if vis_km is not None and vis_km >= 10:
-                vis_text = "≥10"
+                vis_text = "≥10 000"
         else:
             source += " · công thức độc lập DUBAOSANBAY"
-        if vis_km is not None and vis_km < 5:
-            vis_text = f"{vis_km:.3f}".rstrip("0").rstrip(".")
         rows_by_key["vis_cal"].append(
             f'<td class="{cell_cls}" title="{source}" style="background:{get_vis_bg(vis_km)};font-weight:600;">{vis_text}</td>'
         )
-        vis_raw_text = "—" if fc.visibility_raw is None else (f"{fc.visibility_raw / 1000:.3f}".rstrip("0").rstrip(".") if fc.visibility_raw<5000 else f"{fc.visibility_raw / 1000:.1f}")
+        vis_raw_text = format_visibility_m(fc.visibility_raw)
         rows_by_key["vis_raw"].append(f'<td class="{cell_cls}" style="color:#64748b;">{vis_raw_text}</td>')
         rows_by_key["cloud_total"].append(f'<td class="{cell_cls}">{fc.cloud_cover:.0f}%</td>')
         rows_by_key["cloud_low"].append(f'<td class="{cell_cls}">{fc.cloud_cover_low:.0f}%</td>')
@@ -531,7 +534,7 @@ def render_rp5_horizontal_table(
 
         low = (fc.physics_diagnostics or {}).get("visibility_low_scenario_m",fc.visibility_m)
         low_km = None if low is None else low/1000
-        low_text = "—" if low_km is None else (f"{low_km:.3f}" if low_km<5 else f"{low_km:.1f}")
+        low_text = format_visibility_m(low)
         rows_by_key["vis_low"].append(f'<td class="{cell_cls}" style="background:{get_vis_bg(low_km)}">{low_text}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
@@ -753,7 +756,7 @@ def render_aviation_charts(
             series = [(dt, fc) for dt, fc in series if dt.strftime("%d/%m/%Y") == chosen]
 
     hours = [dt for dt, _ in series]
-    vis = [None if fc.visibility_m is None else fc.visibility_m / 1000 for _, fc in series]
+    vis = [fc.visibility_m for _, fc in series]
     visibility_values = [(value, i) for i, value in enumerate(vis) if value is not None]
     rain = [max(fc.precipitation, fc.rain, fc.showers) for _, fc in series]
     temp = [fc.temperature_2m for _, fc in series]
@@ -771,12 +774,10 @@ def render_aviation_charts(
         def reading(i, v):
             if v is None:
                 return "—"
-            if unit == "km":
-                if v < 1:
-                    return f"{v * 1000:.0f} m"
-                if v >= 10 and (getattr(series[i][1], "station_calibrated", False) or getattr(series[i][1], "vvtx_calibrated", False)):
-                    return "≥10 km"
-                return f"{v:.2f}".rstrip("0").rstrip(".") + " km"
+            if unit == "m":
+                if v >= 10000 and (getattr(series[i][1], "station_calibrated", False) or getattr(series[i][1], "vvtx_calibrated", False)):
+                    return "≥10 000 m"
+                return format_visibility_m(v) + " m"
             return f"{v:.1f} °C" if unit == "°C" else f"{v:.2f}".rstrip("0").rstrip(".") + " mm"
 
         payload = dict(
@@ -785,7 +786,7 @@ def render_aviation_charts(
             labels=[dt.strftime("%d/%m") if multi and len(days)>4 else
                     dt.strftime("%Hh %d/%m") if multi else dt.strftime("%Hh") for dt in hours],
             ticks=ticks, unit=unit, bars=bars,
-            initial=min(visibility_values)[1] if unit=="km" else rain.index(max(rain)) if bars else 0,
+            initial=min(visibility_values)[1] if unit=="m" else rain.index(max(rain)) if bars else 0,
             series=[dict(name=name, values=values, strings=[reading(i,v) for i,v in enumerate(values)],
                          color=color, dash=dash=="dash",
                          ink={"#dc592b":"#ab3d12","#3473cb":"#205da7","#3485d2":"#185793"}.get(color, "#09675d"))
@@ -802,12 +803,12 @@ def render_aviation_charts(
     with visibility:
         if visibility_values:
             lowest, low = min(visibility_values)
-            value = f"{lowest * 1000:.0f} m" if lowest < 1 else f"{lowest:.2f}".rstrip("0").rstrip(".") + " km"
-            if lowest >= 10 and all(series[i][1].station_calibrated or series[i][1].vvtx_calibrated
+            value = format_visibility_m(lowest) + " m"
+            if lowest >= 10000 and all(series[i][1].station_calibrated or series[i][1].vvtx_calibrated
                                     for _, i in visibility_values):
-                value = "≥10 km"
+                value = "≥10 000 m"
             stat("Thấp nhất", value, when(low))
-            plot([("Tầm nhìn", vis, "#098078", "solid")], "km")
+            plot([("Tầm nhìn", vis, "#098078", "solid")], "m")
         else:
             st.info("Thiếu số liệu tầm nhìn.")
     with rainfall:
