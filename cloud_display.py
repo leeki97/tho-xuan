@@ -10,8 +10,26 @@ def format_band(bounds,unit):
 def band_note(d,kind,unit):
     bounds=format_band(d.get(f"cloud_{kind}_band_ft"),unit)
     if not bounds:return None
-    note=d.get(f"cloud_{kind}_band_note") or "Dải tầng"
-    return f"{bounds} · {note}"
+    return f"{bounds} (dải)"
+
+def cloud_height_label(value_ft,d,kind,unit="m"):
+    """One compact value or explicitly uncertain band; never a fabricated height."""
+    from math import isfinite
+    f=.3048 if unit=="m" else 1.
+    def valid(v):return isinstance(v,(int,float)) and isfinite(v) and v>=0
+    if valid(value_ft):return f"{round(value_ft*f):,} {unit}".replace(","," ")
+    band=band_note(d,kind,unit)
+    if band:return band
+    low=d.get("marine_low_top_ft")
+    if kind=="top" and valid(low):
+        return f"~{round(low*f):,} {unit} (lớp thấp)".replace(","," ")
+    return "—"
+
+def cloud_height_detail(d,kind):
+    """Keep the full uncertainty note in the hourly-cell tooltip."""
+    notes=[d.get(f"cloud_{kind}_band_note")]
+    if kind=="top":notes.append(d.get("marine_cloud_top_note"))
+    return " · ".join(dict.fromkeys(n for n in notes if n))
 
 
 # Compact ICA/WMO genus abbreviations. Candidate markers remain in the
