@@ -62,6 +62,21 @@ class HourlyComparison(unittest.TestCase):
         self.assertFalse(any("Trần" in k for k in values))
         self.assertEqual(r.cloud_type_hint,"Cu fra/St?")
         self.assertEqual(r.estimated_ceiling_ft,600)
+    def test_compact_cloud_values(self):
+        from cloud_display import cloud_height_label, cloud_height_detail
+        d={"cloud_base_band_ft":[0,9900],"cloud_top_band_ft":[0,9900],
+           "cloud_base_band_note":"Dải tầng thấp; chưa rõ chân",
+           "cloud_top_band_note":"Dải tầng thấp; chưa rõ đỉnh"}
+        r=replace(self.rows[0],estimated_cloud_base_ft=None,estimated_cloud_top_ft=None,physics_diagnostics=d)
+        vals,levels=screen(r)
+        self.assertEqual(vals["Chân mây (m)"],"0–3 100 m (dải)")
+        self.assertEqual(vals["Đỉnh mây (m)"],"0–3 100 m (dải)")
+        self.assertEqual(levels["Chân mây (m)"],-1)
+        self.assertEqual(screen(r,cloud_unit="ft")[0]["Đỉnh mây (ft)"],"0–9 900 ft (dải)")
+        self.assertEqual(cloud_height_detail(d,"base"),d["cloud_base_band_note"])
+        self.assertEqual(cloud_height_label(492,d,"base"),"150 m")
+        self.assertEqual(cloud_height_label(None,{},"top"),"—")
+        self.assertEqual(cloud_height_label(None,{"marine_low_top_ft":492},"top"),"~150 m (lớp thấp)")
     def test_no_data_and_cloud_top(self):
         values,levels=screen(None)
         self.assertTrue(all(v is None for v in values.values()))
