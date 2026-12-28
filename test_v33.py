@@ -40,7 +40,8 @@ class MarinePhysics(unittest.TestCase):
         self.assertGreater(a.estimated_cloud_base_ft,18000)
         self.assertLess(b.estimated_cloud_base_ft,9843)
         self.assertIsNone(b.estimated_ceiling_ft);self.assertIsNone(b.estimated_cloud_top_ft)
-        self.assertIn("mây cao",screen(b)[0]["Đỉnh mây cao nhất (ft)"])
+        self.assertIn("mây cao",b.physics_diagnostics["marine_cloud_top_note"])
+        self.assertTrue(screen(b)[0]["Đỉnh mây (m)"] is None or "lớp thấp" in screen(b)[0]["Đỉnh mây (m)"])
         d["best_match"]["hourly"]["cloud_cover_low"]=[0]*3
         b=forecast(d)
         self.assertIsNone(b.estimated_cloud_base_ft)
