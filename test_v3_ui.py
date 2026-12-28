@@ -50,6 +50,7 @@ class DashboardSmoke(unittest.TestCase):
             self.assertIn(app.query_params["h"],("240",["240"]))
             self.assertEqual(app.radio(key="v3_nav").options,["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"])
             self.assertEqual(app.radio(key="v3_nav").value,"Hình thế")
+            self.assertEqual(app.selectbox(key="v3_c").value,"m")
             self.assertFalse(any("Móng Cái" in x for x in app.selectbox(key="v3_site").options))
             for page in ("So sánh sân bay","Dự báo giờ","Biểu đồ","Hình thế"):
                 app.radio(key="v3_nav").set_value(page).run()
