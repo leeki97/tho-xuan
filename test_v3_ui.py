@@ -11,6 +11,9 @@ from independent_forecast import calculate_independent
 from raw_source import unpack
 from batch_forecast import StationForecast
 from test_raw_independence import base_raw,record,TZ,SITE
+from meteorology import convert_forecast_wind,generate_synoptic_outlook
+from ui.charts_tables import format_visibility_m,render_rp5_horizontal_table
+from ui.v3_charts import charts
 
 class DashboardSmoke(unittest.TestCase):
     def setUp(self):
@@ -51,6 +54,7 @@ class DashboardSmoke(unittest.TestCase):
             self.assertEqual(app.radio(key="v3_nav").options,["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"])
             self.assertEqual(app.radio(key="v3_nav").value,"Hình thế")
             self.assertEqual(app.selectbox(key="v3_c").value,"m")
+            self.assertEqual(app.selectbox(key="v3_w").value,"m/s")
             self.assertFalse(any("Móng Cái" in x for x in app.selectbox(key="v3_site").options))
             for page in ("So sánh sân bay","Dự báo giờ","Biểu đồ","Hình thế"):
                 app.radio(key="v3_nav").set_value(page).run()
@@ -77,6 +81,33 @@ class DashboardSmoke(unittest.TestCase):
                     self.assertEqual(app.selectbox(key="v3_table_day").value,"Tất cả ngày")
                     app.selectbox(key="v3_table_group").set_value("Mây, Tầm nhìn & Gió").run()
                     self.assertFalse(app.exception,str(app.exception))
+    def test_metric_display(self):
+        raw=base_raw()
+        rows,_=calculate_independent(raw,SITE)
+        self.assertTrue(rows)
+        r=replace(convert_forecast_wind(rows[0],"ms"),visibility_m=875.0,
+                  visibility_raw=4600.0,wind_speed_10m=4.5)
+        self.assertEqual(format_visibility_m(875.0),"875")
+        self.assertEqual(format_visibility_m(12500.0),"12 500")
+        self.assertEqual(format_visibility_m(None),"—")
+        table=render_rp5_horizontal_table([r],"m/s","m",selected_day="01/01")
+        self.assertIn('Tầm nhìn <span class="rp5-unit">(m)</span>',table)
+        self.assertIn('Tầm nhìn<small>m</small>',table)
+        self.assertIn('>875</',table)
+        self.assertIn('>4 600</td>',table)
+        chart=charts([r],"m/s","m")
+        self.assertEqual(chart[0].layout.yaxis.title.text,"m")
+        self.assertEqual(chart[0].data[0].y[0],4600)
+        self.assertEqual(chart[0].data[1].y[0],875)
+        self.assertEqual([shape.y0 for shape in chart[0].layout.shapes],[1000,3000])
+        self.assertEqual(chart[1].layout.yaxis.title.text,"m")
+        self.assertIn("152 m",[a.text for a in chart[1].layout.annotations])
+        self.assertEqual(chart[3].layout.yaxis.title.text,"m/s")
+        self.assertEqual(chart[3].data[1].y[0],4.5)
+        syn=generate_synoptic_outlook([r],lat=SITE["lat"],airport_name="Fixture")
+        self.assertIn("875 m",syn)
+        self.assertNotIn("0.9 km",syn)
+
     def test_marine_pages(self):
         now=datetime.now(TZ).replace(minute=0,second=0,microsecond=0)
         site=next(s for s in AIRPORT_DATABASE.values() if s["code"]=="X-PHULAM")
