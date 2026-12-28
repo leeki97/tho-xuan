@@ -4,8 +4,12 @@ def format_band(bounds,unit):
     f=.3048 if unit=="m" else 1.
     # Round outward in selected units to avoid making a bound stricter.
     from math import floor,ceil
-    lo=int(floor(bounds[0]*f/100)*100)
-    hi=None if bounds[1] is None else int(ceil(bounds[1]*f/100)*100)
+    # Finer metric rounding for the low layers; no 100 m loss of
+    # resolution in the range most relevant to low-cloud screening.
+    peak=(bounds[1] if bounds[1] is not None else bounds[0])*f
+    step=10 if unit=="m" and peak<=1000 else 50 if unit=="m" and peak<=3000 else 100
+    lo=int(floor(bounds[0]*f/step)*step)
+    hi=None if bounds[1] is None else int(ceil(bounds[1]*f/step)*step)
     return f"≥{lo} {unit}" if hi is None else f"{lo}–{hi} {unit}"
 def band_note(d,kind,unit):
     bounds=format_band(d.get(f"cloud_{kind}_band_ft"),unit)
@@ -43,6 +47,8 @@ def cloud_height_detail(d,kind,unit="m"):
     notes=[d.get(f"cloud_{kind}_band_note")]
     if kind=="top":
         notes.append(d.get("marine_cloud_top_note"))
+        low_band=format_band(d.get("low_deck_top_band_ft"),unit)
+        if low_band:notes.append(f"Đỉnh lớp thấp: {low_band} (kịch bản)")
         low=d.get("marine_low_top_ft")
         if isinstance(low,(int,float)) and isfinite(low) and low>=0:
             notes.append(f"Đỉnh lớp thấp ~{round(low*(.3048 if unit=='m' else 1))} {unit}; chưa xác định đỉnh cao nhất")
@@ -98,18 +104,17 @@ def sky_class(row):
 
 
 def cloud_layer_detail(d, unit="m"):
-    """Readable per-layer geometry from V3.7 diagnostics; not a new height
-    estimate. Omit unknown genus, report unavailable boundaries explicitly."""
-    layers=(d or {}).get("cloud_v37_layers") or []
+    """Per-layer estimates or conditional intervals, not observed boundaries."""
+    d=d or {}
+    layers=d.get("cloud_v38_layers") if "cloud_v38_layers" in d else d.get("cloud_v37_layers")
+    layers=layers or []
     f=.3048 if unit=="m" else 1.
-    def height(v):
-        return "chưa rõ" if not isinstance(v,(int,float)) else f"{round(v*f):,} {unit}".replace(","," ")
+    def height(v,b):
+        return (format_band(b,unit) or "—") if not isinstance(v,(int,float)) else f"{round(v*f)} {unit}"
     parts=[]
     for l in layers:
-        if not l.get("genus"):
-            continue
-        name=readable_cloud_hint(l["genus"])
-        if str(l["genus"]).endswith("?"):name+=" (ước lượng)"
+        name=readable_cloud_hint(l.get("genus") or "Mây chưa rõ dạng")
+        if str(l.get("genus")).endswith("?"):name+=" (ước lượng)"
         source=l.get("source","DATA")
-        parts.append(f"{name}: đáy {height(l.get('base_ft'))}, đỉnh {height(l.get('top_ft'))} ({source})")
+        parts.append(f"{name}: chân {height(l.get('base_ft'),l.get('base_band_ft'))}, đỉnh {height(l.get('top_ft'),l.get('top_band_ft'))} ({source})")
     return "; ".join(dict.fromkeys(parts))
