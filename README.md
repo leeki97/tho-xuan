@@ -1,4 +1,4 @@
-# DUBAOSANBAY Physics V3.7 — dự báo khí tượng sân bay
+# DUBAOSANBAY Physics V3.8 — dự báo khí tượng sân bay
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
@@ -15,7 +15,7 @@ Mở [web chính](https://dubaosanbay.streamlit.app/).
 ## Chạy và kiểm thử
 ```bash
 pip install -r requirements.txt
-python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_v32 test_v33 test_v34 test_v35 test_v36 test_v37 test_comparison test_v3_ui
+python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_v32 test_v33 test_v34 test_v35 test_v36 test_v37 test_v38 test_comparison test_v3_ui
 streamlit run app.py
 ```
 
@@ -69,3 +69,6 @@ viên và dải khi thiếu. Giữ các công thức tầm nhìn, gió và mưa 
 ## Tính sẵn độc lập khi không mở web
 
 `.github/workflows/precompute.yml` kiểm tra bản DATA mới mỗi 15 phút và khi cập nhật mã. Worker chỉ đọc mirror NWP gốc bằng khóa publishable; tính riêng V3.7 cho điểm thay đổi, lưu bảng so sánh gọn theo giờ (cả 45 điểm, hai đơn vị gió/mây) tại nhánh `forecast-cache`. Đây là dữ liệu dự báo nghiên cứu đã hiển thị công khai trên web, không phải raw archive hay khóa bí mật. Không ghi Supabase và không dùng dự báo SANBAY. Web ưu tiên bản tính sẵn khớp phiên bản/công thức, kiểm tra lại mỗi 5 phút; nếu thiếu bản hợp lệ thì dùng cơ chế tính nền hiện có. GitHub Actions có thể chạy muộn so với lịch, không cam kết thời gian tuyệt đối. Các tab xem riêng vẫn tính theo yêu cầu; lịch sử cục bộ không tạo khi web đóng.
+
+## V3.8 — hình học chân và đỉnh mây
+Xem [kiểm chứng V3.8](PHYSICS_V38_VALIDATION.md). Ưu tiên các lớp có hồ sơ DATA nhất quán; khi chỉ có thông tin bề mặt, báo khoảng kịch bản theo dạng mây và LCL, không biến bề dày điển hình thành giới hạn vật lý cứng. Đỉnh từng lớp và đỉnh cao nhất được phân biệt. Không đổi tầm nhìn, gió, mưa hay số chân mây đã xác định; không dùng sản phẩm SANBAY.
