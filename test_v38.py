@@ -88,6 +88,10 @@ class V38(unittest.TestCase):
             self.assertEqual(b.physics_diagnostics["version"],VERSION)
 if __name__=="__main__":unittest.main()
 
+def _v39(*args,**kw):
+    from physics_v39 import VERSION as version
+    return calculate_independent(*args,version=version,**kw)
+
 class V39(unittest.TestCase):
     def test_29_coastal_and_45_named_visibility(self):
         from physics_v39 import COAST_CODES,VERSION as V39_VERSION,sectors
@@ -98,7 +102,7 @@ class V39(unittest.TestCase):
             h=d["extra"]["hourly"];u=d["extra"]["hourly_units"]
             h["visibility_gfs_global"]=[35000.]*3;u["visibility_gfs_global"]="m"
             d["best_match"]["hourly"]["visibility"]=[20000.]*3
-            rows,qc=calculate_independent(d,S[code])
+            rows,qc=_v39(d,S[code])
             self.assertEqual(qc["valid_hours"],3)
             for r in rows:
                 self.assertEqual(r.physics_diagnostics["version"],V39_VERSION)
@@ -109,17 +113,17 @@ class V39(unittest.TestCase):
                 self.assertEqual(r.physics_diagnostics["coastal_v39"],code in COAST_CODES)
             before=[r.visibility_m for r in rows]
             h["visibility_gfs_global"]=[10.]*3
-            self.assertEqual(before,[r.visibility_m for r in calculate_independent(d,S[code])[0]])
+            self.assertEqual(before,[r.visibility_m for r in _v39(d,S[code])[0]])
     def test_no_unnamed_or_gfs_fallback(self):
         from test_raw_independence import with_ifs
         d=with_ifs(fixture())
         h=d["extra"]["hourly"];u=d["extra"]["hourly_units"]
         h["visibility_ecmwf_ifs"][1]=None
         h["visibility_gfs_global"]=[35000.]*3;u["visibility_gfs_global"]="m"
-        r,q=calculate_independent(d,S["VVDN"])
+        r,q=_v39(d,S["VVDN"])
         self.assertEqual(q["skipped_hours"],1);self.assertEqual(len(r),2)
         h["visibility_icon_global"]=[None,2100.,None];u["visibility_icon_global"]="m"
-        r,q=calculate_independent(d,S["VVDN"])
+        r,q=_v39(d,S["VVDN"])
         self.assertEqual(q["valid_hours"],3);self.assertEqual(r[1].visibility_raw,2100.)
         self.assertEqual(r[1].physics_diagnostics["visibility_raw_source"],"icon_global")
     def test_sst_cold_water_advection_strong_wind(self):
@@ -132,13 +136,13 @@ class V39(unittest.TestCase):
         raw={"latitude":site["lat"],"longitude":site["lon"],"utc_offset_seconds":25200,
             "hourly":{"time":t,"sea_surface_temperature":[20.]*3},"hourly_units":{"sea_surface_temperature":"°C"}}
         d["coastal_v39"]={"schema":1,"site":code,"fetched_at":CYCLE.isoformat(),"sst":[{"bearing":0.,"data":raw}]}
-        cool=calculate_independent(d,site,cycle=CYCLE)[0][-1]
+        cool=_v39(d,site,cycle=CYCLE)[0][-1]
         self.assertGreater(cool.physics_diagnostics["marine_advection_support"],.2)
         raw["hourly"]["sea_surface_temperature"]=[26.]*3
-        warm=calculate_independent(d,site,cycle=CYCLE)[0][-1]
+        warm=_v39(d,site,cycle=CYCLE)[0][-1]
         self.assertLess(cool.visibility_m,warm.visibility_m)
         raw["hourly_units"]["sea_surface_temperature"]="K"
-        missing=calculate_independent(d,site,cycle=CYCLE)[0][-1]
+        missing=_v39(d,site,cycle=CYCLE)[0][-1]
         self.assertIsNone(missing.physics_diagnostics["marine_sst_c"])
     def test_inversion_only_with_coherent_samples(self):
         from physics_v39 import inversion_cap
@@ -160,10 +164,10 @@ class V39(unittest.TestCase):
            "_source_model":"gfs_global","hourly":{"time":t,"boundary_layer_height":[100.]*3},
            "hourly_units":{"boundary_layer_height":"m"}}
         d["coastal_v39"]={"schema":1,"site":"VVDH","fetched_at":CYCLE.isoformat(),"sst":[{"bearing":90.,"data":raw}],"boundary":p}
-        r=calculate_independent(d,site,cycle=CYCLE)[0][-1]
+        r=_v39(d,site,cycle=CYCLE)[0][-1]
         self.assertTrue(r.physics_diagnostics["marine_sst_available"])
         self.assertIsNone(r.physics_diagnostics["marine_sst_c"])
         self.assertEqual(r.physics_diagnostics["marine_blh_model"],"gfs_global")
         p["hourly"]["boundary_layer_height"]=[1800.]*3
-        r2=calculate_independent(d,site,cycle=CYCLE)[0][-1]
+        r2=_v39(d,site,cycle=CYCLE)[0][-1]
         self.assertEqual(r.visibility_m,r2.visibility_m)
