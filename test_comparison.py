@@ -3,13 +3,13 @@ from datetime import timedelta
 from dataclasses import replace
 from comparison import *
 from independent_forecast import calculate_independent
-from test_raw_independence import with_ifs,base_raw,NOW,SITE
+from test_raw_independence import base_raw,NOW,SITE
 from meteorology import convert_forecast_wind
 
 class HourlyComparison(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rows,_=calculate_independent(with_ifs(base_raw()),SITE)
+        cls.rows,_=calculate_independent(base_raw(),SITE)
     def test_slots_and_exact_match(self):
         slots=forecast_slots(NOW)
         self.assertEqual(len(slots),240)
