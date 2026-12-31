@@ -147,3 +147,23 @@ class V39(unittest.TestCase):
         self.assertAlmostEqual(inversion_cap(ctx),320*FT)
         p["samples"][975]=(320,4,18,65)
         self.assertIsNone(inversion_cap(ctx))
+
+    def test_gfs_pbl_not_used_for_visibility_and_sst_coverage_separate(self):
+        from test_raw_independence import with_ifs,CYCLE
+        site=S["VVDH"]
+        d=with_ifs(fixture(visibility=12000.,relative_humidity_2m=98.,
+            temperature_2m=24.,dew_point_2m=23.9,wind_speed_10m=12.,wind_direction_10m=270.))
+        t=d["best_match"]["hourly"]["time"]
+        raw={"latitude":site["lat"],"longitude":site["lon"],"utc_offset_seconds":25200,
+             "hourly":{"time":t,"sea_surface_temperature":[24.]*3},"hourly_units":{"sea_surface_temperature":"°C"}}
+        p={"latitude":site["lat"],"longitude":site["lon"],"utc_offset_seconds":25200,
+           "_source_model":"gfs_global","hourly":{"time":t,"boundary_layer_height":[100.]*3},
+           "hourly_units":{"boundary_layer_height":"m"}}
+        d["coastal_v39"]={"schema":1,"site":"VVDH","fetched_at":CYCLE.isoformat(),"sst":[{"bearing":90.,"data":raw}],"boundary":p}
+        r=calculate_independent(d,site,cycle=CYCLE)[0][-1]
+        self.assertTrue(r.physics_diagnostics["marine_sst_available"])
+        self.assertIsNone(r.physics_diagnostics["marine_sst_c"])
+        self.assertEqual(r.physics_diagnostics["marine_blh_model"],"gfs_global")
+        p["hourly"]["boundary_layer_height"]=[1800.]*3
+        r2=calculate_independent(d,site,cycle=CYCLE)[0][-1]
+        self.assertEqual(r.visibility_m,r2.visibility_m)

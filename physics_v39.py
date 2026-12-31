@@ -48,13 +48,14 @@ def coastal_context(p,site,t,wind):
         if abs(raw["latitude"]-site["lat"])>.85 or abs(raw["longitude"]-site["lon"])>.85 or raw.get("utc_offset_seconds")!=25200:continue
         val=read(raw,"sea_surface_temperature",t,"°C",-3,40)
         if val is None:continue
+        result["sst_available"]=True
         dist=0 if offshore(site) else angle(wind,bearing)
         if dist<=100 and ("sst_angle" not in result or dist<result["sst_angle"]):
             result.update(sst_c=val,sst_angle=dist)
     raw=p.get("boundary")
     if isinstance(raw,dict) and raw.get("utc_offset_seconds")==25200 and all(finite(raw.get(k)) for k in ("latitude","longitude")) and abs(raw["latitude"]-site["lat"])<=.5 and abs(raw["longitude"]-site["lon"])<=.5:
         z=read(raw,"boundary_layer_height",t,"m",0,6000)
-        if z is not None:result["blh_m"]=z
+        if z is not None:result.update(blh_m=z,blh_model=raw.get("_source_model","ecmwf_ifs"))
         u=read(raw,"wind_speed_100m",t,"m/s",0,80)
         deg=read(raw,"wind_direction_100m",t,"°",0,360)
         if u is not None and deg is not None:result.update(wind100_ms=u,wind100_deg=deg)
@@ -97,7 +98,8 @@ def apply(rows,records,site):
         land_cooling=ramp(td-skin,-.25,1.6) if finite(skin) and not offshore(site) else 0.
         low=ramp(r.cloud_cover_low,25,85)
         moist=ramp(r.relative_humidity_850hPa,70,95)
-        shallow=1-ramp(blh,400,1300) if finite(blh) else 0.
+        non_gfs_boundary=ctx.get("blh_model")!="gfs_global"
+        shallow=1-ramp(blh,400,1300) if finite(blh) and non_gfs_boundary else 0.
         # Advection is not radiation fog: allow moderate/strong wind; very
         # strong mixing favors elevated layer instead of extra surface fog.
         transport=ramp(w,.5,2.)*(1-ramp(w,8,14))
@@ -107,7 +109,7 @@ def apply(rows,records,site):
         # not a new arbitrary scalar wind correction.
         w100=ctx.get("wind100_ms");dir100=ctx.get("wind100_deg")
         flow100=any(direction_in(dir100,s) for s in sectors(site)) if finite(dir100) else None
-        if flow100 is not None and finite(w100) and w100>=1.0:
+        if non_gfs_boundary and flow100 is not None and finite(w100) and w100>=1.0:
             cool*=1. if flow100 else .60
         cool*=p.inflow*(1. if persistent else .70)
         # Existing residual is not applied twice. Heavy rain / squall optics
@@ -122,7 +124,7 @@ def apply(rows,records,site):
         r.visibility_m=round(max(0,min(35000,result)))
         d["visibility_low_scenario_m"]=min(d["visibility_low_scenario_m"],r.visibility_m)
         if extra>0.00005 and r.visibility_m<before:r.vis_source="DUBAOSANBAY · bình lưu biển"
-        d.update(visibility_pre_coastal_m=round(before),marine_sst_c=sst,marine_blh_m=blh,
+        d.update(visibility_pre_coastal_m=round(before),marine_sst_c=sst,marine_sst_available=bool(ctx.get("sst_available")),marine_blh_m=blh,marine_blh_model=ctx.get("blh_model"),
             marine_onshore=onshore,marine_persistent=persistent,marine_sea_cooling=round(sea_cooling,4),
             marine_land_cooling=round(land_cooling,4),marine_wind100_ms=w100,marine_wind100_deg=dir100,marine_advection_support=round(clip(cool),5),
             marine_residual_m_inv=round(extra,8),marine_input_quality="SST" if finite(sst) else "không có SST")
@@ -158,6 +160,7 @@ def apply(rows,records,site):
                 d["marine_base_scenario"]=True
         cap=inversion_cap(ctx)
         d["marine_inversion_cap_ft"]=cap
+        d["marine_inversion_pbl_consistent"]=bool(cap is not None and finite(blh) and 0<=cap/FT-blh<=900)
         if cap is not None and r.cape<250 and r.weather_code not in {80,81,82,95,96,99}:
             lowband=bracket(d.get("low_deck_top_band_ft"))
             if lowband and lowband[1] is not None and lowband[0]<=cap<lowband[1]:
