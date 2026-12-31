@@ -13,7 +13,7 @@ def calculate_independent(*a,**kw):
 from batch_forecast import compute_batch
 from raw_source import RawRepository,fetch_latest_many,SourceError,station_key
 from risk_summary import risks,windows,summarize,select_hours
-from test_raw_independence import base_raw,record,NOW,CYCLE,SITE,KEY
+from test_raw_independence import with_ifs,base_raw,record,NOW,CYCLE,SITE,KEY
 class V3(unittest.TestCase):
     def test_all_sites(self):
         self.assertEqual(len(REGIMES),45)
@@ -62,7 +62,7 @@ class V3(unittest.TestCase):
         self.assertEqual(len(select_hours(bad,NOW,2)),2)
     def test_batch_isolation(self):
         with tempfile.TemporaryDirectory() as tmp:
-            with patch("batch_forecast.fetch_latest_many",return_value={KEY:record()}):
+            with patch("batch_forecast.fetch_latest_many",return_value={KEY:record(with_ifs(base_raw()))}):
                 batch=compute_batch(object(),NOW,db=Path(tmp)/"data.sqlite")
                 self.assertEqual(len(batch),45)
                 self.assertEqual(sum(bool(x.rows) for x in batch.values()),1)

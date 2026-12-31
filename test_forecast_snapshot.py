@@ -10,11 +10,11 @@ from independent_forecast import calculate_independent
 from comparison import screen
 from forecast_snapshot import encode_row,decode_row,parse_snapshot,exact_packed
 from forecast_precompute import build,utc
-from test_raw_independence import NOW,CYCLE,CAPTURE,SITE,base_raw,record
+from test_raw_independence import with_ifs,NOW,CYCLE,CAPTURE,SITE,base_raw,record
 
 class PrecomputeTest(unittest.TestCase):
     def test_exact_units(self):
-        rows,_=calculate_independent(base_raw(),SITE,cycle=CYCLE)
+        rows,_=calculate_independent(with_ifs(base_raw()),SITE,cycle=CYCLE)
         for row in rows:
             packed=encode_row(row)
             for wind in ("m/s","km/h"):
@@ -22,7 +22,7 @@ class PrecomputeTest(unittest.TestCase):
                     self.assertEqual(decode_row(packed,wind,cloud),screen(row,wind,cloud))
 
     def test_all_sites_and_skip_unchanged(self):
-        rows,qc=calculate_independent(base_raw(),SITE,cycle=CYCLE)
+        rows,qc=calculate_independent(with_ifs(base_raw()),SITE,cycle=CYCLE)
         run=unpack(record())
         metas={station_key(s["code"],s):(utc(CAPTURE),utc(CYCLE)) for s in AIRPORT_DATABASE.values()}
         results={s["code"]:StationForecast(n,s,run,tuple(rows),qc) for n,s in AIRPORT_DATABASE.items()}

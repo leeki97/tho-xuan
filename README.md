@@ -72,3 +72,10 @@ viên và dải khi thiếu. Giữ các công thức tầm nhìn, gió và mưa 
 
 ## V3.8 — hình học chân và đỉnh mây
 Xem [kiểm chứng V3.8](PHYSICS_V38_VALIDATION.md). Ưu tiên các lớp có hồ sơ DATA nhất quán; khi chỉ có thông tin bề mặt, báo khoảng kịch bản theo dạng mây và LCL, không biến bề dày điển hình thành giới hạn vật lý cứng. Đỉnh từng lớp và đỉnh cao nhất được phân biệt. Không đổi tầm nhìn, gió, mưa hay số chân mây đã xác định; không dùng sản phẩm SANBAY.
+
+## V3.9 — Coastal & Marine Physics
+- 29 điểm ven biển/đảo (kể cả Cà Mau), mỗi điểm giữ tiên nghiệm gió ẩm, địa hình và mùa riêng.
+- Tầm nhìn của cả 45 điểm dùng IFS định danh, ICON nếu IFS không có đúng giờ. Không sử dụng giá trị tầm nhìn GFS hay Best Match không rõ mô hình; thiếu cả hai thì báo thiếu giờ, không tự tạo 10 km.
+- SST theo lưới biển, độ cao lớp biên và gió 100 m từ DATA gốc là trường bổ sung. Dùng nhiệt độ điểm sương trừ SST/nhiệt độ bề mặt, hướng gió, độ bão hòa, độ ẩm và tính duy trì để chọn phần dư suy giảm tầm nhìn; không cộng chồng phần dư cũ. Gió vừa không tự loại trừ sương mù bình lưu. Không nâng qua ngưỡng 3 km của tầm nhìn gốc IFS/ICON ở các điểm ven biển.
+- Dùng hồ sơ mây thực sự có mẫu cùng lưới/mô hình; đỉnh của lớp St/Sc thấp có thể được giới hạn trong kịch bản nếu hồ sơ chứa mẫu nghịch nhiệt và lớp khô ngay phía trên. Không cắt đỉnh mây đối lưu sâu, không đánh đồng lớp biên với đỉnh mây. Khi không có hồ sơ, khoảng chân/đỉnh là kịch bản vật lý; không phải quan trắc.
+- Các trường mới không bắt buộc để có bản dự báo cơ bản; báo rõ độ phủ SST, PBL và hồ sơ. Không dùng sản phẩm SANBAY, không yêu cầu METAR thường xuyên. Các tiên nghiệm chưa hiệu chuẩn độc lập, không thay thế TAF/METAR chính thức.

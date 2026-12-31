@@ -172,10 +172,10 @@ def _render_default_presentation_tabs() -> None:
 
     with tab2:
         st.markdown(
-            "**1. Chân mây (V3.8):**\n\n"
+            "**1. Chân mây (V3.9):**\n\n"
             "- Ước lượng LCL theo Bolton, H ≈ cp/g × (T − TLCL), với hệ số riêng từng điểm. Chỉ dùng LCL cho lớp mây thấp có liên hệ với khí bề mặt, không dùng cho mây trung/cao.\n\n"
             "**2. Phương pháp tính độ cao Đỉnh mây:**\n\n"
-            "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Một điểm có thể có nhiều lớp mây: độ cao đáy thấp nhất không phải đáy của mọi dạng mây. Không bỏ tên mây thấp chỉ vì hồ sơ lớp thấp chưa có biên đáy rõ. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. V3.8 dùng khoảng dựa trên bề dày điển hình của St, Sc, Cu fra/hum/med và LCL theo nhiệt ẩm; hồ sơ độ cao đáng tin được giữ trước tiên. Không cắt đỉnh Cu con, Cb, Ns theo ngưỡng cứng. Nếu chỉ biết giới hạn dưới, ghi ≥; dấu — nghĩa là chưa xác định. Khoảng kịch bản không phải khoảng tin cậy thống kê.\n\n"
+            "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Một điểm có thể có nhiều lớp mây: độ cao đáy thấp nhất không phải đáy của mọi dạng mây. Không bỏ tên mây thấp chỉ vì hồ sơ lớp thấp chưa có biên đáy rõ. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. V3.9 dùng thêm nghịch nhiệt khô và bình lưu biển nếu có SST/hồ sơ; khi thiếu trường, V3.8 dùng khoảng dựa trên bề dày điển hình của St, Sc, Cu fra/hum/med và LCL theo nhiệt ẩm; hồ sơ độ cao đáng tin được giữ trước tiên. Không cắt đỉnh Cu con, Cb, Ns theo ngưỡng cứng. Nếu chỉ biết giới hạn dưới, ghi ≥; dấu — nghĩa là chưa xác định. Khoảng kịch bản không phải khoảng tin cậy thống kê.\n\n"
             "**3. Thuật toán hiệu chỉnh Tầm nhìn mượt:**\n\n"
             "- Dùng hàm chuyển tiếp mượt giữa ban ngày khô ráo và các điều kiện thuận lợi cho sương mù/mù ẩm (độ ẩm cao, điểm sương sát nhiệt độ), tránh bước nhảy đột ngột giữa các giờ.\n\n"
             "**4. Chỉ số mưa & nguy cơ dông:**\n\n"
