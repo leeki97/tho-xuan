@@ -374,9 +374,10 @@ else:
     st.caption("Hồ sơ mây theo mực: chưa có. Đáy và đỉnh mây dùng ước lượng vật lý từ DATA cơ bản.")
 st.caption("Tầm nhìn gốc: IFS/ICON định danh · không dùng GFS hoặc Best Match cho tầm nhìn.")
 if rows[0].physics_diagnostics.get("coastal_v39"):
-    sst=sum(r.physics_diagnostics.get("marine_sst_c") is not None for r in rows)
+    sst=sum(bool(r.physics_diagnostics.get("marine_sst_available")) for r in rows)
+    used_sst=sum(r.physics_diagnostics.get("marine_sst_c") is not None for r in rows)
     pbl=sum(r.physics_diagnostics.get("marine_blh_m") is not None for r in rows)
-    st.caption(f"V3.9 ven biển · SST đúng giờ: {sst}/{len(rows)} · lớp biên: {pbl}/{len(rows)}. Thiếu trường bổ sung: dùng kịch bản có điều kiện từ DATA cơ bản.")
+    st.caption(f"V3.9 ven biển · SST có dữ liệu: {sst}/{len(rows)} giờ (hướng biển phù hợp: {used_sst}) · lớp biên: {pbl}/{len(rows)}. Thiếu trường bổ sung: dùng kịch bản có điều kiện từ DATA cơ bản.")
 if run.local or age(run,now)>12:st.warning("Đang dùng bản DATA gốc lưu lại hoặc đã quá 12 giờ; không coi là cập nhật mới.")
 if len(rows)<h:st.warning("Thiếu một số giờ; không suy diễn giờ bị thiếu.")
 if not history:st.caption("Lịch sử cục bộ chưa lưu được; dự báo hiện tại vẫn độc lập.")
