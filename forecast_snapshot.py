@@ -7,7 +7,7 @@ import io
 import json
 import requests
 from comparison import screen
-from physics_v38 import VERSION
+from physics_v39 import VERSION
 from airports import AIRPORT_DATABASE
 from meteorology import parse_local_dt
 

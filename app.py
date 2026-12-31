@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DUBAOSANBAY V3.8: raw-only airport forecast dashboard."""
+"""DUBAOSANBAY V3.9: raw-only airport forecast dashboard."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
@@ -10,7 +10,7 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from physics_v38 import VERSION
+from physics_v39 import VERSION
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -37,7 +37,7 @@ from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
 
-st.set_page_config(page_title="DUBAOSANBAY V3.8 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
+st.set_page_config(page_title="DUBAOSANBAY V3.9 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
@@ -107,7 +107,7 @@ if st.session_state.get("v3_site") not in SITES:
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
-st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.8</span></div>',unsafe_allow_html=True)
+st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.9</span></div>',unsafe_allow_html=True)
 a,b=st.columns([3,1])
 with a:
     code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
@@ -372,6 +372,11 @@ if profile_rows:
     st.caption(f"Hồ sơ mây {pm}: {len(profile_rows)}/{len(rows)} giờ có mẫu, {complete} giờ đủ chuỗi mực hợp lệ.")
 else:
     st.caption("Hồ sơ mây theo mực: chưa có. Đáy và đỉnh mây dùng ước lượng vật lý từ DATA cơ bản.")
+st.caption("Tầm nhìn gốc: IFS/ICON định danh · không dùng GFS hoặc Best Match cho tầm nhìn.")
+if rows[0].physics_diagnostics.get("coastal_v39"):
+    sst=sum(r.physics_diagnostics.get("marine_sst_c") is not None for r in rows)
+    pbl=sum(r.physics_diagnostics.get("marine_blh_m") is not None for r in rows)
+    st.caption(f"V3.9 ven biển · SST đúng giờ: {sst}/{len(rows)} · lớp biên: {pbl}/{len(rows)}. Thiếu trường bổ sung: dùng kịch bản có điều kiện từ DATA cơ bản.")
 if run.local or age(run,now)>12:st.warning("Đang dùng bản DATA gốc lưu lại hoặc đã quá 12 giờ; không coi là cập nhật mới.")
 if len(rows)<h:st.warning("Thiếu một số giờ; không suy diễn giờ bị thiếu.")
 if not history:st.caption("Lịch sử cục bộ chưa lưu được; dự báo hiện tại vẫn độc lập.")
@@ -413,7 +418,7 @@ if nav=="Dự báo giờ":
         historical=parse_local_dt(r.forecast_time)<now.replace(minute=0,second=0,microsecond=0)
         export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),"core_captured":None if historical else core_capture(run).isoformat(),
             "cycle":(r.physics_diagnostics or {}).get("raw_cycle"),"historical_forecast":historical,
-            "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
+            "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_raw_source":r.physics_diagnostics.get("visibility_raw_source"),"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
             "cloud_type":readable_cloud_hint(r.cloud_type_hint, r.estimated_cloud_base_ft),"cloud_morphology_layers":layers_metres(r.physics_diagnostics or {}),"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_m":metres((r.physics_diagnostics or {}).get("cloud_base_band_ft")),"cloud_top_band_m":metres((r.physics_diagnostics or {}).get("cloud_top_band_ft")),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_m":metres(r.estimated_cloud_base_ft),"cloud_top_m":metres(r.estimated_cloud_top_ft),"marine_low_top_m":metres((r.physics_diagnostics or {}).get("marine_low_top_ft")),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),
             f"wind_{wind}":r.wind_speed_10m,f"gust_{wind}":r.wind_gusts_10m,"wind_deg":r.wind_direction_10m,"temperature_c":r.temperature_2m,
             "dewpoint_c":r.dew_point_2m,"rain_mm":max(r.precipitation,r.rain,r.showers),"precipitation_raw_mm":r.precipitation,"rain_index":r.pop_calibrated,"thunder_index":r.thunder_probability})

@@ -10,7 +10,7 @@ from airports import AIRPORT_DATABASE
 from independent_forecast import calculate_independent
 from raw_source import unpack
 from batch_forecast import StationForecast
-from test_raw_independence import base_raw,record,TZ,SITE
+from test_raw_independence import with_ifs,base_raw,record,TZ,SITE
 from meteorology import convert_forecast_wind,generate_synoptic_outlook
 from ui.charts_tables import format_visibility_m,render_rp5_horizontal_table
 from ui.v3_charts import charts
@@ -37,7 +37,7 @@ class DashboardSmoke(unittest.TestCase):
         raw=base_raw()
         raw["best_match"]["hourly"]["time"]=[(now+timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(3)]
         run=replace(unpack(record(raw)),captured_at=now-timedelta(minutes=30),cycle=now-timedelta(hours=6))
-        forecast,qc=calculate_independent(raw,SITE,cycle=run.cycle)
+        forecast,qc=calculate_independent(with_ifs(raw),SITE,cycle=run.cycle)
         batch={s["code"]:StationForecast(n,s,error="No fixture data") for n,s in AIRPORT_DATABASE.items()}
         name=next(n for n,s in AIRPORT_DATABASE.items() if s["code"]=="VVTX")
         batch["VVTX"]=StationForecast(name,SITE,run,tuple(forecast),qc)
@@ -96,7 +96,7 @@ class DashboardSmoke(unittest.TestCase):
                     self.assertFalse(app.exception,str(app.exception))
     def test_metric_display(self):
         raw=base_raw()
-        rows,_=calculate_independent(raw,SITE)
+        rows,_=calculate_independent(with_ifs(raw),SITE)
         self.assertTrue(rows)
         r=replace(convert_forecast_wind(rows[0],"ms"),visibility_m=875.0,
                   visibility_raw=4600.0,wind_speed_10m=4.5)
@@ -130,7 +130,7 @@ class DashboardSmoke(unittest.TestCase):
         h["time"]=[(now+timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(3)]
         h["cloud_cover_high"]=[95]*3;h["cloud_cover_low"]=[25]*3
         run=replace(unpack(record(raw)),captured_at=now-timedelta(minutes=30),cycle=now-timedelta(hours=6))
-        rows,qc=calculate_independent(raw,site,cycle=run.cycle)
+        rows,qc=calculate_independent(with_ifs(raw),site,cycle=run.cycle)
         batch={s["code"]:StationForecast(n,s,error="No fixture data") for n,s in AIRPORT_DATABASE.items()}
         batch["X-PHULAM"]=StationForecast(name,site,run,tuple(rows),qc)
         with patch("forecast_snapshot.read_remote",return_value=None),patch("batch_forecast.compute_batch",return_value=batch),patch("history_store.init_history_db"),patch("history_store.save_forecast_snapshots_once_per_hour"):

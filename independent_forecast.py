@@ -12,7 +12,8 @@ from physics_v34 import apply as apply_v34, VERSION as V34_VERSION
 from physics_v35 import apply as apply_v35, VERSION as V35_VERSION
 from physics_v36 import apply as apply_v36, supplemental, data_at, VERSION as V36_VERSION
 from physics_v37 import apply as apply_v37, VERSION as V37_VERSION
-from physics_v38 import apply as apply_v38, VERSION
+from physics_v38 import apply as apply_v38, VERSION as V38_VERSION
+from physics_v39 import apply as apply_v39, packet, coastal_context, VERSION, COAST_CODES
 from site_profiles import REGIMES
 # Old parser uses convenient defaults; prevent them from manufacturing a
 # forecast: all core fields must be present, finite, in-range and in units.
@@ -41,7 +42,7 @@ def read(source,key,i,unit,lo,hi):
 def index(source):
     return {v:i for i,v in enumerate(source.get("hourly",{}).get("time",[])) if isinstance(v,str)}
 
-def clean_inputs(inputs,*,site=None,cycle=None):
+def clean_inputs(inputs,*,site=None,cycle=None,named_visibility=False):
     """Keep Best Match; use another actual named input only to fill a missing
     variable at the exact same valid time. No synthetic RH, zero wind or 10km."""
     base=inputs.get("best_match",{})
@@ -51,6 +52,7 @@ def clean_inputs(inputs,*,site=None,cycle=None):
     ifs=inputs.get("ifs") or {};extra=inputs.get("extra") or {}
     ii,ei=index(ifs),index(extra)
     packed=supplemental(inputs,site,cycle) if site is not None else None
+    marine_packet=packet(inputs,site,cycle) if named_visibility and site and site['code'] in COAST_CODES else None
     data={"hourly":{"time":[],**{k:[] for k in FIELDS}},
           "hourly_units":{"time":"iso8601",**{k:v[0] for k,v in FIELDS.items()}}}
     records=[];skipped=0;fills=Counter();previous=None
@@ -62,6 +64,16 @@ def clean_inputs(inputs,*,site=None,cycle=None):
         values={};sources={}
         for k,(unit,lo,hi) in FIELDS.items():
             v=read(base,k,i,unit,lo,hi);src="Best Match"
+            if named_visibility and k=="visibility":
+                # Best Match may silently select GFS. Select explicit ECMWF
+                # IFS or ICON from DATA; no GFS or unnamed visibility fallback.
+                v=None
+                for tag,n in (("IFS",read(ifs,k,ii.get(t),unit,lo,hi)),
+                              ("ecmwf_ifs",read(extra,k+"_ecmwf_ifs",ei.get(t),unit,lo,hi)),
+                              ("icon_global",read(extra,k+"_icon_global",ei.get(t),unit,lo,hi))):
+                    if n is not None:v=n;src=tag;break
+                if v is None:break
+                values[k]=v;sources[k]=src;continue
             if v is None:
                 candidates=[("IFS",read(ifs,k,ii.get(t),unit,lo,hi))]
                 candidates.extend((m,read(extra,k+"_"+m,ei.get(t),unit,lo,hi)) for m in MODELS)
@@ -75,11 +87,16 @@ def clean_inputs(inputs,*,site=None,cycle=None):
         for k,v in values.items():data["hourly"][k].append(v)
         fills.update(s for s in sources.values() if s!="Best Match")
         members={}
-        for m in MODELS:
+        for m in (MODELS[:2] if named_visibility else MODELS):
             v=read(extra,"visibility_"+m,ei.get(t),"m",0,200000)
-            if v is None and m=="ecmwf_ifs":v=read(ifs,"visibility",ii.get(t),"m",0,200000)
+            if m=="ecmwf_ifs" and (v is None or named_visibility):
+                direct=read(ifs,"visibility",ii.get(t),"m",0,200000)
+                if direct is not None:v=direct
             if v is not None:members[m]=v
         context={}
+        if named_visibility:
+            context['best_match_visibility_m']=read(base,'visibility',i,'m',0,200000)
+            if site and site['code'] in COAST_CODES:context.update(coastal_context(marine_packet,site,t,values['wind_direction_10m']))
         skin=read(base,"soil_temperature_0cm",i,"°C",-80,80)
         if skin is not None:context["skin"]=skin
         for hrs in (6,24):
@@ -115,7 +132,7 @@ def clean_inputs(inputs,*,site=None,cycle=None):
     return data,records,skipped,dict(fills)
 
 def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
-    data,records,skipped,fills=clean_inputs(inputs,site=site if version in (V36_VERSION,V37_VERSION,VERSION) else None,cycle=cycle)
+    data,records,skipped,fills=clean_inputs(inputs,site=site if version in (V36_VERSION,V37_VERSION,V38_VERSION,VERSION) else None,cycle=cycle,named_visibility=version==VERSION)
     if not records:raise ValueError("Không có giờ NWP đủ dữ liệu. Không tự tạo giá trị thay thế.")
     rows=parse_forecasts(data)
     if version == REVISION:
@@ -124,7 +141,7 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
         rows=winds(optics(rows,records,site,cycle=cycle),site)
     elif version == V31_VERSION:
         rows=prepare_v31(rows,records,site,cycle=cycle)
-    elif version in (V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,VERSION):
+    elif version in (V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,VERSION):
         rows=prepare(rows,records,site,cycle=cycle)
     else:
         raise ValueError("Phiên bản vật lý không hỗ trợ")
@@ -136,14 +153,15 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
     rows=[]
     for group in groups:
         rows.extend(process_forecast_models(group,airport_cfg=site,preserve_visibility=True,
-             preserve_wind=version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,VERSION) else None,
-             enhanced_local=version in (V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,VERSION)))
-    if version in (V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,VERSION):rows=apply_v33(rows,records,site)
-    if version in (V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,VERSION):rows=apply_v34(rows,records,site)
-    if version in (V35_VERSION,V36_VERSION,V37_VERSION,VERSION):rows=apply_v35(rows,records,site)
-    if version in (V36_VERSION,V37_VERSION,VERSION):rows=apply_v36(rows,records,site)
-    if version in (V37_VERSION,VERSION):rows=apply_v37(rows,records,site)
-    if version==VERSION:rows=apply_v38(rows,records,site)
+             preserve_wind=version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,VERSION) else None,
+             enhanced_local=version in (V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,VERSION)))
+    if version in (V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,VERSION):rows=apply_v33(rows,records,site)
+    if version in (V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,VERSION):rows=apply_v34(rows,records,site)
+    if version in (V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,VERSION):rows=apply_v35(rows,records,site)
+    if version in (V36_VERSION,V37_VERSION,V38_VERSION,VERSION):rows=apply_v36(rows,records,site)
+    if version in (V37_VERSION,V38_VERSION,VERSION):rows=apply_v37(rows,records,site)
+    if version in (V38_VERSION,VERSION):rows=apply_v38(rows,records,site)
+    if version==VERSION:rows=apply_v39(rows,records,site)
     for row,(sources,members,context) in zip(rows,records,strict=True):
         row.temp_source=("DUBAOSANBAY · lớp biên" if row.physics_diagnostics.get("temperature_delta_c",0) else "DATA gốc · "+sources["temperature_2m"])
         row.wind_source="DUBAOSANBAY · "+sources["wind_speed_10m"]
@@ -151,6 +169,9 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
         row.mos_values={version:row.physics_diagnostics,"model_cycles":inputs.get("_model_cycles") or {}}
         row.physics_diagnostics["visibility_after_m"]=row.visibility_m
         row.physics_diagnostics["field_sources"]=sources
+        if version==VERSION:
+            row.physics_diagnostics["visibility_raw_best_match_m"]=context.get("best_match_visibility_m")
+            row.physics_diagnostics["visibility_raw_source"]=sources["visibility"]
     return rows,{"raw_hours":len(data["hourly"]["time"])+skipped,"valid_hours":len(rows),
                  "skipped_hours":skipped,"fallback_fields":fills}
 

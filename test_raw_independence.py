@@ -4,7 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from airports import AIRPORT_DATABASE
-from independent_forecast import calculate_independent,clean_inputs,FIELDS,VERSION
+from independent_forecast import calculate_independent as _calculate,clean_inputs,FIELDS,V38_VERSION as VERSION
+def calculate_independent(*args,version=VERSION,**kw):return _calculate(*args,version=version,**kw)
 from raw_source import RawRepository,SourceError,resolve_raw,station_key,unpack
 
 TZ=ZoneInfo("Asia/Ho_Chi_Minh")
@@ -27,6 +28,12 @@ def base_raw():
     return {"best_match":{"hourly":{"time":times,**{k:[v]*3 for k,v in values.items()}},
                          "hourly_units":{"time":"iso8601",**{k:u[0] for k,u in FIELDS.items()}}},
             "_model_cycles":{"ecmwf_ifs":CYCLE.isoformat()}}
+
+def with_ifs(d):
+    h=d["best_match"]["hourly"]
+    d["extra"]={"hourly":{"time":list(h["time"]),"visibility_ecmwf_ifs":list(h["visibility"])},
+                "hourly_units":{"visibility_ecmwf_ifs":"m"}}
+    return d
 
 def record(raw=None):
     return {"name":KEY,"cycle":CYCLE.isoformat(),"captured":CAPTURE.isoformat(),

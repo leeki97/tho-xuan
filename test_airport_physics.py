@@ -8,7 +8,8 @@ import tempfile
 from unittest.mock import patch
 from airport_physics import PROFILES, REVISION, solar_sine
 from airports import AIRPORT_DATABASE
-from independent_forecast import calculate_independent
+from independent_forecast import calculate_independent as _calculate,V38_VERSION
+def calculate_independent(*args,version=V38_VERSION,**kw):return _calculate(*args,version=version,**kw)
 from test_raw_independence import base_raw, SITE, NOW
 from meteorology import parse_local_dt
 
