@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DUBAOSANBAY V3.9: raw-only airport forecast dashboard."""
+"""DUBAOSANBAY V4.0: raw-only airport forecast dashboard."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
@@ -10,7 +10,7 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from physics_v39 import VERSION
+from physics_v40 import VERSION
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -37,7 +37,7 @@ from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
 
-st.set_page_config(page_title="DUBAOSANBAY V3.9 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
+st.set_page_config(page_title="DUBAOSANBAY V4.0 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
@@ -107,7 +107,7 @@ if st.session_state.get("v3_site") not in SITES:
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
-st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.9</span></div>',unsafe_allow_html=True)
+st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V4.0</span></div>',unsafe_allow_html=True)
 a,b=st.columns([3,1])
 with a:
     code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
@@ -373,11 +373,12 @@ if profile_rows:
 else:
     st.caption("Hồ sơ mây theo mực: chưa có. Đáy và đỉnh mây dùng ước lượng vật lý từ DATA cơ bản.")
 st.caption("Tầm nhìn gốc: IFS/ICON định danh · không dùng GFS hoặc Best Match cho tầm nhìn.")
+st.caption("V4.0 · "+rows[0].physics_diagnostics.get("v40_mode","vật lý địa phương")+" · METAR chỉ dùng xây dựng tiên nghiệm, không cần quan trắc trực tuyến. Kịch bản thấp được giữ riêng; không thay thế TAF/METAR chính thức.")
 if rows[0].physics_diagnostics.get("coastal_v39"):
     sst=sum(bool(r.physics_diagnostics.get("marine_sst_available")) for r in rows)
     used_sst=sum(r.physics_diagnostics.get("marine_sst_c") is not None for r in rows)
     pbl=sum(r.physics_diagnostics.get("marine_blh_m") is not None for r in rows)
-    st.caption(f"V3.9 ven biển · SST có dữ liệu: {sst}/{len(rows)} giờ (hướng biển phù hợp: {used_sst}) · lớp biên: {pbl}/{len(rows)}. Thiếu trường bổ sung: dùng kịch bản có điều kiện từ DATA cơ bản.")
+    st.caption(f"V4.0 ven biển · SST có dữ liệu: {sst}/{len(rows)} giờ (hướng biển phù hợp: {used_sst}) · lớp biên: {pbl}/{len(rows)}. Thiếu trường bổ sung: dùng kịch bản có điều kiện từ DATA cơ bản.")
 if run.local or age(run,now)>12:st.warning("Đang dùng bản DATA gốc lưu lại hoặc đã quá 12 giờ; không coi là cập nhật mới.")
 if len(rows)<h:st.warning("Thiếu một số giờ; không suy diễn giờ bị thiếu.")
 if not history:st.caption("Lịch sử cục bộ chưa lưu được; dự báo hiện tại vẫn độc lập.")
