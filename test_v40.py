@@ -75,6 +75,7 @@ class V40Tests(unittest.TestCase):
         x.visibility_m=2600.;x.visibility_raw=10000.
         x.physics_diagnostics.update(radiation=0.,advection=0.,marine_residual_m_inv=0.,stable_pooling=0.,member_m={'ecmwf_ifs':10000.})
         z=copy.deepcopy(x);correct_visibility(z,S['VVCA']);self.assertEqual(z.visibility_m,10000.)
+        z=copy.deepcopy(x);z.visibility_m=900.;correct_visibility(z,S['VVCA']);self.assertEqual(z.visibility_m,900.)
         z=copy.deepcopy(x);correct_visibility(z,S['VVDH']);self.assertLess(z.visibility_m,3000.);self.assertGreaterEqual(z.visibility_m,x.visibility_m)
         for w in (45,48,53,55,61,65,80,95):
             z=copy.deepcopy(x);z.weather_code=w;correct_visibility(z,S['VVCA']);self.assertEqual(z.visibility_m,x.visibility_m)

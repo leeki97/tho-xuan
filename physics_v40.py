@@ -39,7 +39,7 @@ def preserve_upward_crossing(old,new,thresholds):
 
 def correct_visibility(r,site):
     d=r.physics_diagnostics;code=site["code"];raw=r.visibility_raw;old=r.visibility_m
-    if code not in TARGETS or not number(raw) or not number(old) or raw<3000 or old>=raw:return
+    if code not in TARGETS or not number(raw) or not number(old) or raw<3000 or old<1000 or old>=raw:return
     amount=max(d["precipitation_raw_mm"],d["rain_raw_mm"],d["showers_raw_mm"])
     dry=r.weather_code in DRY_CODES and amount<.1
     # Light continuous drizzle can coexist with good horizontal visibility.
