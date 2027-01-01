@@ -1,17 +1,25 @@
-# DUBAOSANBAY — Local Microclimate Physics V4.1 (nhánh thử nghiệm)
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.2
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
+## V4.2 — IFS độc lập cho tầm nhìn, hồ sơ thẳng đứng cho mây (45 điểm)
+
+- V4.2 mặc định; không dùng GFS/ICON/Best Match **visibility** hoặc đầu ra dự báo phiên bản cũ. GFS PBL/hồ sơ áp suất không tham gia tính tầm nhìn; Best Match các trường phi tầm nhìn là DATA gốc với nguồn mô hình không định danh. Thiếu IFS thì bỏ giờ, không gán số thay thế.
+- Tính hiệu chỉnh vi khí hậu theo hướng gió, địa hình, mặt đệm và trạng thái nhiệt ẩm. MOS offline riêng VVTX, VVCA, VVPB, VVDN chỉ mùa lạnh và hạn tối đa 48 giờ; không chuyển hệ số sang điểm khác.
+- Hồ sơ mây áp suất cùng mô hình/lưới, ngưỡng 20% mây; chân/đỉnh theo biên mây–quang. Khoảng độ cao khi mực mẫu thưa/chưa biết biên; không gán đỉnh mây theo tên mây. Tham chiếu cao độ lưới DATA AGL, không phải độ cao đường băng đo đạc.
+- Kiểm định nghiên cứu 348 mẫu ghép giờ tháng 12/2026: MAE 1.711 → 1.174 m, bắt đúng dưới 3 km 2 → 7, bỏ sót 14 → 9; còn nhiều cảnh báo sai, nhất là VVCA/VVPB. Không đủ quan trắc đỉnh mây để khẳng định độ chính xác. Xem [báo cáo V4.2](PHYSICS_V42_VALIDATION.md).
+- Dự báo tham khảo, không thay thế sản phẩm khí tượng hàng không chính thức. Hoàn nguyên kỹ thuật chỉ khi đặt rõ `DUBAOSANBAY_V381_COMPAT=1`.
+
 ## V4.1 — MOS địa phương có ràng buộc và kiểm tra bất đồng mây
 
-- Mặc định vẫn V3.8.1; bật V4.1 chỉ trong môi trường thử riêng bằng biến `DUBAOSANBAY_V41_PREVIEW=1`.
+- Khi phát triển V4.1, bản mặc định là V3.8.1; bật V4.1 chỉ trong môi trường thử riêng bằng biến `DUBAOSANBAY_V41_PREVIEW=1`.
 - Ridge trên sai số log tầm nhìn của ba sân bay VVCA, VVPB, VVTX, học từ các ngày trước; không lấy quan trắc thời gian thực, không áp hệ số của sân bay này cho sân bay khác, không đổi lớp <1000 / <3000 m.
 - Hiển thị dấu ? ở kịch bản thấp khi có tín hiệu lớp ẩm nông hoặc mưa và bất đồng IFS–GFS. Tín hiệu nghiên cứu; không phải xác suất hay mức tầm nhìn xác nhận.
 - Phân biệt sương mù che khuất với đáy mây; nhận biết khả năng mây thấp từ dữ liệu mô hình thứ hai nếu packet DATA có đủ nguồn, lưới, đơn vị, giờ; không gán chính xác đáy/đỉnh từ % che phủ.
 - Xem `PHYSICS_V41_VALIDATION.md` và `local_mos_v41.json`; không công bố bản ghi METAR riêng. Phần fit dùng sklearn chỉ ở khâu offline, không cần ở worker.
 
 ## V4.0 — hồ sơ địa phương từ DATA, chưa phát hành
-- Mặc định web/worker vẫn V3.8.1. Chỉ chạy V4.0 ở **môi trường thử nghiệm riêng** bằng `DUBAOSANBAY_V40_PREVIEW=1`. Không bật trên web chính trước khi có kiểm định độc lập. 
+- Khi phát triển V4.0, web/worker mặc định là V3.8.1. Chỉ chạy V4.0 ở **môi trường thử nghiệm riêng** bằng `DUBAOSANBAY_V40_PREVIEW=1`. Không bật trên web chính trước khi có kiểm định độc lập. 
 - `local_geography_v40.json` là nguyên bản tổng hợp địa lý từ nhánh `SANBAY_DATA/v40-local-geography`, commit `dfd998a5fd648e18c92863720c5d87b29b134f7c`, blob `30c41541ed60ae91906d5ccefe561372781b718e`: 45 hồ sơ, 44 có raster hợp lệ; Chữ Thập thiếu dữ liệu, không tự điền. DSM Copernicus GLO-30, ESA WorldCover 2021, 16 hướng và 737 điểm/sân bay, lấy mẫu thưa khoảng 90–120m từ COG overview; không phải khảo sát ARP, chiều cao nhà hoặc PM.
 - `physics_v40.py`: dự báo tầm nhìn bắt đầu từ DATA; xét địa hình, che chắn, tỷ lệ mặt nước/cây/đô thị, nhiệt ẩm, gió, SST/PBL đúng giờ. Có kiểm soát bất đồng IFS/GFS và giữ kịch bản thấp. Giữ một số ước lượng V3.8.1 khi hồ sơ mây mới chưa phân giải và khoảng DATA vẫn chứa giá trị ấy; không gọi là quan trắc. 
 - DATA có collector tùy chọn cho PBL và CAMS PM2.5/PM10; chưa kích hoạt thu live. CAMS không được kéo dài giả cho 10 ngày. Lượng mưa mm giữ nguyên DATA; chưa hiệu chỉnh định lượng vì chưa có mưa trạm đủ.

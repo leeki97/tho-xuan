@@ -1,0 +1,401 @@
+{
+  "sample_description": "Chronological later-day research screening, 348 paired observations, December 2026. MAE capped at 10 km; used for development and acceptance, not independent prospective test.",
+  "sites": {
+    "VVCA": {
+      "V3.8.1": {
+        "split": "2026-12-26",
+        "vis": {
+          "n": 142,
+          "mae": 1716.2,
+          "bias": -1329.5
+        },
+        "events": {
+          "3000": {
+            "false": 18,
+            "cn": 119,
+            "miss": 5,
+            "pod": 0.0,
+            "far": 1.0
+          },
+          "1000": {
+            "cn": 142,
+            "pod": null,
+            "far": null
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-26",
+        "vis": {
+          "n": 142,
+          "mae": 1147.3,
+          "bias": -640.2
+        },
+        "events": {
+          "3000": {
+            "cn": 133,
+            "false": 4,
+            "miss": 5,
+            "pod": 0.0,
+            "far": 1.0
+          },
+          "1000": {
+            "cn": 142,
+            "pod": null,
+            "far": null
+          }
+        }
+      }
+    },
+    "VVPB": {
+      "V3.8.1": {
+        "split": "2026-12-30",
+        "vis": {
+          "n": 43,
+          "mae": 2691.9,
+          "bias": -2682.5
+        },
+        "events": {
+          "3000": {
+            "cn": 27,
+            "false": 14,
+            "hit": 2,
+            "pod": 1.0,
+            "far": 0.875
+          },
+          "1000": {
+            "cn": 32,
+            "false": 9,
+            "hit": 2,
+            "pod": 1.0,
+            "far": 0.818
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-30",
+        "vis": {
+          "n": 43,
+          "mae": 2640.0,
+          "bias": -2361.0
+        },
+        "events": {
+          "3000": {
+            "cn": 28,
+            "false": 13,
+            "hit": 2,
+            "pod": 1.0,
+            "far": 0.867
+          },
+          "1000": {
+            "cn": 32,
+            "false": 9,
+            "hit": 2,
+            "pod": 1.0,
+            "far": 0.818
+          }
+        }
+      }
+    },
+    "VVTX": {
+      "V3.8.1": {
+        "split": "2026-12-21",
+        "vis": {
+          "n": 85,
+          "mae": 2323.3,
+          "bias": 1903.2
+        },
+        "events": {
+          "3000": {
+            "cn": 73,
+            "false": 3,
+            "miss": 9,
+            "pod": 0.0,
+            "far": 1.0
+          },
+          "1000": {
+            "cn": 85,
+            "pod": null,
+            "far": null
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-21",
+        "vis": {
+          "n": 85,
+          "mae": 1402.6,
+          "bias": 633.0
+        },
+        "events": {
+          "3000": {
+            "cn": 67,
+            "false": 9,
+            "hit": 5,
+            "miss": 4,
+            "pod": 0.556,
+            "far": 0.643
+          },
+          "1000": {
+            "cn": 85,
+            "pod": null,
+            "far": null
+          }
+        }
+      }
+    },
+    "VVCI": {
+      "V3.8.1": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      }
+    },
+    "VVCR": {
+      "V3.8.1": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      }
+    },
+    "VVCT": {
+      "V3.8.1": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      }
+    },
+    "VVDN": {
+      "V3.8.1": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 2968.7,
+          "bias": -2968.7
+        },
+        "events": {
+          "3000": {
+            "cn": 12,
+            "false": 1,
+            "pod": null,
+            "far": 1.0
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 1000,
+          "bias": -692.3
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      }
+    },
+    "VVNB": {
+      "V3.8.1": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      }
+    },
+    "VVTS": {
+      "V3.8.1": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      },
+      "V4.2": {
+        "split": "2026-12-27",
+        "vis": {
+          "n": 13,
+          "mae": 0,
+          "bias": 0
+        },
+        "events": {
+          "3000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          },
+          "1000": {
+            "cn": 13,
+            "pod": null,
+            "far": null
+          }
+        }
+      }
+    }
+  }
+}
