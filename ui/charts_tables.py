@@ -535,7 +535,10 @@ def render_rp5_horizontal_table(
         low = (fc.physics_diagnostics or {}).get("visibility_low_scenario_m",fc.visibility_m)
         low_km = None if low is None else low/1000
         low_text = format_visibility_m(low)
-        rows_by_key["vis_low"].append(f'<td class="{cell_cls}" style="background:{get_vis_bg(low_km)}">{low_text}</td>')
+        watch=diag.get("v41_watch",[])
+        watch_title=html.escape(" · ".join(watch)+" · tín hiệu nghiên cứu" if watch else "",quote=True)
+        marker=" ?" if watch else ""
+        rows_by_key["vis_low"].append(f'<td class="{cell_cls}" title="{watch_title}" style="background:{get_vis_bg(low_km)}">{low_text}{marker}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")

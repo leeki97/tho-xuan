@@ -1,6 +1,14 @@
-# DUBAOSANBAY — Local Microclimate Physics V4.0 (nhánh thử nghiệm)
+# DUBAOSANBAY — Local Microclimate Physics V4.1 (nhánh thử nghiệm)
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.1 — MOS địa phương có ràng buộc và kiểm tra bất đồng mây
+
+- Mặc định vẫn V3.8.1; bật V4.1 chỉ trong môi trường thử riêng bằng biến `DUBAOSANBAY_V41_PREVIEW=1`.
+- Ridge trên sai số log tầm nhìn của ba sân bay VVCA, VVPB, VVTX, học từ các ngày trước; không lấy quan trắc thời gian thực, không áp hệ số của sân bay này cho sân bay khác, không đổi lớp <1000 / <3000 m.
+- Hiển thị dấu ? ở kịch bản thấp khi có tín hiệu lớp ẩm nông hoặc mưa và bất đồng IFS–GFS. Tín hiệu nghiên cứu; không phải xác suất hay mức tầm nhìn xác nhận.
+- Phân biệt sương mù che khuất với đáy mây; nhận biết khả năng mây thấp từ dữ liệu mô hình thứ hai nếu packet DATA có đủ nguồn, lưới, đơn vị, giờ; không gán chính xác đáy/đỉnh từ % che phủ.
+- Xem `PHYSICS_V41_VALIDATION.md` và `local_mos_v41.json`; không công bố bản ghi METAR riêng. Phần fit dùng sklearn chỉ ở khâu offline, không cần ở worker.
 
 ## V4.0 — hồ sơ địa phương từ DATA, chưa phát hành
 - Mặc định web/worker vẫn V3.8.1. Chỉ chạy V4.0 ở **môi trường thử nghiệm riêng** bằng `DUBAOSANBAY_V40_PREVIEW=1`. Không bật trên web chính trước khi có kiểm định độc lập. 
