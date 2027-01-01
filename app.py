@@ -31,7 +31,7 @@ from forecast_snapshot import read_remote, decode_row, exact_packed
 from cloud_display import readable_cloud_hint
 from ui.comparison_table import render_table, color_legend
 from meteorology import convert_forecast_wind,parse_local_dt,generate_synoptic_outlook,wind_deg_to_dir
-from history_archive import read_remote as read_history, view_table
+from history_archive import read_remote as read_history, read_seed as read_history_seed, view_table
 from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_scroll
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
@@ -371,14 +371,21 @@ if nav=="Dự báo giờ":
     if past:
         @st.cache_data(ttl=300,show_spinner=False)
         def history_for_slot(window):
-            return read_history()
+            found=read_history()
+            if found is None:raise RuntimeError("Chưa đọc được kho lịch sử")
+            return found
         with st.spinner("Đọc lịch sử dùng chung của 45 điểm…"):
-            archive=history_for_slot(slot(now))
+            try:
+                archive=history_for_slot(slot(now)); seed_used=False
+            except RuntimeError:
+                archive=read_history_seed(); seed_used=archive is not None
         history_rows=view_table(archive,code,now,wind,cloud_unit,current_rows=item.rows,current_run=item.run)
         current_count=sum(r["Nguồn lịch sử"]=="Tính lại từ DATA hiện tại" for r in history_rows)
         saved_count=sum(r["Nguồn lịch sử"] in ("Bản lưu đầy đủ","Bảng đã công bố") for r in history_rows)
         st.subheader("Dự báo đã qua · 24 giờ")
         st.caption(f"{current_count+saved_count}/24 giờ có dữ liệu · {current_count} tính lại từ DATA hiện tại · {saved_count} từ bản dự báo đã lưu · UTC+7")
+        if archive is not None:
+            st.caption(f"Kho lịch sử {'dự phòng' if seed_used else 'dùng chung'} · cập nhật {tm(datetime.fromisoformat(archive['generated_at']))}")
         st.caption("Giờ đã qua ưu tiên bản DATA mới nhất cùng mốc giờ; không phải METAR hoặc dự báo đã phát hành trước giờ hiệu lực. Bảng đã công bố cũ có thể thiếu một số trường chi tiết.")
         if current_count+saved_count<24:
             st.caption("Giờ thiếu dữ liệu để trống. Tác vụ DATA định kỳ bổ sung lịch sử cho mọi sân bay, không cần mở web.")
