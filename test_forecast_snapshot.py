@@ -6,7 +6,7 @@ from unittest.mock import patch
 from airports import AIRPORT_DATABASE
 from raw_source import station_key,unpack
 from batch_forecast import StationForecast
-from independent_forecast import calculate_independent,VERSION,V42_VERSION,V421_VERSION,V43_VERSION
+from independent_forecast import calculate_independent,VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION
 from test_v32 import add_members
 from comparison import screen
 from forecast_snapshot import encode_row,decode_row,parse_snapshot,exact_packed
@@ -15,7 +15,7 @@ from test_raw_independence import NOW,CYCLE,CAPTURE,SITE,base_raw,record
 
 def fixture():
     raw=base_raw()
-    if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION):add_members(raw,4000,12000)
+    if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION):add_members(raw,4000,12000)
     return raw
 
 class PrecomputeTest(unittest.TestCase):

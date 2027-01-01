@@ -520,6 +520,13 @@ def render_rp5_horizontal_table(
         vis_text = format_visibility_m(fc.visibility_m)
         source = html.escape(getattr(fc, "vis_source", "Best Match"))
         if "v43_haze" in diag:
+            change = diag.get("v44_visibility", {})
+            if change and change["before_m"] != fc.visibility_m:
+                reason = {"weak_fog":"Sương chưa đủ bằng chứng",
+                          "dry_support":"Không khí khô hơn theo đối chiếu nhiệt ẩm",
+                          "slow_clearance":"Mây thấp kéo dài, tầm nhìn phục hồi chậm",
+                          "overlap":"Giảm hiệu chỉnh trùng giữa MOS và mù ẩm"}
+                source += " · " + reason.get(change["method"], "Hiệu chỉnh địa phương")
             haze = diag["v43_haze"]
             extra = diag["v42_dynamic"]
             for key, label, unit in (("pm2_5_ugm3","PM2.5","µg/m³"),("pm10_ugm3","PM10","µg/m³"),("blh_m","Lớp biên","m")):
