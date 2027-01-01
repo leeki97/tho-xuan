@@ -160,7 +160,7 @@ def _render_default_presentation_tabs() -> None:
     with tab1:
         st.markdown(
             "**1. Hệ thống Mô hình Số trị Toàn cầu (NWPs):**\n\n"
-            "- Sử dụng API mô hình số trị độ phân giải cao **Open-Meteo**, dữ liệu gốc từ **ECMWF**, **GFS** và **ICON**. V4.2 chỉ dùng tầm nhìn IFS đã định danh, không phối trộn GFS; hồ sơ mây nguồn DATA có thể dùng GFS/IFS riêng.\n"
+            "- Sử dụng API mô hình số trị độ phân giải cao **Open-Meteo**, dữ liệu gốc từ **ECMWF**, **GFS** và **ICON**. V4.2.1 chỉ dùng tầm nhìn IFS đã định danh, không phối trộn GFS; hồ sơ mây nguồn DATA có thể dùng GFS/IFS riêng.\n"
             "- Đọc DATA gốc 10 ngày, từng giờ: trường bề mặt, 850/700 hPa và hồ sơ độ phủ mây, cao độ địa thế vị, nhiệt độ và độ ẩm tại tối đa 16 mực áp suất khi có. Không đọc sản phẩm SANBAY.\n\n"
             "**2. Các biến bề mặt và hồ sơ áp suất được khai thác:**\n"
             "- *Nhiệt độ & Điểm sương:* Nhiệt độ không khí ở độ cao 2 mét (`temperature_2m`), nhiệt độ điểm sương (`dew_point_2m`).\n"
@@ -179,7 +179,7 @@ def _render_default_presentation_tabs() -> None:
             "**3. Thuật toán hiệu chỉnh Tầm nhìn mượt:**\n\n"
             "- Dùng hàm chuyển tiếp mượt giữa ban ngày khô ráo và các điều kiện thuận lợi cho sương mù/mù ẩm (độ ẩm cao, điểm sương sát nhiệt độ), tránh bước nhảy đột ngột giữa các giờ.\n\n"
             "**4. Chỉ số mưa & nguy cơ dông:**\n\n"
-            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. V3.8 dùng vùng độ cao điển hình theo tài liệu 01_10 LOẠI MÂY, với biên mềm theo WMO (không ép độ cao). Nhận dạng ứng viên 10 loại mây (Ci, Cc, Cs, Ac, As, Ns, Sc, St, Cu, Cb) và Cu fra/hum/med/con từ đáy mây cuối cùng, độ dày lớp, nhiệt độ theo độ cao, độ ẩm, độ phát triển đối lưu và mưa. Tên mây chỉ dạng mây có khả năng xuất hiện, không phải hình thái quan trắc; không chọn nhóm chiếm ưu thế."
+            "- Giữ lượng mưa nguồn của giờ liền trước mốc; chỉ số 0–100 từ PoP gốc, lượng mưa và hỗ trợ ẩm, không phải xác suất đã hiệu chuẩn. Mây cao không làm tăng chỉ số. V3.8 dùng vùng độ cao điển hình theo tài liệu 01_10 LOẠI MÂY, với biên mềm theo WMO (không ép độ cao). Nhận dạng ứng viên Ci, Cc, Cs, Ac, As, Sc, St, Cu, Cb (V4.2.1 không tự gán Ns; chỉ ghi mây tầng mưa khi hồ sơ hỗ trợ) và Cu fra/hum/med/con từ đáy mây cuối cùng, độ dày lớp, nhiệt độ theo độ cao, độ ẩm, độ phát triển đối lưu và mưa. Lượng mây thấp/trung/cao theo tầng DATA: dưới 3 km, 3–8 km, từ 8 km (MSL); chân/đỉnh tính theo AGL. Mây trung hoặc mây phát triển thẳng đứng có thể vượt 6 km. Không cộng lớp ở tầng có lượng mây 0%; bất đồng nguồn làm đỉnh chưa rõ. Tên mây chỉ dạng mây có khả năng xuất hiện, không phải hình thái quan trắc; không chọn nhóm chiếm ưu thế."
         )
 
     with tab3:
