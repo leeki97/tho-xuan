@@ -1,6 +1,14 @@
-# DUBAOSANBAY Physics V3.8.1 — dự báo khí tượng sân bay
+# DUBAOSANBAY — Local Microclimate Physics V4.0 (nhánh thử nghiệm)
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.0 — hồ sơ địa phương từ DATA, chưa phát hành
+- Mặc định web/worker vẫn V3.8.1. Chỉ chạy V4.0 ở **môi trường thử nghiệm riêng** bằng `DUBAOSANBAY_V40_PREVIEW=1`. Không bật trên web chính trước khi có kiểm định độc lập. 
+- `local_geography_v40.json` là nguyên bản tổng hợp địa lý từ nhánh `SANBAY_DATA/v40-local-geography`, commit `dfd998a5fd648e18c92863720c5d87b29b134f7c`, blob `30c41541ed60ae91906d5ccefe561372781b718e`: 45 hồ sơ, 44 có raster hợp lệ; Chữ Thập thiếu dữ liệu, không tự điền. DSM Copernicus GLO-30, ESA WorldCover 2021, 16 hướng và 737 điểm/sân bay, lấy mẫu thưa khoảng 90–120m từ COG overview; không phải khảo sát ARP, chiều cao nhà hoặc PM.
+- `physics_v40.py`: dự báo tầm nhìn bắt đầu từ DATA; xét địa hình, che chắn, tỷ lệ mặt nước/cây/đô thị, nhiệt ẩm, gió, SST/PBL đúng giờ. Có kiểm soát bất đồng IFS/GFS và giữ kịch bản thấp. Giữ một số ước lượng V3.8.1 khi hồ sơ mây mới chưa phân giải và khoảng DATA vẫn chứa giá trị ấy; không gọi là quan trắc. 
+- DATA có collector tùy chọn cho PBL và CAMS PM2.5/PM10; chưa kích hoạt thu live. CAMS không được kéo dài giả cho 10 ngày. Lượng mưa mm giữ nguyên DATA; chưa hiệu chỉnh định lượng vì chưa có mưa trạm đủ.
+- `evaluate_v40.py`: đối chiếu DATA lưu trước giờ hiệu lực với quan trắc lịch sử do người dùng cung cấp, không fetch hoặc publish METAR. Xem `PHYSICS_V40_VALIDATION.md` về kết quả và điều kiện phát hành.
+
 
 - `raw_source.py`, `batch_forecast.py`: đọc bản NWP mới nhất từ DATA gốc, kiểm tra
   đơn vị/vị trí/thời gian, tính hàng loạt; lỗi một sân bay không thay thế bằng giá trị giả.
