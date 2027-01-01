@@ -31,9 +31,9 @@ class Budget(unittest.TestCase):
             self.assertEqual(round(K/sum(h['extinction25'])),h['estimate_m'])
             self.assertLess(h['transfer_delta_m'],0)
             html=render_rp5_horizontal_table(rows,'m/s','m')
-            self.assertIn("Chênh do độ cao",html)
-            self.assertIn("Mốc 10 m địa phương",html)
-            self.assertEqual(charts(rows,"m/s","m")[-2].data[0].y[0],h["transfer_delta_m"])
+            self.assertNotIn("Chênh do độ cao",html)
+            self.assertNotIn("Mốc 10 m địa phương",html)
+            self.assertNotIn("Chênh do độ cao",str(charts(rows,"m/s","m")))
         for fixture in (source(skin=None),source(954,1012),source(vis=0)):
             self.assertNotIn('estimate_m',predict(fixture,'VVNB',VERSION)[0].physics_diagnostics['v45_height'])
 

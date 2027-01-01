@@ -34,7 +34,7 @@ class Height(unittest.TestCase):
             self.assertAlmostEqual(h["pressure25_hpa"],ps,delta=.4)
             self.assertLess(r.visibility_m,h["before_m"])
             self.assertEqual(r.visibility_raw,8500)
-            self.assertIn("Ước tính 2,5 m",render_rp5_horizontal_table([r],"m/s","m"))
+            self.assertNotIn("Ước tính 2,5 m",render_rp5_horizontal_table([r],"m/s","m"))
 
     def test_warm_ground_and_no_cap(self):
         r=predict(source(skin=24,vis=51000),"VVNB",VERSION)[0]
