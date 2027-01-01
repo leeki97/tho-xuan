@@ -31,17 +31,18 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest -v test_forecast_snapshot test_comparison test_v37 test_v38
+      - run: python -m unittest -v test_forecast_snapshot test_comparison test_v37 test_v38 test_history_archive
       - uses: actions/checkout@v4
         with:
           ref: forecast-cache
+          fetch-depth: 30
           path: .forecast-cache
       - name: Check new raw revisions and calculate independently
         run: python forecast_precompute.py --file .forecast-cache/snapshot.json.gz
       - name: Publish only changed forecast cache
         shell: bash
         run: |
-          git -C .forecast-cache add snapshot.json.gz
+          git -C .forecast-cache add snapshot.json.gz history.json.gz.b64
           if git -C .forecast-cache diff --cached --quiet; then
             echo "No new forecast revisions"
             exit 0

@@ -3,7 +3,6 @@
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
-import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 import streamlit as st
@@ -32,7 +31,7 @@ from forecast_snapshot import read_remote, decode_row, exact_packed
 from cloud_display import readable_cloud_hint
 from ui.comparison_table import render_table, color_legend
 from meteorology import convert_forecast_wind,parse_local_dt,generate_synoptic_outlook,wind_deg_to_dir
-from history_store import init_history_db,save_forecast_snapshots_once_per_hour,get_seamless_24h_forecasts
+from history_archive import read_remote as read_history, view_table
 from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_scroll
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
@@ -313,7 +312,7 @@ if nav=="So sánh sân bay":
     st.caption("Dự báo nghiên cứu · không thay thế METAR/TAF chính thức hoặc quyết định an toàn bay.")
     st.stop()
 
-# Single-site pages remain synchronous and preserve local history.
+# Single-site pages remain synchronous; history uses the shared scheduled archive.
 active_codes=(code,)
 with st.spinner("Đọc DATA gốc và tính dự báo…"):
     batch=get_batch(url,bool(private_key),key,slot(now),VERSION,active_codes)
@@ -332,15 +331,6 @@ def refresh(shown,shown_hour,codes):
     if signature(updated)!=shown or current.replace(minute=0,second=0,microsecond=0)!=shown_hour:st.rerun()
     st.caption(f"Kiểm tra DATA lúc {current:%H:%M} · tự kiểm tra mỗi 5 phút khi mở trang")
 refresh(signature(batch),now.replace(minute=0,second=0,microsecond=0),active_codes)
-# Store independent canonical forecasts for the loaded sites, never products.
-history=True
-try:
-    init_history_db()
-    for c,item in batch.items():
-        if item.run and item.rows:
-            save_forecast_snapshots_once_per_hour([r for r in item.rows if item.run.captured_at<=parse_local_dt(r.forecast_time)<=item.run.captured_at+timedelta(hours=48)],c,"kmh",item.run.captured_at)
-except (sqlite3.Error,OSError):history=False
-
 item=batch[code];rows=select_hours(item.rows,now,h)
 st.caption(f"DATA gốc duy nhất · {sum(bool(x.rows) for x in batch.values())}/{len(active_codes)} điểm đang xem có bản hợp lệ · 10 ngày (240 giờ) · UTC+7")
 profile_count=sum(any(r.physics_diagnostics.get("cloud_v36_profile_available") for r in x.rows) for x in batch.values())
@@ -374,18 +364,29 @@ else:
     st.caption("Hồ sơ mây theo mực: chưa có. Đáy và đỉnh mây dùng ước lượng vật lý từ DATA cơ bản.")
 if run.local or age(run,now)>12:st.warning("Đang dùng bản DATA gốc lưu lại hoặc đã quá 12 giờ; không coi là cập nhật mới.")
 if len(rows)<h:st.warning("Thiếu một số giờ; không suy diễn giờ bị thiếu.")
-if not history:st.caption("Lịch sử cục bộ chưa lưu được; dự báo hiện tại vẫn độc lập.")
 
 if nav=="Dự báo giờ":
-    # Restore V2: full horizon, optional 24-hour day, group filter, past-hour toggle.
-    past=st.checkbox("Hiện giờ đã qua (chỉ dự báo lịch sử đã lưu)",key="v3_past")
+    # All-airport historical output is independent of open web sessions.
+    past=st.checkbox("Hiện 24 giờ đã qua",value=True,key="v3_past")
+    if past:
+        @st.cache_data(ttl=300,show_spinner=False)
+        def history_for_slot(window):
+            return read_history()
+        with st.spinner("Đọc lịch sử dùng chung của 45 điểm…"):
+            archive=history_for_slot(slot(now))
+        history_rows=view_table(archive,code,now,wind,cloud_unit,current_rows=item.rows,current_run=item.run)
+        current_count=sum(r["Nguồn lịch sử"]=="Tính lại từ DATA hiện tại" for r in history_rows)
+        saved_count=sum(r["Nguồn lịch sử"] in ("Bản lưu đầy đủ","Bảng đã công bố") for r in history_rows)
+        st.subheader("Dự báo đã qua · 24 giờ")
+        st.caption(f"{current_count+saved_count}/24 giờ có dữ liệu · {current_count} tính lại từ DATA hiện tại · {saved_count} từ bản dự báo đã lưu · UTC+7")
+        st.caption("Giờ đã qua ưu tiên bản DATA mới nhất cùng mốc giờ; không phải METAR hoặc dự báo đã phát hành trước giờ hiệu lực. Bảng đã công bố cũ có thể thiếu một số trường chi tiết.")
+        if current_count+saved_count<24:
+            st.caption("Giờ thiếu dữ liệu để trống. Tác vụ DATA định kỳ bổ sung lịch sử cho mọi sân bay, không cần mở web.")
+        past_df=pd.DataFrame(history_rows)
+        st.dataframe(past_df,hide_index=True,use_container_width=True)
+        st.download_button("Tải CSV 24 giờ đã qua",past_df.to_csv(index=False).encode("utf-8-sig"),
+                           file_name=f"{code}-24h-history.csv",mime="text/csv")
     displayed=list(converted)
-    if past and history:
-        try:
-            archived=get_seamless_24h_forecasts(code,unit,now.strftime("%Y-%m-%d"),now,list(converted))
-            cutoff=now.replace(minute=0,second=0,microsecond=0)
-            displayed=[r for r in archived if parse_local_dt(r.forecast_time)<cutoff]+displayed
-        except (sqlite3.Error,pd.errors.DatabaseError):st.warning("Không đọc được lịch sử.")
     days=sorted({parse_local_dt(r.forecast_time).strftime("%Y-%m-%d") for r in displayed})
     st.subheader("Dự báo từng giờ")
     a,b=st.columns(2)
@@ -396,7 +397,7 @@ if nav=="Dự báo giờ":
     st.caption("Máy tính: kéo ngang bảng để xem giờ. Điện thoại: chạm ngày và giờ để mở chi tiết.")
     with st.expander("Chú thích màu",expanded=False):
         st.markdown("🟨 Tầm nhìn dưới 5 000 m · 🟧 dưới 3 000 m · 🟥 dưới 1 000 m. Đáy mây thấp và chỉ số mưa/dông, gió giật được tô theo ngưỡng sàng lọc, không phải giới hạn khai thác.")
-    st.markdown(render_rp5_horizontal_table(daily,wind,cloud_unit,group_filter=group,selected_day=selected_day,reference_now=now,show_past_hours=past),unsafe_allow_html=True)
+    st.markdown(render_rp5_horizontal_table(daily,wind,cloud_unit,group_filter=group,selected_day=selected_day,reference_now=now,show_past_hours=False),unsafe_allow_html=True)
     enable_horizontal_drag_scroll("rp5-container",render_nonce=f"{code}-{day}-{wind}-{cloud_unit}-{group}-{past}")
     export=[]
     def metres(ft):

@@ -41,13 +41,15 @@ def decode_row(packed,wind,cloud):
     labels=list(screen(None,wind,cloud)[0])
     return dict(zip(labels,vals)),dict(zip(labels,levels))
 
-def parse_snapshot(data):
+def parse_snapshot(data, *, historical=False):
     if len(data)>MAX_BYTES:raise ValueError("snapshot too large")
     with gzip.GzipFile(fileobj=io.BytesIO(data)) as f:
         raw=f.read(MAX_BYTES+1)
     if len(raw)>MAX_BYTES:raise ValueError("snapshot too large")
     obj=json.loads(raw)
-    if obj.get("schema")!=SCHEMA or obj.get("version")!=VERSION or obj.get("fingerprint")!=fingerprint():raise ValueError("snapshot version mismatch")
+    if obj.get("schema")!=SCHEMA:raise ValueError("snapshot schema mismatch")
+    if not historical and (obj.get("version")!=VERSION or obj.get("fingerprint")!=fingerprint()):raise ValueError("snapshot version mismatch")
+    if historical and (not isinstance(obj.get("version"),str) or not obj["version"].startswith("dubaosanbay-physics-v")):raise ValueError("historical version mismatch")
     if not isinstance(obj.get("sites"),dict) or set(obj["sites"])!=CODES:raise ValueError("snapshot site mismatch")
     if datetime.fromisoformat(obj["generated_at"]).tzinfo is None:raise ValueError("invalid capture")
     for code,item in obj["sites"].items():
