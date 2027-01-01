@@ -1,4 +1,4 @@
-# DUBAOSANBAY Physics V3.8 — dự báo khí tượng sân bay
+# DUBAOSANBAY Physics V3.8.1 — dự báo khí tượng sân bay
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
@@ -72,3 +72,6 @@ viên và dải khi thiếu. Giữ các công thức tầm nhìn, gió và mưa 
 
 ## V3.8 — hình học chân và đỉnh mây
 Xem [kiểm chứng V3.8](PHYSICS_V38_VALIDATION.md). Ưu tiên các lớp có hồ sơ DATA nhất quán; khi chỉ có thông tin bề mặt, báo khoảng kịch bản theo dạng mây và LCL, không biến bề dày điển hình thành giới hạn vật lý cứng. Đỉnh từng lớp và đỉnh cao nhất được phân biệt. Không đổi tầm nhìn, gió, mưa hay số chân mây đã xác định; không dùng sản phẩm SANBAY.
+
+## V3.8.1 — chỉ hiệu chỉnh tầm nhìn vùng ven biển
+[Xem kiểm chứng và giới hạn](PHYSICS_V381_VALIDATION.md). Giữ nguyên toàn bộ chuỗi vật lý V3.8 trước khi hiệu chỉnh một lần tầm nhìn chính tại VVCA, VVDN, VVPC, VVTH, VVPB cùng VVVH, VVDH, X-NUOCMAN, VVCR, VVPR, VVPT. Kết hợp tắt sáng IFS/GFS có điều kiện theo thời tiết, độ bão hòa, địa hình và mùa; không thay nguồn tầm nhìn gốc và giữ nguyên kịch bản thấp. Không đọc METAR khi vận hành, không thay các trường khí tượng khác. 34 điểm còn lại giữ nguyên công thức V3.8.

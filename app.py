@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DUBAOSANBAY V3.8: raw-only airport forecast dashboard."""
+"""DUBAOSANBAY V3.8.1: raw-only airport forecast dashboard."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
@@ -10,7 +10,7 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from physics_v38 import VERSION
+from physics_v381 import VERSION
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -37,7 +37,7 @@ from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
 
-st.set_page_config(page_title="DUBAOSANBAY V3.8 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
+st.set_page_config(page_title="DUBAOSANBAY V3.8.1 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
@@ -107,7 +107,7 @@ if st.session_state.get("v3_site") not in SITES:
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
-st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.8</span></div>',unsafe_allow_html=True)
+st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.8.1</span></div>',unsafe_allow_html=True)
 a,b=st.columns([3,1])
 with a:
     code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
