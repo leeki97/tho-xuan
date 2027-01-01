@@ -426,7 +426,7 @@ def render_rp5_horizontal_table(
         "rh": ("Độ ẩm 2 m", "%"),
         "vis_cal": ("Tầm nhìn", "m"),
         "vis_raw": ("Tầm nhìn gốc", "m"),
-        "vis_low": ("Kịch bản thấp", "m"),
+        "vis_low": ("Nguy cơ giảm tầm nhìn", "m"),
         "cloud_total": ("Mây tổng", "%"),
         "cloud_low": ("Mây thấp (dưới 3 km)", "%"),
         "cloud_mid": ("Mây trung (3–8 km)", "%"),
@@ -434,6 +434,10 @@ def render_rp5_horizontal_table(
         "rh850": ("Độ ẩm 850 hPa", "%"),
         "press": ("Áp suất", "hPa"),
     }
+    has_prob = any("vis_p3000_pct" in (r.physics_diagnostics or {}) for r in display_forecasts)
+    if has_prob:
+        row_labels["p3"]=("Xác suất &lt;3.000 m","%")
+        row_labels["p1"]=("Xác suất &lt;1.000 m","%")
     has_height = any("v45_height" in (r.physics_diagnostics or {}) for r in display_forecasts)
     if has_height:
         row_labels["vis_25"] = ("Ước tính 2,5 m", "m")
@@ -557,7 +561,7 @@ def render_rp5_horizontal_table(
         if has_height:
             h = diag.get("v45_height", {})
             hint = {"profile":"Ước tính theo độ cao trên mặt đất",
-                    "scenario":"Chỉ dùng trong kịch bản thấp",
+                    "scenario":"Chỉ dùng trong nguy cơ giảm tầm nhìn",
                     "protected":"Giữ tín hiệu thấp trong dự báo chính",
                     "unresolved":"Không đủ căn cứ suy ra tầm nhìn theo chiều cao",
                     "height_mismatch":"Cao độ và áp suất thiếu nhất quán"}
@@ -576,6 +580,11 @@ def render_rp5_horizontal_table(
         low = (fc.physics_diagnostics or {}).get("visibility_low_scenario_m",fc.visibility_m)
         low_km = None if low is None else low/1000
         low_text = format_visibility_m(low)
+        if has_prob:
+            for key,threshold in (("p3",3000),("p1",1000)):
+                value = diag.get(f"vis_p{threshold}_pct")
+                pct = "—" if value is None else "&lt;0,1%" if 0<value<.1 else f"{value:.1f}%".replace(".",",")
+                rows_by_key[key].append(f'<td class="{cell_cls}">{pct}</td>')
         watch=diag.get("v41_watch",[])
         watch_title=html.escape(" · ".join(watch)+" · tín hiệu nghiên cứu" if watch else "",quote=True)
         marker=" ?" if watch else ""
@@ -585,6 +594,8 @@ def render_rp5_horizontal_table(
     aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")
     if has_height:
         aviation_rows = ("vis_cal","vis_25",*aviation_rows[1:])
+    if has_prob:
+        aviation_rows = (*aviation_rows[:-4],"p3","p1",*aviation_rows[-4:])
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":

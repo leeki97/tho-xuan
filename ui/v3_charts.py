@@ -29,12 +29,12 @@ def charts(rows,wind_unit,cloud_unit):
             margin=dict(l=10,r=12,t=55,b=30),hovermode="x unified",
             legend=dict(orientation="h",y=-.25),autosize=True)
         return f
-    return [
+    plots = [
         fig("Tầm nhìn · gốc và hiệu chỉnh","m",[
             ("DATA gốc",lambda r:r.visibility_raw,"#8e9aaa","dot"),
             ("Hiệu chỉnh",lambda r:r.visibility_m,"#26a5c9","solid"),
             *(([("Ước tính 2,5 m",lambda r:d(r,"v45_height").get("estimate_m") if d(r,"v45_height") else None,"#815bb5","dashdot")]) if any(d(r,"v45_height") for r in rows) else []),
-            ("Kịch bản thấp",lambda r:low_scenario(r),"#e7a640","dash")],
+            ("Nguy cơ giảm tầm nhìn",lambda r:low_scenario(r),"#e7a640","dash")],
             [(1000,"1 000 m"),(3000,"3 000 m")]),
         fig("Chân mây",cloud_unit,[
             ("Chân mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
@@ -59,3 +59,12 @@ def charts(rows,wind_unit,cloud_unit):
             ("Dông",lambda r:r.thunder_probability,"#e7a640","solid")])
     ]
 
+
+    if any(d(r,"vis_p3000_pct") is not None for r in rows):
+        probability=fig("Xác suất tầm nhìn thấp theo giờ · thử nghiệm","%",[
+            ("Dưới 3.000 m",lambda r:d(r,"vis_p3000_pct"),"#007a88","solid"),
+            ("Dưới 1.000 m",lambda r:d(r,"vis_p1000_pct"),"#c44922","dash")])
+        probability.update_yaxes(rangemode="tozero",ticksuffix="%")
+        probability.update_traces(hovertemplate="%{y:.2f}%")
+        plots.append(probability)
+    return plots

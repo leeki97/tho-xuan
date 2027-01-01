@@ -9,9 +9,9 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION
-PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION)
-DISPLAY_VERSION="V4.5" if VERSION==V45_VERSION else "V4.4" if VERSION==V44_VERSION else "V4.3" if VERSION==V43_VERSION else "V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
+from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION
+PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION)
+DISPLAY_VERSION="V4.6" if VERSION==V46_VERSION else "V4.5" if VERSION==V45_VERSION else "V4.4" if VERSION==V44_VERSION else "V4.3" if VERSION==V43_VERSION else "V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -109,7 +109,7 @@ for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme"
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
 st.markdown(f'<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">{DISPLAY_VERSION}</span></div>',unsafe_allow_html=True)
-if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION):
+if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION):
     st.warning(f"{DISPLAY_VERSION} · Dự báo tham khảo, không thay thế METAR/TAF và bản tin khí tượng hàng không chính thức. Tầm nhìn: IFS riêng, hiệu chỉnh theo vi khí hậu và bụi CAMS khi đủ dữ liệu; mây: hồ sơ DATA khi có, khoảng/— khi chưa đủ dữ liệu.")
 elif PREVIEW:st.warning(f"{DISPLAY_VERSION} đang kiểm chứng — không thay thế dự báo khí tượng hàng không chính thức. Dấu ? là tín hiệu cần kiểm tra, không phải dự báo xác nhận.")
 a,b=st.columns([3,1])
@@ -276,6 +276,8 @@ def render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit):
     if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
     else:st.info("Đang chờ kết quả phù hợp bộ lọc." if pending else "Không có sân bay phù hợp bộ lọc.")
 
+if VERSION==V46_VERSION and nav in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
+    st.caption("Nguy cơ giảm tầm nhìn (m) là mức thấp có thể xảy ra. Hai xác suất (%) ước tính tầm nhìn tại đúng giờ dự báo. Dưới 1.000 m đã nằm trong dưới 3.000 m, không cộng hai tỷ lệ. Mô hình thử nghiệm dùng chung, đặc biệt ít mẫu dưới 1.000 m. Xác suất thấp vẫn có thể đi kèm sương mù. Chưa kiểm chứng hạn dài. Dấu — là thiếu dữ liệu.")
 if nav=="So sánh sân bay":
     if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
         saved_mode,saved_codes=saved_comparison()
@@ -352,7 +354,7 @@ if not rows:
     st.stop()
 run=item.run; converted=[convert_forecast_wind(r,unit) for r in rows]
 st.markdown(f"**{label(code)}**")
-if VERSION==V45_VERSION:
+if VERSION in (V45_VERSION,V46_VERSION):
     heights=[(r.physics_diagnostics or {}).get("v45_height",{}) for r in rows]
     ground=next((h["ground_msl_m"] for h in heights if h.get("ground_msl_m") is not None),None)
     if ground is not None:
@@ -438,12 +440,15 @@ if nav=="Dự báo giờ":
             "grid_elevation_msl_m":height.get("ground_msl_m"),"target_msl_m":height.get("target_msl_m"),
             "visibility_estimate_2_5m_m":height.get("estimate_m"),"height_method":height.get("method"),
             "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
+            "Nguy cơ giảm tầm nhìn (m)":low_scenario(r),
+            "visibility_lt_3000_pct":(r.physics_diagnostics or {}).get("vis_p3000_pct"),
+            "visibility_lt_1000_pct":(r.physics_diagnostics or {}).get("vis_p1000_pct"),
             "cloud_type":readable_cloud_hint(r.cloud_type_hint, r.estimated_cloud_base_ft),"cloud_morphology_layers":layers_metres(r.physics_diagnostics or {}),"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_m":metres((r.physics_diagnostics or {}).get("cloud_base_band_ft")),"cloud_top_band_m":metres((r.physics_diagnostics or {}).get("cloud_top_band_ft")),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_m":metres(r.estimated_cloud_base_ft),"cloud_top_m":metres(r.estimated_cloud_top_ft),"marine_low_top_m":metres((r.physics_diagnostics or {}).get("marine_low_top_ft")),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),
             f"wind_{wind}":r.wind_speed_10m,f"gust_{wind}":r.wind_gusts_10m,"wind_deg":r.wind_direction_10m,"temperature_c":r.temperature_2m,
             "dewpoint_c":r.dew_point_2m,"rain_mm":max(r.precipitation,r.rain,r.showers),"precipitation_raw_mm":r.precipitation,"rain_index":r.pop_calibrated,"thunder_index":r.thunder_probability})
     st.download_button("Tải CSV bảng đang xem",pd.DataFrame(export).to_csv(index=False).encode("utf-8-sig"),file_name=f"{code}-DUBAOSANBAY.csv",mime="text/csv")
 elif nav=="Biểu đồ":
-    st.caption("Tầm nhìn có dự báo chính và kịch bản thấp khi mô hình bất đồng. Đáy và đỉnh mây là ước lượng riêng, không phải số đo hay xác suất đã hiệu chuẩn. Đường bị ngắt nếu thiếu giờ; dải tầng (nét chấm) không phải độ cao xác định.")
+    st.caption("Biểu đồ tách dự báo chính và nguy cơ giảm tầm nhìn. Đáy và đỉnh mây là ước lượng riêng, không phải số đo hay xác suất đã hiệu chuẩn. Đường bị ngắt nếu thiếu giờ; dải tầng (nét chấm) không phải độ cao xác định.")
     # V2-style all days / per-day control, with V3 charts.
     days=sorted({r.forecast_time[:10] for r in converted})
     day=st.selectbox("Ngày biểu đồ",["Tất cả ngày"]+days,format_func=lambda d:d if d=="Tất cả ngày" else datetime.fromisoformat(d).strftime("%d/%m/%Y"),key="v3_chart_day")

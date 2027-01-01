@@ -48,8 +48,8 @@ class V32(unittest.TestCase):
         b=calculate_independent(d,SITES["VVDN"])[0][-1]
         self.assertGreater(b.visibility_m,3000)
         self.assertLessEqual(b.physics_diagnostics["visibility_low_scenario_m"],2100)
-        self.assertTrue(any("Kịch bản" in x for x in risks(b)))
-        self.assertIn("Kịch bản",screen(b)[0]["Hiện tượng"])
+        self.assertTrue(any("Nguy cơ giảm tầm nhìn" in x for x in risks(b)))
+        self.assertIn("Nguy cơ giảm tầm nhìn",screen(b)[0]["Hiện tượng"])
         a=calculate_independent(d,SITE,version=V31_VERSION)[0]
         c=calculate_independent(d,SITE)[0]
         self.assertEqual([r.visibility_m for r in a],[r.visibility_m for r in c])
@@ -89,7 +89,7 @@ class V32(unittest.TestCase):
         from dataclasses import replace
         r=calculate_independent(base_raw(),SITE)[0][0]
         r=replace(r,visibility_m=8000,physics_diagnostics={"visibility_low_scenario_m":500})
-        self.assertIn("Kịch bản thấp <1.000 m",risks(r))
-        self.assertNotIn("Kịch bản thấp <3.000 m",risks(r))
+        self.assertIn("Nguy cơ giảm tầm nhìn <1.000 m",risks(r))
+        self.assertNotIn("Nguy cơ giảm tầm nhìn <3.000 m",risks(r))
 
 if __name__=="__main__":unittest.main()

@@ -68,7 +68,7 @@ def exact_at(rows,target):
 def screen(r,wind_unit="m/s",cloud_unit="m"):
     """Return display values and matching per-field levels (no synthesized values)."""
     labels=["Hiện tượng","Tầm nhìn (m)","Dạng mây",f"Chân mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})",
-            f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)"]
+            f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)","XS tầm nhìn <3.000 m (%)","XS tầm nhìn <1.000 m (%)"]
     if r is None:return dict.fromkeys(labels),dict.fromkeys(labels,-1)
     w=r.wind_speed_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
     g=r.wind_gusts_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
@@ -83,7 +83,7 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
     low=(r.physics_diagnostics or {}).get("visibility_low_scenario_m")
     llevel=visibility_level(low)
     if llevel>=2 and llevel>visibility_level(r.visibility_m):
-        p+=" · Kịch bản <1 km" if llevel==3 else " · Kịch bản <3 km"
+        p+=" · Nguy cơ giảm tầm nhìn <1 km" if llevel==3 else " · Nguy cơ giảm tầm nhìn <3 km"
         p_level=max(p_level,llevel)
     if diag.get("v41_watch"):
         p+=" · Theo dõi tầm nhìn?"
@@ -97,6 +97,8 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
             round(w*wf,1),round(g*wf,1),round(r.thunder_probability,1),round(rain,1),round(r.temperature_2m,1)]
     levels=[p_level,visibility_level(r.visibility_m),-1,base_level(base),cloud_top_level(r),wind_level(w),
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]
+    values.extend([diag.get("vis_p3000_pct"),diag.get("vis_p1000_pct")])
+    levels.extend([-1,-1])
     return dict(zip(labels,values)),dict(zip(labels,levels))
 
 def basic_cloud_vis_windows(rows):
@@ -110,7 +112,7 @@ def basic_cloud_vis_windows(rows):
         if b>=2:flags.append("Đáy mây <500 ft" if b==3 else "Đáy mây <1.000 ft")
         low=(r.physics_diagnostics or {}).get("visibility_low_scenario_m")
         if visibility_level(low)>=2 and visibility_level(low)>v:
-            flags.append("Kịch bản tầm nhìn <1.000 m" if low<1000 else "Kịch bản tầm nhìn <3.000 m")
+            flags.append("Nguy cơ giảm tầm nhìn <1.000 m" if low<1000 else "Nguy cơ giảm tầm nhìn <3.000 m")
         for flag in flags:
             if flag in active and dt-active[flag][1]==timedelta(hours=1):active[flag][1]=dt
             else:

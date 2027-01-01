@@ -31,6 +31,8 @@ Hiện tượng được tô màu theo tín hiệu sương mù, mưa, dông ho�
 
 def render_table(records,columns):
     """Records: list of (airport, source-note, display-values, levels)."""
+    if len(columns)==12 and columns[-1].startswith("XS "):
+        columns=columns[:2]+columns[-2:]+columns[2:-2]
     head='<tr><th scope="col">Sân bay</th><th scope="col">Mức theo dõi</th>'+''.join(f'<th scope="col">{escape(c)}</th>' for c in columns)+'<th scope="col">Bản DATA</th></tr>'
     body=[]
     for airport,note,values,levels in records:
@@ -38,6 +40,8 @@ def render_table(records,columns):
         def cell(v,level,column=None):
             bg,fg,desc=COLORS[level]
             shown="—" if v is None else (f"{v:,}".replace(","," ") if isinstance(v,int) else f"{v:.1f}" if isinstance(v,float) else str(v))
+            if column and column.startswith("XS ") and v is not None:
+                shown = "<0,1%" if 0<v<.1 else f"{v:.1f}%".replace(".",",")
             if column and column.startswith(("Chân mây (","Đỉnh mây (")):shown=compact_cloud_cell(v)
             return f'<td style="background:{bg};color:{fg}" title="{escape(desc)}">{escape(shown)}</td>'
         body.append(f'<tr><th scope="row">{escape(airport)}</th>'+cell(COLORS[rank][2],rank)+
