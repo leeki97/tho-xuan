@@ -483,8 +483,10 @@ def render_rp5_horizontal_table(
         label=wet_labels.get(regime)
         regime_html=f'<div class="rp5-unit">{html.escape(label)}</div>' if label else ""
         rows_by_key["icon"].append(f'<td class="{cell_cls}" style="font-size:17px;">{get_weather_icon(fc)}{regime_html}</td>')
+        cloud_label=readable_cloud_hint(fc.cloud_type_hint,base_ft)
+        if diag.get("v41_low_cloud_alt"):cloud_label+=" + Mây thấp?"
         rows_by_key["cloud_hint"].append(
-            f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}" title="{html.escape(cloud_layer_detail(diag,cloud_unit),quote=True)}">{html.escape(readable_cloud_hint(fc.cloud_type_hint, base_ft))}</td>'
+            f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}" title="{html.escape(cloud_layer_detail(diag,cloud_unit),quote=True)}">{html.escape(cloud_label)}</td>'
         )
         rows_by_key["pop"].append(f'<td class="{cell_cls}" style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}</td>')
         rows_by_key["thunder"].append(

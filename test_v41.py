@@ -27,6 +27,8 @@ class LocalV41(TestCase):
                 self.assertEqual(x.precipitation,y.precipitation)
                 self.assertEqual(x.estimated_cloud_top_ft,y.estimated_cloud_top_ft)
                 self.assertTrue(d["v41_watch"])
+                from comparison import screen
+                self.assertIn("Theo dõi tầm nhìn?",screen(y)[0]["Hiện tượng"])
                 if code not in models():self.assertEqual(x.visibility_m,y.visibility_m)
         self.assertEqual(data,frozen)
     def test_severe_fog_not_relaxed_no_false_ceiling(self):
@@ -55,6 +57,8 @@ class LocalV41(TestCase):
         data["microclimate_v40"]={"schema":1,"site":"VVPB","cloud_ifs":{"source_model":"ecmwf_ifs","fetched_at":cycle.isoformat(),"data":raw}}
         r=calculate_independent(data,s,cycle=cycle,version=V41_VERSION)[0][-1]
         d=r.physics_diagnostics
+        from comparison import screen
+        self.assertIn("Mây thấp?",screen(r)[0]["Dạng mây"])
         self.assertIn("v41_low_cloud_alt",d);self.assertEqual(d["v41_low_cloud_alt"]["models"],["ecmwf_ifs"])
         self.assertIsNone(r.estimated_cloud_base_ft)
         self.assertTrue(all(0 not in l["band"] for l in d["cloud_v40_layers"]))
