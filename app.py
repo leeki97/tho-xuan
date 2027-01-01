@@ -9,9 +9,9 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION
-PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION)
-DISPLAY_VERSION="V4.6" if VERSION==V46_VERSION else "V4.5" if VERSION==V45_VERSION else "V4.4" if VERSION==V44_VERSION else "V4.3" if VERSION==V43_VERSION else "V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
+from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION
+PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION)
+DISPLAY_VERSION="V4.7" if VERSION==V47_VERSION else "V4.6" if VERSION==V46_VERSION else "V4.5" if VERSION==V45_VERSION else "V4.4" if VERSION==V44_VERSION else "V4.3" if VERSION==V43_VERSION else "V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -109,7 +109,7 @@ for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme"
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
 st.markdown(f'<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">{DISPLAY_VERSION}</span></div>',unsafe_allow_html=True)
-if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION):
+if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION):
     st.warning(f"{DISPLAY_VERSION} · Dự báo tham khảo, không thay thế METAR/TAF và bản tin khí tượng hàng không chính thức. Tầm nhìn: IFS riêng, hiệu chỉnh theo vi khí hậu và bụi CAMS khi đủ dữ liệu; mây: hồ sơ DATA khi có, khoảng/— khi chưa đủ dữ liệu.")
 elif PREVIEW:st.warning(f"{DISPLAY_VERSION} đang kiểm chứng — không thay thế dự báo khí tượng hàng không chính thức. Dấu ? là tín hiệu cần kiểm tra, không phải dự báo xác nhận.")
 a,b=st.columns([3,1])
@@ -276,7 +276,7 @@ def render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit):
     if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
     else:st.info("Đang chờ kết quả phù hợp bộ lọc." if pending else "Không có sân bay phù hợp bộ lọc.")
 
-if VERSION==V46_VERSION and nav in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
+if VERSION in (V46_VERSION,V47_VERSION) and nav in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
     st.caption("Nguy cơ giảm tầm nhìn (m) là mức thấp có thể xảy ra. Hai xác suất (%) ước tính tầm nhìn tại đúng giờ dự báo. Dưới 1.000 m đã nằm trong dưới 3.000 m, không cộng hai tỷ lệ. Mô hình thử nghiệm dùng chung, đặc biệt ít mẫu dưới 1.000 m. Xác suất thấp vẫn có thể đi kèm sương mù. Chưa kiểm chứng hạn dài. Dấu — là thiếu dữ liệu.")
 if nav=="So sánh sân bay":
     if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
@@ -354,13 +354,13 @@ if not rows:
     st.stop()
 run=item.run; converted=[convert_forecast_wind(r,unit) for r in rows]
 st.markdown(f"**{label(code)}**")
-if VERSION in (V45_VERSION,V46_VERSION):
+if VERSION in (V45_VERSION,V46_VERSION,V47_VERSION):
     heights=[(r.physics_diagnostics or {}).get("v45_height",{}) for r in rows]
     ground=next((h["ground_msl_m"] for h in heights if h.get("ground_msl_m") is not None),None)
     if ground is not None:
         st.caption(f"Cao độ lưới DATA ≈ {ground:g} m so với mực biển · Mốc 2,5 m trên mặt đất ≈ {ground+2.5:g} m so với mực biển".replace(".",","))
     resolved=sum(h.get("estimate_m") is not None for h in heights)
-    st.caption(f"Tầm nhìn ngang · IFS gốc 10 m · Có ước tính 2,5 m cho {resolved}/{len(rows)} giờ. Dấu — khi thiếu dữ liệu hoặc không xác định được phân bố theo độ cao. Dự báo chính giữ cảnh báo cũ nếu riêng phép chuyển độ cao làm đổi ngưỡng 1 hoặc 3 km. Đây là ước tính thử nghiệm, không phải RVR.")
+    st.caption(f"Ước tính 2,5 m có ở {resolved}/{len(rows)} giờ. Chênh do độ cao = ước tính 2,5 m trừ mốc 10 m đã hiệu chỉnh địa phương. Số âm là giảm tầm nhìn. Dấu — là chưa đủ căn cứ. Đây là ước tính thử nghiệm, không phải RVR. Dự báo chính và xác suất vẫn theo V4.6.")
 if item.config.get("kind") and item.config["kind"]!="Dân dụng":
     st.caption(item.config["kind"]+" · "+item.config.get("coordinate_kind",""))
 if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
@@ -438,6 +438,7 @@ if nav=="Dự báo giờ":
         export.append({"airport":code,"version":(r.physics_diagnostics or {}).get("version",None if historical else VERSION),"source":"DATA gốc","captured":None if historical else run.captured_at.isoformat(),"core_captured":None if historical else core_capture(run).isoformat(),
             "cycle":(r.physics_diagnostics or {}).get("raw_cycle"),"historical_forecast":historical,
             "grid_elevation_msl_m":height.get("ground_msl_m"),"target_msl_m":height.get("target_msl_m"),
+            "visibility_local_reference_m":height.get("before_m"),"height_effect_m":height.get("transfer_delta_m"),
             "visibility_estimate_2_5m_m":height.get("estimate_m"),"height_method":height.get("method"),
             "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
             "Nguy cơ giảm tầm nhìn (m)":low_scenario(r),

@@ -439,6 +439,11 @@ def render_rp5_horizontal_table(
         row_labels["p3"]=("Xác suất &lt;3.000 m","%")
         row_labels["p1"]=("Xác suất &lt;1.000 m","%")
     has_height = any("v45_height" in (r.physics_diagnostics or {}) for r in display_forecasts)
+    show_delta = any((r.physics_diagnostics or {}).get("v45_height",{}).get("main_method")
+                     for r in display_forecasts)
+    if show_delta:
+        row_labels["vis_ref"] = ("Mốc 10 m địa phương", "m")
+        row_labels["vis_delta"] = ("Chênh do độ cao", "m")
     if has_height:
         row_labels["vis_25"] = ("Ước tính 2,5 m", "m")
         if all("v45_height" in (r.physics_diagnostics or {}) for r in display_forecasts):
@@ -560,7 +565,8 @@ def render_rp5_horizontal_table(
         )
         if has_height:
             h = diag.get("v45_height", {})
-            hint = {"profile":"Ước tính theo độ cao trên mặt đất",
+            hint = {"budget":"Ước tính quang học thử nghiệm",
+                    "profile":"Ước tính theo độ cao trên mặt đất",
                     "scenario":"Chỉ dùng trong nguy cơ giảm tầm nhìn",
                     "protected":"Giữ tín hiệu thấp trong dự báo chính",
                     "unresolved":"Không đủ căn cứ suy ra tầm nhìn theo chiều cao",
@@ -568,6 +574,12 @@ def render_rp5_horizontal_table(
             title = hint.get(h.get("method"),"Thiếu dữ liệu")
             value = format_visibility_m(h.get("estimate_m"))
             rows_by_key["vis_25"].append(f'<td class="{cell_cls}" title="{title}">{value}</td>')
+            if show_delta:
+                ref = format_visibility_m(h.get("before_m"))
+                delta = h.get("transfer_delta_m")
+                diff = "—" if delta is None else ("+" if delta>0 else "")+format_visibility_m(delta)
+                rows_by_key["vis_ref"].append(f'<td class="{cell_cls}">{ref}</td>')
+                rows_by_key["vis_delta"].append(f'<td class="{cell_cls}" title="2,5 m trừ mốc 10 m địa phương">{diff}</td>')
         vis_raw_text = format_visibility_m(fc.visibility_raw)
         rows_by_key["vis_raw"].append(f'<td class="{cell_cls}" style="color:#64748b;">{vis_raw_text}</td>')
         rows_by_key["cloud_total"].append(f'<td class="{cell_cls}">{fc.cloud_cover:.0f}%</td>')
@@ -594,6 +606,8 @@ def render_rp5_horizontal_table(
     aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")
     if has_height:
         aviation_rows = ("vis_cal","vis_25",*aviation_rows[1:])
+    if show_delta:
+        aviation_rows = ("vis_cal","vis_raw","vis_ref","vis_25","vis_delta",*aviation_rows[3:])
     if has_prob:
         aviation_rows = (*aviation_rows[:-4],"p3","p1",*aviation_rows[-4:])
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")

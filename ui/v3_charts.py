@@ -60,6 +60,9 @@ def charts(rows,wind_unit,cloud_unit):
     ]
 
 
+    if any((d(r,"v45_height") or {}).get("main_method") for r in rows):
+        plots.append(fig("Chênh do độ cao · 2,5 m trừ mốc 10 m địa phương","m",[
+            ("Chênh do độ cao",lambda r:(d(r,"v45_height") or {}).get("transfer_delta_m"),"#815bb5","solid")],[(0,"0 m")]))
     if any(d(r,"vis_p3000_pct") is not None for r in rows):
         probability=fig("Xác suất tầm nhìn thấp theo giờ · thử nghiệm","%",[
             ("Dưới 3.000 m",lambda r:d(r,"vis_p3000_pct"),"#007a88","solid"),
