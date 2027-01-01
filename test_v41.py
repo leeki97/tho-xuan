@@ -65,3 +65,12 @@ class LocalV41(TestCase):
         self.assertEqual(set(models()),{"VVCA","VVPB","VVTX"})
         self.assertFalse(models()["VVTX"]["use_gfs"])
         self.assertTrue(models()["VVCA"]["use_gfs"])
+
+    def test_known_high_cover_missing_elevation(self):
+        d=fixture(cloud_cover_high=95,cloud_cover_low=0,cloud_cover_mid=0)
+        d["best_match"].pop("elevation")
+        r=calculate_independent(d,S["X-PHULAM"],version=V41_VERSION)[0][-1]
+        self.assertIn("Ci/Cs/Cc?",r.cloud_type_hint)
+        self.assertIsNone(r.estimated_cloud_base_ft)
+        self.assertIsNone(r.estimated_cloud_top_ft)
+        self.assertIsNone(r.physics_diagnostics["cloud_top_band_ft"])

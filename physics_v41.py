@@ -66,6 +66,27 @@ def watches(x):
 def row_features(r):
     return dict(d=r.physics_diagnostics,vis=r.visibility_m,raw=r.visibility_raw,weather=r.weather_code,
       lowcov=r.cloud_cover_low,midcov=r.cloud_cover_mid,rh850=r.relative_humidity_850hPa,rh700=r.relative_humidity_700hPa,pressure=r.surface_pressure)
+def unresolved_cloud_labels(r,ctx):
+    """Known layer cover is not unknown type merely because AGL datum is missing."""
+    if number(ctx.get("grid_elevation")):return
+    d=r.physics_diagnostics;layers=d.get("cloud_v40_layers",[])
+    bands={i for l in layers for i in l.get("band",[])}
+    added=False
+    for i,cover,label in ((1,r.cloud_cover_mid,"As/Ac?"),(2,r.cloud_cover_high,"Ci/Cs/Cc?")):
+        if cover>=10 and i not in bands:
+            layers.append(dict(genus=label,base_ft=None,top_ft=None,base_band_ft=None,top_band_ft=None,source="Che phủ DATA; thiếu mốc cao độ",band=[i]))
+            added=True
+    if not added:return
+    # Keep lowest supported geometry, but no exact highest top with
+    # unresolved upper layers. Preserve known lower bound if available.
+    top=r.estimated_cloud_top_ft;band=d.get("cloud_top_band_ft")
+    floor=top if number(top) else band[0] if band else None
+    r.estimated_cloud_top_ft=None
+    d["cloud_top_band_ft"]=range_ft(floor,None) if number(floor) else None
+    d["cloud_top_band_note"]="Có lớp trên từ DATA; chưa biết mốc AGL/đỉnh"
+    d["cloud_v40_layers"]=d["cloud_v38_layers"]=layers
+    labels=list(dict.fromkeys(l["genus"] for l in layers))
+    d["cloud_genus_candidates"]=labels;r.cloud_type_hint=" · ".join(labels)
 def fog_base(r,ctx):
     """FG is obscuration, not proof cloud base is below 500 m."""
     if r.weather_code not in FOG or r.visibility_m>=1000:return
@@ -126,6 +147,7 @@ def apply(rows,records,site,inputs,cycle):
             d["visibility_low_scenario_m"]=min(v,d["visibility_low_scenario_m"])
             if v!=x["vis"]:r.vis_source="DUBAOSANBAY V4.1 · hiệu chỉnh địa phương thử nghiệm"
         d["v41_watch"]=list(watches(x))
+        unresolved_cloud_labels(r,ctx)
         fog_base(r,ctx)
         cloud_disagreement(r,ctx,cloud_members(inputs,site,t.strftime("%Y-%m-%dT%H:%M"),cycle))
         d["version"]=VERSION

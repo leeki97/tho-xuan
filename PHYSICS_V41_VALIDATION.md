@@ -27,10 +27,10 @@ Cắt 10 km để so sánh METAR 9999. Mức giảm MAE 10,9% so với V4 trên 
 ## Chân, đỉnh mây, mưa
 Cùng tập điểm có giá trị số, MAE chân không đổi so với V4.0: VVCA 592m/237, VVPB 994m/55, VVTX 120m/115. Ridge chân mây thử nghiệm không qua tiêu chí phát hiện dưới 300m hoặc số mẫu quá ít, không đưa vào. 
 Độ chứa của các khoảng chân (không phải confidence interval) VVCA 37/55 → 40/55, VVPB 11/52 → 25/52, VVTX 4/17 → 4/17; cải thiện một phần do mở rộng khoảng khi sương mù, chưa cải thiện sai số điểm. Thiếu trường mây thấp độc lập, nhất là tại Phú Bài. 
-Đỉnh mây chưa có đối chứng thật; không tuyên bố chính xác. Lượng mưa mm vẫn giữ nguyên DATA vì METAR không có lượng mưa giờ để fit. Các giờ có mưa không buộc mây thấp hay tầm nhìn thấp.
+Không mất nhãn mây trung và cao khi DATA có độ che phủ nhưng thiếu cao độ lưới; giữ đỉnh không xác định. Đỉnh mây chưa có đối chứng thật; không tuyên bố chính xác. Lượng mưa mm vẫn giữ nguyên DATA vì METAR không có lượng mưa giờ để fit. Các giờ có mưa không buộc mây thấp hay tầm nhìn thấp.
 
 ## Chạy đủ 45 điểm, 24h + 10 ngày
 11.876/11.880 giờ hợp lệ, 4 giờ Hòa Lạc thiếu trường gốc. 11.503 giờ có dữ liệu địa lý theo hướng, 4.605 SST, 5.736 PBL, 0 PM trong **bản raw hiện có**; 551 giờ có tín hiệu ?, 73 giờ được MOS. Kiểm tra không âm, không mất cảnh báo raw <1000 m, tổng mưa đúng raw, không đỉnh số thấp hơn chân số. Đây là kiểm tra tính hợp lệ, không phải đối chứng dự báo tương lai.
 
 ## Phát hành
-123 kiểm thử cục bộ đạt, bao gồm 5 mới. CI sẽ kiểm tra UI mặc định lẫn preview. DATA nhánh `v40-local-geography` có thêm khả năng lấy cloud-cover theo từng model và test read-only 45 điểm; không ghi live và chưa xác nhận đủ trường. Không bật production cho đến khi tăng kỹ năng ngưỡng thấp và có kiểm định đỉnh/mưa hoặc để rõ chưa xác thực. Giữ V3.8.1 mặc định. Không sử dụng độc lập cho quyết định khai thác bay.
+124 kiểm thử cục bộ đạt, bao gồm 6 mới. CI sẽ kiểm tra UI mặc định lẫn preview. DATA nhánh `v40-local-geography` có thêm khả năng lấy cloud-cover theo từng model và test read-only 45 điểm; không ghi live và chưa xác nhận đủ trường. Không bật production cho đến khi tăng kỹ năng ngưỡng thấp và có kiểm định đỉnh/mưa hoặc để rõ chưa xác thực. Giữ V3.8.1 mặc định. Không sử dụng độc lập cho quyết định khai thác bay.
