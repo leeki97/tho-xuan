@@ -9,9 +9,9 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION
-PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION)
-DISPLAY_VERSION="V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
+from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION
+PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION)
+DISPLAY_VERSION="V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -109,8 +109,8 @@ for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme"
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
 st.markdown(f'<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">{DISPLAY_VERSION}</span></div>',unsafe_allow_html=True)
-if VERSION==V42_VERSION:
-    st.warning("V4.2 · Dự báo tham khảo, không thay thế METAR/TAF và bản tin khí tượng hàng không chính thức. Tầm nhìn: IFS riêng; mây: hồ sơ DATA khi có, khoảng/— khi chưa đủ dữ liệu.")
+if VERSION in (V42_VERSION,V421_VERSION):
+    st.warning(f"{DISPLAY_VERSION} · Dự báo tham khảo, không thay thế METAR/TAF và bản tin khí tượng hàng không chính thức. Tầm nhìn: IFS riêng; mây: hồ sơ DATA khi có, khoảng/— khi chưa đủ dữ liệu.")
 elif PREVIEW:st.warning(f"{DISPLAY_VERSION} đang kiểm chứng — không thay thế dự báo khí tượng hàng không chính thức. Dấu ? là tín hiệu cần kiểm tra, không phải dự báo xác nhận.")
 a,b=st.columns([3,1])
 with a:
@@ -356,7 +356,7 @@ if item.config.get("kind") and item.config["kind"]!="Dân dụng":
     st.caption(item.config["kind"]+" · "+item.config.get("coordinate_kind",""))
 if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
     st.info("Điểm dự báo địa lý trên Biển Đông; lưới NWP không phân giải quy mô đảo nhỏ, không phải METAR/TAF hay thông tin khai thác sân bay.")
-st.caption("Mây: chân thấp nhất và đỉnh cao nhất có thể thuộc các lớp khác nhau. Ký hiệu dạng mây là ước lượng từ độ cao, bề dày, nhiệt ẩm và đối lưu; / chỉ các dạng khó phân biệt, + chỉ các nhóm cùng có tín hiệu; Khoảng độ cao từ dữ liệu thẳng đứng hoặc điều kiện nhiệt ẩm, chưa hiệu chuẩn; ≥ chỉ có giới hạn dưới. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
+st.caption("Mây: chân thấp nhất và đỉnh cao nhất có thể thuộc các lớp khác nhau. Ký hiệu dạng mây là ước lượng từ độ cao, bề dày, nhiệt ẩm và đối lưu; / chỉ các dạng khó phân biệt, + chỉ các nhóm cùng có tín hiệu; Khoảng độ cao từ dữ liệu thẳng đứng hoặc điều kiện nhiệt ẩm, chưa hiệu chuẩn; ≥ chỉ có giới hạn dưới. Độ cao AGL; — là chưa xác định. Lượng mây DATA phân tầng theo độ cao MSL (<3 km, 3–8 km, ≥8 km); không bổ sung lớp có 0%; * là bất đồng nguồn mây. Ns không tự gán. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
 st.caption(f"Bản DATA cơ bản {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
 if core_capture(run)!=run.captured_at:
     st.caption(f"Phiên bổ sung hồ sơ mây {tm(run.captured_at)} · không thay đổi thời điểm thu DATA cơ bản")

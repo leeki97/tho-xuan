@@ -213,7 +213,7 @@ def clouds(r,ctx,q,site):
     d["cloud_v36_profile_model"]=pr.get("model") if pr else None
     d["cloud_v36_profile_complete"]=bool(complete)
 
-def apply(rows,records,site,inputs,cycle):
+def apply(rows,records,site,inputs,cycle,*,cloud_method=None):
     p=geo_profile(site);pack=packet(inputs,site,cycle);prev=prevcloud=None
     for r,(_,members,ctx) in zip(rows,records,strict=True):
         d=r.physics_diagnostics;d["member_m"]={"ecmwf_ifs":members["ecmwf_ifs"]}
@@ -240,7 +240,7 @@ def apply(rows,records,site,inputs,cycle):
                  v42_dynamic=ex,v42_geo=geo,v42_visibility_profile_model=(vctx.get("vertical_profile") or {}).get("model"))
         # Reset pre-V4 cloud/rain outputs before geometry/type inference.
         qc,prevcloud=regimes(r,ctx,site,p,prevcloud)
-        rain(r,qc);clouds(r,ctx,qc,site)
+        rain(r,qc);(cloud_method or clouds)(r,ctx,qc,site)
         cloud_disagreement(r,ctx,cloud_members(inputs,site,ts,cycle))
         d["version"]=VERSION
     return rows

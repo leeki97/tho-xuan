@@ -1,10 +1,15 @@
-# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.2
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.2.1
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
 
+## V4.2.1 — Đồng bộ lượng mây, chân và đỉnh mây
+
+- Mặc định cho 45 điểm. Không cộng tầng mây trái lượng mây DATA 0%, không tự suy đỉnh vượt tầng; ghi rõ bất đồng nguồn. Tầng DATA thấp <3 km, trung 3–8 km, cao ≥8 km MSL; độ cao chân/đỉnh AGL. Không gán Ns tự động; giữ mưa gốc.
+- Đối chiếu 11.876 giờ raw của 45 điểm: lớp cao trái 0%: 2.892 → 0; Ns: 485 → 0. Tầm nhìn, mưa, gió giữ nguyên. Đây là kiểm chứng nhất quán, không phải kiểm định bằng quan trắc. [Chi tiết](PHYSICS_V421_VALIDATION.md).
+
 ## V4.2 — IFS độc lập cho tầm nhìn, hồ sơ thẳng đứng cho mây (45 điểm)
 
-- V4.2 mặc định; không dùng GFS/ICON/Best Match **visibility** hoặc đầu ra dự báo phiên bản cũ. GFS PBL/hồ sơ áp suất không tham gia tính tầm nhìn; Best Match các trường phi tầm nhìn là DATA gốc với nguồn mô hình không định danh. Thiếu IFS thì bỏ giờ, không gán số thay thế.
+- V4.2 là nền của V4.2.1; không dùng GFS/ICON/Best Match **visibility** hoặc đầu ra dự báo phiên bản cũ. GFS PBL/hồ sơ áp suất không tham gia tính tầm nhìn; Best Match các trường phi tầm nhìn là DATA gốc với nguồn mô hình không định danh. Thiếu IFS thì bỏ giờ, không gán số thay thế.
 - Tính hiệu chỉnh vi khí hậu theo hướng gió, địa hình, mặt đệm và trạng thái nhiệt ẩm. MOS offline riêng VVTX, VVCA, VVPB, VVDN chỉ mùa lạnh và hạn tối đa 48 giờ; không chuyển hệ số sang điểm khác.
 - Hồ sơ mây áp suất cùng mô hình/lưới, ngưỡng 20% mây; chân/đỉnh theo biên mây–quang. Khoảng độ cao khi mực mẫu thưa/chưa biết biên; không gán đỉnh mây theo tên mây. Tham chiếu cao độ lưới DATA AGL, không phải độ cao đường băng đo đạc.
 - Kiểm định nghiên cứu 348 mẫu ghép giờ tháng 12/2026: MAE 1.711 → 1.174 m, bắt đúng dưới 3 km 2 → 7, bỏ sót 14 → 9; còn nhiều cảnh báo sai, nhất là VVCA/VVPB. Không đủ quan trắc đỉnh mây để khẳng định độ chính xác. Xem [báo cáo V4.2](PHYSICS_V42_VALIDATION.md).

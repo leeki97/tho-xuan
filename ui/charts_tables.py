@@ -24,6 +24,9 @@ from meteorology import (
 )
 
 
+def cover_pct(value):
+    return "&lt;1%" if 0<value<1 else f"{value:.0f}%"
+
 def _cloud_ft_or_none(value: object) -> float | None:
     if value is None or isinstance(value, bool):
         return None
@@ -425,9 +428,9 @@ def render_rp5_horizontal_table(
         "vis_raw": ("Tầm nhìn gốc", "m"),
         "vis_low": ("Kịch bản thấp", "m"),
         "cloud_total": ("Mây tổng", "%"),
-        "cloud_low": ("Mây thấp", "%"),
-        "cloud_mid": ("Mây trung", "%"),
-        "cloud_high": ("Mây cao", "%"),
+        "cloud_low": ("Mây thấp (dưới 3 km)", "%"),
+        "cloud_mid": ("Mây trung (3–8 km)", "%"),
+        "cloud_high": ("Mây cao (từ 8 km)", "%"),
         "rh850": ("Độ ẩm 850 hPa", "%"),
         "press": ("Áp suất", "hPa"),
     }
@@ -485,8 +488,10 @@ def render_rp5_horizontal_table(
         rows_by_key["icon"].append(f'<td class="{cell_cls}" style="font-size:17px;">{get_weather_icon(fc)}{regime_html}</td>')
         cloud_label=readable_cloud_hint(fc.cloud_type_hint,base_ft)
         if diag.get("v41_low_cloud_alt"):cloud_label+=" + Mây thấp?"
+        cloud_detail=" · ".join(x for x in (cloud_layer_detail(diag,cloud_unit),diag.get("v421_cloud_conflict_note")) if x)
+        if diag.get("v421_cloud_conflict_note"):cloud_label+=" *"
         rows_by_key["cloud_hint"].append(
-            f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}" title="{html.escape(cloud_layer_detail(diag,cloud_unit),quote=True)}">{html.escape(cloud_label)}</td>'
+            f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}" title="{html.escape(cloud_detail,quote=True)}">{html.escape(cloud_label)}</td>'
         )
         rows_by_key["pop"].append(f'<td class="{cell_cls}" style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}</td>')
         rows_by_key["thunder"].append(
@@ -528,9 +533,9 @@ def render_rp5_horizontal_table(
         vis_raw_text = format_visibility_m(fc.visibility_raw)
         rows_by_key["vis_raw"].append(f'<td class="{cell_cls}" style="color:#64748b;">{vis_raw_text}</td>')
         rows_by_key["cloud_total"].append(f'<td class="{cell_cls}">{fc.cloud_cover:.0f}%</td>')
-        rows_by_key["cloud_low"].append(f'<td class="{cell_cls}">{fc.cloud_cover_low:.0f}%</td>')
-        rows_by_key["cloud_mid"].append(f'<td class="{cell_cls}">{fc.cloud_cover_mid:.0f}%</td>')
-        rows_by_key["cloud_high"].append(f'<td class="{cell_cls}">{fc.cloud_cover_high:.0f}%</td>')
+        rows_by_key["cloud_low"].append(f'<td class="{cell_cls}">{cover_pct(fc.cloud_cover_low)}</td>')
+        rows_by_key["cloud_mid"].append(f'<td class="{cell_cls}">{cover_pct(fc.cloud_cover_mid)}</td>')
+        rows_by_key["cloud_high"].append(f'<td class="{cell_cls}">{cover_pct(fc.cloud_cover_high)}</td>')
         rows_by_key["rh850"].append(f'<td class="{cell_cls}" style="font-weight:600;">{fc.relative_humidity_850hPa:.0f}%</td>')
         rows_by_key["press"].append(f'<td class="{cell_cls}">{fc.surface_pressure:.0f}</td>')
 
