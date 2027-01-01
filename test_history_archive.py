@@ -104,6 +104,14 @@ class NetworkHistory(unittest.TestCase):
         when=ha.utc(a["generated_at"])
         self.assertTrue(all(len(ha.view_entries(a,c,when))==24 for c in ha.CODES))
         self.assertFalse(ha.view_entries(a,"VVCA",when+timedelta(days=5)))
+    def test_raw_coverage_counts_exact_hours_only(self):
+        from types import SimpleNamespace
+        from datetime import timezone
+        cut=ha.anchor(NOW)
+        t=[(cut-timedelta(hours=i)).astimezone(timezone(timedelta(hours=7))).isoformat() for i in range(1,25)]
+        t.extend([t[0],cut.isoformat(),"bad"])
+        self.assertEqual(ha.raw_axis_coverage(SimpleNamespace(inputs={"best_match":{"hourly":{"time":t}}}),NOW),24)
+        self.assertEqual(ha.raw_axis_coverage(None,NOW),0)
     def test_bad_archive_rejected(self):
         a=ha.empty_archive(NOW);ha.merge_run(a,"VVCA",self.run,self.rows,NOW)
         e=next(iter(a["sites"]["VVCA"].values()))

@@ -31,7 +31,7 @@ from forecast_snapshot import read_remote, decode_row, exact_packed
 from cloud_display import readable_cloud_hint
 from ui.comparison_table import render_table, color_legend
 from meteorology import convert_forecast_wind,parse_local_dt,generate_synoptic_outlook,wind_deg_to_dir
-from history_archive import read_remote as read_history, read_seed as read_history_seed, view_table
+from history_archive import read_remote as read_history, read_seed as read_history_seed, view_table, raw_axis_coverage
 from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_scroll
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
@@ -59,7 +59,7 @@ def persist(param,v):
     if st.query_params.get(param)!=v:st.query_params[param]=v
 def fmt(v,unit="",digits=0):return "—" if v is None else f"{v:,.{digits}f}{unit}".replace(","," ")
 def cloud(v,unit):return fmt(None if v is None else v*(.3048 if unit=="m" else 1),f" {unit}")
-def tm(dt):return dt.strftime("%H:%M %d/%m")
+def tm(dt):return dt.astimezone(TZ).strftime("%H:%M %d/%m") if dt.tzinfo else dt.strftime("%H:%M %d/%m")
 def ts(r):return tm(parse_local_dt(r.forecast_time))
 def age(run,now):return max(0,(now-core_capture(run)).total_seconds()/3600)
 def stamp(item):return tm(core_capture(item.run)) if item.run else "—"
@@ -385,7 +385,8 @@ if nav=="Dự báo giờ":
         st.subheader("Dự báo đã qua · 24 giờ")
         st.caption(f"{current_count+saved_count}/24 giờ có dữ liệu · {current_count} tính lại từ DATA hiện tại · {saved_count} từ bản dự báo đã lưu · UTC+7")
         if archive is not None:
-            st.caption(f"Kho lịch sử {'dự phòng' if seed_used else 'dùng chung'} · cập nhật {tm(datetime.fromisoformat(archive['generated_at']))}")
+            st.caption(f"Kho lịch sử {'dự phòng' if seed_used else 'dùng chung'} · cập nhật {tm(datetime.fromisoformat(archive['generated_at']))} (UTC+7)")
+        st.caption(f"DATA gốc: {raw_axis_coverage(item.run,now)}/24 mốc giờ đã qua · {current_count}/24 giờ đủ trường để tính lại.")
         st.caption("Giờ đã qua ưu tiên bản DATA mới nhất cùng mốc giờ; không phải METAR hoặc dự báo đã phát hành trước giờ hiệu lực. Bảng đã công bố cũ có thể thiếu một số trường chi tiết.")
         if current_count+saved_count<24:
             st.caption("Giờ thiếu dữ liệu để trống. Tác vụ DATA định kỳ bổ sung lịch sử cho mọi sân bay, không cần mở web.")
