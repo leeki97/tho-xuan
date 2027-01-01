@@ -85,9 +85,13 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
     if llevel>=2 and llevel>visibility_level(r.visibility_m):
         p+=" · Kịch bản <1 km" if llevel==3 else " · Kịch bản <3 km"
         p_level=max(p_level,llevel)
+    if diag.get("v41_watch"):
+        p+=" · Theo dõi tầm nhìn?"
+        p_level=max(p_level,1)
     rain=rain_amount(r)
     cloud_name=readable_cloud_hint(r.cloud_type_hint, base)
     if cloud_name=="Quang mây" and sky_class(r)>0:cloud_name="Mây chưa rõ dạng"
+    if diag.get("v41_low_cloud_alt"):cloud_name+=" · Mây thấp?"
     values=[p,round(r.visibility_m) if finite(r.visibility_m) else None,
             cloud_name, base_value,top_value,
             round(w*wf,1),round(g*wf,1),round(r.thunder_probability,1),round(rain,1),round(r.temperature_2m,1)]

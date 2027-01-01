@@ -7,7 +7,7 @@ import io
 import json
 import requests
 from comparison import screen
-from physics_v381 import VERSION
+from independent_forecast import VERSION
 from airports import AIRPORT_DATABASE
 from meteorology import parse_local_dt
 
@@ -18,7 +18,7 @@ CODES={s["code"] for s in AIRPORT_DATABASE.values()}
 
 def fingerprint():
     root=Path(__file__).resolve().parent
-    names=["airport_physics.py","airports.py","expanded_sites.py","site_profiles.py","independent_forecast.py","meteorology.py","comparison.py","cloud_display.py","raw_source.py","batch_forecast.py","visibility_context.py","forecast_snapshot.py","forecast_precompute.py"]
+    names=["airport_physics.py","airports.py","expanded_sites.py","site_profiles.py","independent_forecast.py","meteorology.py","comparison.py","cloud_display.py","raw_source.py","batch_forecast.py","visibility_context.py","forecast_snapshot.py","forecast_precompute.py","local_geography.py","local_geography_v40.json","local_mos_v41.json","local_mos_v42.json"]
     files=sorted({root/name for name in names if (root/name).is_file()} | set(root.glob("physics_v*.py")))
     h=hashlib.sha256()
     for path in files:

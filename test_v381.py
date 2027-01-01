@@ -2,7 +2,7 @@
 import unittest
 from dataclasses import asdict
 from copy import deepcopy
-from independent_forecast import calculate_independent, V38_VERSION, VERSION
+from independent_forecast import calculate_independent, V38_VERSION, V381_VERSION as VERSION
 from physics_v381 import COEFFICIENTS, PAIRED, apply
 from test_v35 import fixture,S
 from test_v32 import add_members

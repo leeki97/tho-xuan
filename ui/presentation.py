@@ -160,7 +160,7 @@ def _render_default_presentation_tabs() -> None:
     with tab1:
         st.markdown(
             "**1. Hệ thống Mô hình Số trị Toàn cầu (NWPs):**\n\n"
-            "- Sử dụng API mô hình số trị độ phân giải cao **Open-Meteo**, kết hợp dữ liệu từ các trung tâm dự báo hàng đầu thế giới: **ECMWF** (Châu Âu), **GFS** (Mỹ) và **ICON** (Đức).\n"
+            "- Sử dụng API mô hình số trị độ phân giải cao **Open-Meteo**, dữ liệu gốc từ **ECMWF**, **GFS** và **ICON**. V4.2 chỉ dùng tầm nhìn IFS đã định danh, không phối trộn GFS; hồ sơ mây nguồn DATA có thể dùng GFS/IFS riêng.\n"
             "- Đọc DATA gốc 10 ngày, từng giờ: trường bề mặt, 850/700 hPa và hồ sơ độ phủ mây, cao độ địa thế vị, nhiệt độ và độ ẩm tại tối đa 16 mực áp suất khi có. Không đọc sản phẩm SANBAY.\n\n"
             "**2. Các biến bề mặt và hồ sơ áp suất được khai thác:**\n"
             "- *Nhiệt độ & Điểm sương:* Nhiệt độ không khí ở độ cao 2 mét (`temperature_2m`), nhiệt độ điểm sương (`dew_point_2m`).\n"

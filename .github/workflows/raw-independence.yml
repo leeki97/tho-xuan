@@ -13,5 +13,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
-      - run: python -m py_compile app.py raw_source.py independent_forecast.py airport_physics.py meteorology.py physics_v33.py physics_v34.py physics_v35.py physics_v36.py physics_v37.py physics_v38.py physics_v381.py history_archive.py forecast_precompute.py cloud_display.py ui/charts_tables.py ui/v3_charts.py ui/presentation.py comparison.py
-      - run: python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_v32 test_v33 test_v34 test_v35 test_v36 test_v37 test_v38 test_v381 test_history_archive test_forecast_snapshot test_comparison test_v3_ui
+      - run: python -m py_compile app.py raw_source.py independent_forecast.py airport_physics.py meteorology.py physics_v33.py physics_v34.py physics_v35.py physics_v36.py physics_v37.py physics_v38.py physics_v381.py physics_v40.py physics_v41.py physics_v42.py local_geography.py history_archive.py forecast_precompute.py cloud_display.py ui/charts_tables.py ui/v3_charts.py ui/presentation.py comparison.py
+      - run: DUBAOSANBAY_V381_COMPAT=1 python -m unittest -v test_raw_independence test_airport_physics test_v3 test_v31 test_v32 test_v33 test_v34 test_v35 test_v36 test_v37 test_v38 test_v381 test_v40 test_v41 test_v42 test_history_archive test_forecast_snapshot test_comparison test_v3_ui
+      - run: DUBAOSANBAY_V41_PREVIEW=1 python -m unittest -v test_v3_ui
+      - run: python -m unittest -v test_v42 test_forecast_snapshot test_v3_ui

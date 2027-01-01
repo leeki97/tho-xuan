@@ -483,8 +483,10 @@ def render_rp5_horizontal_table(
         label=wet_labels.get(regime)
         regime_html=f'<div class="rp5-unit">{html.escape(label)}</div>' if label else ""
         rows_by_key["icon"].append(f'<td class="{cell_cls}" style="font-size:17px;">{get_weather_icon(fc)}{regime_html}</td>')
+        cloud_label=readable_cloud_hint(fc.cloud_type_hint,base_ft)
+        if diag.get("v41_low_cloud_alt"):cloud_label+=" + Mây thấp?"
         rows_by_key["cloud_hint"].append(
-            f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}" title="{html.escape(cloud_layer_detail(diag,cloud_unit),quote=True)}">{html.escape(readable_cloud_hint(fc.cloud_type_hint, base_ft))}</td>'
+            f'<td class="cloud-hint-cell {cell_cls}" style="background:{hint_bg}" title="{html.escape(cloud_layer_detail(diag,cloud_unit),quote=True)}">{html.escape(cloud_label)}</td>'
         )
         rows_by_key["pop"].append(f'<td class="{cell_cls}" style="background:{get_pop_bg(fc.pop_calibrated)}">{fc.pop_calibrated:.0f}</td>')
         rows_by_key["thunder"].append(
@@ -535,7 +537,10 @@ def render_rp5_horizontal_table(
         low = (fc.physics_diagnostics or {}).get("visibility_low_scenario_m",fc.visibility_m)
         low_km = None if low is None else low/1000
         low_text = format_visibility_m(low)
-        rows_by_key["vis_low"].append(f'<td class="{cell_cls}" style="background:{get_vis_bg(low_km)}">{low_text}</td>')
+        watch=diag.get("v41_watch",[])
+        watch_title=html.escape(" · ".join(watch)+" · tín hiệu nghiên cứu" if watch else "",quote=True)
+        marker=" ?" if watch else ""
+        rows_by_key["vis_low"].append(f'<td class="{cell_cls}" title="{watch_title}" style="background:{get_vis_bg(low_km)}">{low_text}{marker}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")

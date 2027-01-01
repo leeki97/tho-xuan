@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DUBAOSANBAY V3.8.1: raw-only airport forecast dashboard."""
+"""DUBAOSANBAY V4.0 thử nghiệm: raw-only airport forecast dashboard."""
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
@@ -9,7 +9,9 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from physics_v381 import VERSION
+from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION
+PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION)
+DISPLAY_VERSION="V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -36,7 +38,7 @@ from ui.charts_tables import render_rp5_horizontal_table,enable_horizontal_drag_
 from ui.presentation import show_model_presentation_modal
 from ui.v3_charts import charts
 
-st.set_page_config(page_title="DUBAOSANBAY V3.8.1 · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
+st.set_page_config(page_title=f"DUBAOSANBAY {DISPLAY_VERSION} · Khí tượng sân bay",page_icon="✈️",layout="wide",initial_sidebar_state="collapsed")
 TZ=ZoneInfo(TIMEZONE)
 SITES={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
 NAV=["Hình thế","Dự báo giờ","Biểu đồ","So sánh sân bay"]
@@ -106,7 +108,10 @@ if st.session_state.get("v3_site") not in SITES:
 for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme",themes,"Theo thiết bị")]:
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
-st.markdown('<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">V3.8.1</span></div>',unsafe_allow_html=True)
+st.markdown(f'<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">{DISPLAY_VERSION}</span></div>',unsafe_allow_html=True)
+if VERSION==V42_VERSION:
+    st.warning("V4.2 · Dự báo tham khảo, không thay thế METAR/TAF và bản tin khí tượng hàng không chính thức. Tầm nhìn: IFS riêng; mây: hồ sơ DATA khi có, khoảng/— khi chưa đủ dữ liệu.")
+elif PREVIEW:st.warning(f"{DISPLAY_VERSION} đang kiểm chứng — không thay thế dự báo khí tượng hàng không chính thức. Dấu ? là tín hiệu cần kiểm tra, không phải dự báo xác nhận.")
 a,b=st.columns([3,1])
 with a:
     code=st.selectbox("Sân bay",list(SITES),format_func=selected_label,key="v3_site")
@@ -307,7 +312,7 @@ if nav=="So sánh sân bay":
     fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi","Thiếu dữ liệu"])
     sort=st.radio("Sắp xếp",["Thứ tự sân bay","Mức theo dõi"],horizontal=True,key="network_sort")
     render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit)
-    st.caption("Dạng mây là ước lượng: / là các dạng khó phân biệt, + là các nhóm cùng có tín hiệu. Chân thấp nhất, đỉnh cao nhất có thể khác lớp. Khoảng độ cao là kịch bản theo DATA và loại mây, chưa hiệu chuẩn; ≥ chỉ có giới hạn dưới; — là chưa xác định.")
+    st.caption("Dạng mây là ước lượng: / là các dạng khó phân biệt, + là các nhóm cùng có tín hiệu. Chân thấp nhất, đỉnh cao nhất có thể khác lớp. Khoảng độ cao từ dữ liệu thẳng đứng hoặc điều kiện nhiệt ẩm, chưa hiệu chuẩn; ≥ chỉ có giới hạn dưới; — là chưa xác định.")
     color_legend(wind,cloud_unit)
     st.caption("Dự báo nghiên cứu · không thay thế METAR/TAF chính thức hoặc quyết định an toàn bay.")
     st.stop()
@@ -351,7 +356,7 @@ if item.config.get("kind") and item.config["kind"]!="Dân dụng":
     st.caption(item.config["kind"]+" · "+item.config.get("coordinate_kind",""))
 if item.config.get("group") in ("Hoàng Sa","Trường Sa"):
     st.info("Điểm dự báo địa lý trên Biển Đông; lưới NWP không phân giải quy mô đảo nhỏ, không phải METAR/TAF hay thông tin khai thác sân bay.")
-st.caption("Mây: chân thấp nhất và đỉnh cao nhất có thể thuộc các lớp khác nhau. Ký hiệu dạng mây là ước lượng từ độ cao, bề dày, nhiệt ẩm và đối lưu; / chỉ các dạng khó phân biệt, + chỉ các nhóm cùng có tín hiệu; Khoảng độ cao là kịch bản theo DATA và loại mây, chưa hiệu chuẩn; ≥ chỉ có giới hạn dưới. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
+st.caption("Mây: chân thấp nhất và đỉnh cao nhất có thể thuộc các lớp khác nhau. Ký hiệu dạng mây là ước lượng từ độ cao, bề dày, nhiệt ẩm và đối lưu; / chỉ các dạng khó phân biệt, + chỉ các nhóm cùng có tín hiệu; Khoảng độ cao từ dữ liệu thẳng đứng hoặc điều kiện nhiệt ẩm, chưa hiệu chuẩn; ≥ chỉ có giới hạn dưới. Độ cao AGL; — là chưa xác định. Mưa DATA tích lũy giờ liền trước; chỉ số mưa chưa hiệu chuẩn.")
 st.caption(f"Bản DATA cơ bản {stamp(item)} · cycle {tm(run.cycle)} · tuổi {age(run,now):.1f} h · {len(rows)}/{h} giờ")
 if core_capture(run)!=run.captured_at:
     st.caption(f"Phiên bổ sung hồ sơ mây {tm(run.captured_at)} · không thay đổi thời điểm thu DATA cơ bản")
@@ -361,7 +366,7 @@ if profile_rows:
     complete=sum(bool(r.physics_diagnostics.get("cloud_v36_profile_complete")) for r in profile_rows)
     st.caption(f"Hồ sơ mây {pm}: {len(profile_rows)}/{len(rows)} giờ có mẫu, {complete} giờ đủ chuỗi mực hợp lệ.")
 else:
-    st.caption("Hồ sơ mây theo mực: chưa có. Đáy và đỉnh mây dùng ước lượng vật lý từ DATA cơ bản.")
+    st.caption("Hồ sơ mây theo mực: chưa có. Chân mây chỉ có ước lượng/khoảng khi đủ dấu hiệu; chưa xác định đỉnh nếu thiếu bằng chứng.")
 if run.local or age(run,now)>12:st.warning("Đang dùng bản DATA gốc lưu lại hoặc đã quá 12 giờ; không coi là cập nhật mới.")
 if len(rows)<h:st.warning("Thiếu một số giờ; không suy diễn giờ bị thiếu.")
 

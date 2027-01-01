@@ -45,6 +45,10 @@ def cloud_height_detail(d,kind,unit="m"):
     """Retain full uncertainty and lower-layer geometry in a tooltip."""
     from math import isfinite
     notes=[d.get(f"cloud_{kind}_band_note")]
+    if kind=="base" and d.get("v41_low_cloud_alt"):
+        alt=d["v41_low_cloud_alt"]
+        b=format_band(alt.get("base_band_ft"),unit)
+        if b:notes.append("Mô hình khác có lớp thấp: "+b+" ("+", ".join(alt["models"])+"); chưa xác nhận chân")
     if kind=="top":
         notes.append(d.get("marine_cloud_top_note"))
         low_band=format_band(d.get("low_deck_top_band_ft"),unit)
