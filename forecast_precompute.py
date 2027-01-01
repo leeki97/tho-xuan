@@ -1,4 +1,4 @@
-"""Scheduled forecast worker: raw-only V3.7 -> compact hourly comparison snapshot."""
+"""Scheduled raw-DATA-only forecasts, comparison cache and shared history."""
 from datetime import datetime, timezone
 from pathlib import Path
 import argparse
@@ -12,6 +12,7 @@ from raw_source import RawRepository, station_key, core_capture
 from batch_forecast import compute_batch
 from forecast_snapshot import SCHEMA, VERSION, fingerprint, parse_snapshot, encode_row
 from meteorology import parse_local_dt
+import history_archive as ha
 
 def utc(value):
     d=datetime.fromisoformat(value.replace("Z","+00:00")) if isinstance(value,str) else value
@@ -36,27 +37,35 @@ def previous_snapshot(path):
     try:return parse_snapshot(path.read_bytes())
     except (OSError,ValueError,TypeError,KeyError,EOFError):return None
 
-def build(path,repo,now):
+def build(path,repo,now,*,clock=None):
     registry={s["code"]:(n,s) for n,s in AIRPORT_DATABASE.items()}
     keys={station_key(c,s):c for c,(n,s) in registry.items()}
     revisions=metadata(repo,keys)
     if not revisions:raise RuntimeError("Raw mirror empty; keeping last snapshot")
     old=previous_snapshot(path)
     previous=old["sites"] if old else {}
+    archive_path=Path(path).with_name(ha.FILENAME)
+    archive=ha.read_file(archive_path)
+    missing_archive=archive is None
+    if missing_archive and archive_path.exists():raise RuntimeError("Invalid shared history; preserving previous files")
+    if missing_archive:archive=ha.empty_archive(now)
+    seeded=ha.seed_public_git(archive,path,now)
     changed={}
     for key,code in keys.items():
         prior=previous.get(code,{})
-        if key in revisions and (not prior.get("hours") or (prior.get("captured"),prior.get("cycle"))!=revisions[key]):
+        if key in revisions and (missing_archive or not prior.get("hours") or (prior.get("captured"),prior.get("cycle"))!=revisions[key]):
             name,config=registry[code];changed[name]=config
     if old and not changed:
-        print(f"Checked {len(revisions)}/{len(keys)} raw points; no new revision.")
-        return False
+        if seeded:ha.save_archive(archive_path,archive,now)
+        print(f"Checked {len(revisions)}/{len(keys)} raw points; no new revision; seeded {seeded} historical rows.")
+        return bool(seeded)
     result={}
     # Temporary raw cache cannot introduce earlier snapshots into a new product.
     with tempfile.TemporaryDirectory() as tmp:
         if changed:result=compute_batch(repo,now,db=Path(tmp)/"worker_raw.sqlite",sites=changed)
+    recorded_at=clock() if clock else now
     sites={}
-    saved=0
+    saved=0;history_saved=0
     for code in registry:
         prior=previous.get(code)
         item=result.get(code)
@@ -67,6 +76,7 @@ def build(path,repo,now):
             hours={parse_local_dt(row.forecast_time).isoformat():encode_row(row) for row in item.rows}
             sites[code]={"captured":utc(run.captured_at),"core_captured":utc(core_capture(run)),
                          "cycle":utc(run.cycle),"raw_hash":run.body_hash,"hours":hours}
+            history_saved+=ha.merge_run(archive,code,run,item.rows,recorded_at)
             saved+=1
         elif prior:
             sites[code]=prior
@@ -82,9 +92,12 @@ def build(path,repo,now):
     parse_snapshot(compressed)
     path.parent.mkdir(parents=True,exist_ok=True)
     tmp=path.with_suffix(".tmp")
-    tmp.write_bytes(compressed);tmp.replace(path)
+    tmp.write_bytes(compressed)
+    ha.save_archive(archive_path,archive,recorded_at)
+    tmp.replace(path)
     valid=sum(bool(x["hours"]) for x in sites.values())
     print(f"Snapshot: {valid}/{len(sites)} valid, {saved} newly calculated, {len(compressed)} bytes.")
+    print(f"Shared history: {seeded} recovered public records, {history_saved} full pre-hour records.")
     return True
 
 def main():
@@ -95,6 +108,6 @@ def main():
     key=os.environ["SANBAY_RAW_SUPABASE_READ_KEY"]
     # This worker has read-only authority, and never writes Supabase.
     if key.startswith("sb_secret_"):raise RuntimeError("Use publishable/read-only key")
-    build(args.file,RawRepository(url,key,private=False),datetime.now(timezone.utc))
+    build(args.file,RawRepository(url,key,private=False),datetime.now(timezone.utc),clock=lambda:datetime.now(timezone.utc))
 
 if __name__=="__main__":main()

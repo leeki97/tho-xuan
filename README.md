@@ -75,3 +75,19 @@ Xem [kiểm chứng V3.8](PHYSICS_V38_VALIDATION.md). Ưu tiên các lớp có h
 
 ## V3.8.1 — chỉ hiệu chỉnh tầm nhìn vùng ven biển
 [Xem kiểm chứng và giới hạn](PHYSICS_V381_VALIDATION.md). Giữ nguyên toàn bộ chuỗi vật lý V3.8 trước khi hiệu chỉnh một lần tầm nhìn chính tại VVCA, VVDN, VVPC, VVTH, VVPB cùng VVVH, VVDH, X-NUOCMAN, VVCR, VVPR, VVPT. Kết hợp tắt sáng IFS/GFS có điều kiện theo thời tiết, độ bão hòa, địa hình và mùa; không thay nguồn tầm nhìn gốc và giữ nguyên kịch bản thấp. Không đọc METAR khi vận hành, không thay các trường khí tượng khác. 34 điểm còn lại giữ nguyên công thức V3.8.
+
+## Dự báo 24 giờ đã qua dùng chung (45 điểm)
+Trang Dự báo giờ có bảng 24 giờ liền trước giờ hiện tại, kể cả qua ngày.
+Ưu tiên tính lại từ bản DATA mới nhất nếu có đúng mốc giờ (không phải METAR
+hay bản dự báo đã phát hành trước giờ hiệu lực). Nếu mốc không có trong
+DATA hiện tại, dùng bản dự báo đã lưu; không ngoại suy một giờ khác vào.
+Mỗi hàng ghi nguồn, phiên bản và giờ thu DATA. Các bản so sánh công bố từ
+trước có 10 trường hiển thị; trường chi tiết không có được để trống.
+
+Worker precompute chạy theo lịch cho cả 45 điểm, lưu 48 giờ quá khứ và
+36 giờ sắp tới từ dữ liệu mirror DATA công khai. Lần đầu, khôi phục các
+bản so sánh đã công bố trước giờ hiệu lực từ lịch sử Git nhánh
+`forecast-cache`. Không truy xuất hay xuất kho raw lịch sử riêng tư, không
+xuất METAR, khóa hoặc raw bodies, không thay công thức V3.8.1. Lưu bản
+dự báo đầy đủ chỉ khi thời điểm tính và thu DATA không muộn hơn giờ hiệu
+lực. Không phụ thuộc người dùng đã mở sân bay hoặc web còn chạy.
