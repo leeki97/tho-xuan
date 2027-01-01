@@ -85,6 +85,25 @@ class NetworkHistory(unittest.TestCase):
         self.assertTrue(any(r["Nguồn lịch sử"]=="Bảng đã công bố" for r in rows))
         self.assertTrue(all(r["Nguồn lịch sử"]!="Tính lại từ DATA hiện tại" for r in
                             ha.view_table(a,"VVCA",later,"m/s","m",current_rows=self.rows,current_run=replace(run,captured_at=later+timedelta(hours=1)))))
+    def test_public_api_fallback_after_cdn_miss(self):
+        import base64
+        from unittest.mock import Mock
+        a=ha.empty_archive(NOW)
+        ha.compact_seed(a,self.snapshot(),self.cut-timedelta(hours=25),NOW)
+        with TemporaryDirectory() as d:
+            path=Path(d)/ha.FILENAME;ha.save_archive(path,a,NOW)
+            raw=Mock(status_code=404)
+            api=Mock(status_code=200);api.json.return_value={"encoding":"base64","content":base64.b64encode(path.read_bytes()).decode()}
+            with patch("history_archive.requests.get",side_effect=[raw,api]) as fetch:
+                got=ha.read_remote()
+                self.assertEqual(len(ha.view_entries(got,"VVCA",NOW)),24)
+                self.assertEqual(fetch.call_count,2)
+    def test_initial_public_seed(self):
+        a=ha.read_seed()
+        self.assertIsNotNone(a)
+        when=ha.utc(a["generated_at"])
+        self.assertTrue(all(len(ha.view_entries(a,c,when))==24 for c in ha.CODES))
+        self.assertFalse(ha.view_entries(a,"VVCA",when+timedelta(days=5)))
     def test_bad_archive_rejected(self):
         a=ha.empty_archive(NOW);ha.merge_run(a,"VVCA",self.run,self.rows,NOW)
         e=next(iter(a["sites"]["VVCA"].values()))

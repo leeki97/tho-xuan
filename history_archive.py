@@ -104,11 +104,32 @@ def read_file(path):
     except (OSError,ValueError,KeyError,TypeError,EOFError):return None
 
 def read_remote():
+    """Read public history, avoiding a stale CDN miss just after first publication."""
+    import time
     try:
-        r=requests.get(URL,timeout=(3,12),allow_redirects=False)
+        r=requests.get(URL,params={"revision":int(time.time())//300},timeout=(3,12),allow_redirects=False)
+        if r.status_code==200:return parse_archive(r.content)
+    except (requests.RequestException,OSError,ValueError,KeyError,TypeError,EOFError):pass
+    # Public GitHub Contents API fallback only if the raw CDN is unavailable.
+    # No credentials or private DATA are sent.
+    try:
+        r=requests.get("https://api.github.com/repos/leeki97/tho-xuan/contents/"+FILENAME,
+                       params={"ref":"forecast-cache"},headers={"Accept":"application/vnd.github+json"},
+                       timeout=(3,12),allow_redirects=False)
         if r.status_code!=200:return None
-        return parse_archive(r.content)
+        item=r.json()
+        if item.get("encoding")!="base64":return None
+        content=item["content"]
+        if len(content)>MAX_ENCODED*2:return None
+        return parse_archive(base64.b64decode("".join(content.split()),validate=True))
     except (requests.RequestException,OSError,ValueError,KeyError,TypeError,EOFError):return None
+
+def read_seed():
+    """First-publication fallback, containing only already public forecast outputs.
+
+    Exact-hour lookups automatically expire; never synthesize missing times.
+    """
+    return read_file(Path(__file__).with_name("history_seed.json.gz.b64"))
 
 def prune(archive,now):
     cut=anchor(now);lo=cut-timedelta(hours=PAST_HOURS);hi=cut+timedelta(hours=FUTURE_HOURS)
