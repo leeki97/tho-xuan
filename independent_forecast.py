@@ -19,11 +19,12 @@ from physics_v40 import apply as apply_v40, VERSION as V40_VERSION
 from physics_v41 import apply as apply_v41, VERSION as V41_VERSION
 from physics_v42 import apply as apply_v42, VERSION as V42_VERSION
 from physics_v421 import apply as apply_v421, VERSION as V421_VERSION
-# V4.2.1 is the default research forecast. Legacy selection exists only for
+from physics_v43 import apply as apply_v43, VERSION as V43_VERSION
+# V4.3 is the default research forecast. Legacy selection exists only for
 # explicit rollback/compatibility tests, never as a silent fallback per hour.
 VERSION=(V381_VERSION if os.getenv("DUBAOSANBAY_V381_COMPAT","0")=="1" else
          V41_VERSION if os.getenv("DUBAOSANBAY_V41_PREVIEW","0")=="1" else
-         V40_VERSION if os.getenv("DUBAOSANBAY_V40_PREVIEW","0")=="1" else V421_VERSION)
+         V40_VERSION if os.getenv("DUBAOSANBAY_V40_PREVIEW","0")=="1" else V43_VERSION)
 from site_profiles import REGIMES
 # Old parser uses convenient defaults; prevent them from manufacturing a
 # forecast: all core fields must be present, finite, in-range and in units.
@@ -36,7 +37,7 @@ FIELDS={
  "rain":("mm",0,500), "showers":("mm",0,500),
  "weather_code":("wmo code",0,99), "cloud_cover":("%",0,100),
  "cloud_cover_low":("%",0,100), "cloud_cover_mid":("%",0,100), "cloud_cover_high":("%",0,100),
- "visibility":("m",0,200000), "surface_pressure":("hPa",650,1100),
+ "visibility":("m",0,float("inf")), "surface_pressure":("hPa",650,1100),
  "cape":("J/kg",0,20000), "wind_speed_10m":("km/h",0,200),
  "wind_direction_10m":("°",0,360), "wind_gusts_10m":("km/h",0,300),
 }
@@ -91,8 +92,8 @@ def clean_inputs(inputs,*,site=None,cycle=None,strict_visibility=False):
         fills.update(s for s in sources.values() if s!="Best Match")
         members={}
         for m in (("ecmwf_ifs",) if strict_visibility else MODELS):
-            v=read(extra,"visibility_"+m,ei.get(t),"m",0,200000)
-            if v is None and m=="ecmwf_ifs":v=read(ifs,"visibility",ii.get(t),"m",0,200000)
+            v=read(extra,"visibility_"+m,ei.get(t),"m",0,float("inf"))
+            if v is None and m=="ecmwf_ifs":v=read(ifs,"visibility",ii.get(t),"m",0,float("inf"))
             if v is not None:members[m]=v
         context={"raw_wind_dir":values["wind_direction_10m"]}
         soil=read(base,"soil_moisture_0_to_1cm",i,"m³/m³",0,1)
@@ -132,7 +133,7 @@ def clean_inputs(inputs,*,site=None,cycle=None,strict_visibility=False):
     return data,records,skipped,dict(fills)
 
 def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
-    data,records,skipped,fills=clean_inputs(inputs,site=site if version in (V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION) else None,cycle=cycle,strict_visibility=version in (V42_VERSION,V421_VERSION))
+    data,records,skipped,fills=clean_inputs(inputs,site=site if version in (V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION) else None,cycle=cycle,strict_visibility=version in (V42_VERSION,V421_VERSION,V43_VERSION))
     if not records:raise ValueError("Không có giờ NWP đủ dữ liệu. Không tự tạo giá trị thay thế.")
     rows=parse_forecasts(data)
     if version == REVISION:
@@ -141,7 +142,7 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
         rows=winds(optics(rows,records,site,cycle=cycle),site)
     elif version == V31_VERSION:
         rows=prepare_v31(rows,records,site,cycle=cycle)
-    elif version in (V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION):
+    elif version in (V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION):
         rows=prepare(rows,records,site,cycle=cycle)
     else:
         raise ValueError("Phiên bản vật lý không hỗ trợ")
@@ -153,8 +154,8 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
     rows=[]
     for group in groups:
         rows.extend(process_forecast_models(group,airport_cfg=site,preserve_visibility=True,
-             preserve_wind=version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION) else None,
-             enhanced_local=version in (V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION)))
+             preserve_wind=version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION),site_regime=REGIMES[site["code"]] if version in (V3_VERSION,V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION) else None,
+             enhanced_local=version in (V31_VERSION,V32_VERSION,V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION)))
     if version in (V33_VERSION,V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION):rows=apply_v33(rows,records,site)
     if version in (V34_VERSION,V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION):rows=apply_v34(rows,records,site)
     if version in (V35_VERSION,V36_VERSION,V37_VERSION,V38_VERSION,V381_VERSION,V40_VERSION,V41_VERSION):rows=apply_v35(rows,records,site)
@@ -165,6 +166,7 @@ def calculate_independent(inputs,site,*,cycle=None,version=VERSION):
     if version in (V40_VERSION,V41_VERSION):rows=apply_v40(rows,records,site,inputs,cycle)
     if version==V41_VERSION:rows=apply_v41(rows,records,site,inputs,cycle)
     if version==V42_VERSION:rows=apply_v42(rows,records,site,inputs,cycle)
+    if version==V43_VERSION:rows=apply_v43(rows,records,site,inputs,cycle)
     if version==V421_VERSION:rows=apply_v421(rows,records,site,inputs,cycle)
     for row,(sources,members,context) in zip(rows,records,strict=True):
         row.temp_source=("DUBAOSANBAY · lớp biên" if row.physics_diagnostics.get("temperature_delta_c",0) else "DATA gốc · "+sources["temperature_2m"])

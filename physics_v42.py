@@ -45,7 +45,7 @@ def models():
         return p["sites"] if p.get("schema")==1 else {}
     except (OSError,ValueError,KeyError,TypeError):return {}
 
-def adjust(x,m,v=None):
+def adjust(x,m,v=None,*,uncapped=False):
     raw=x["d"]["member_m"]["ecmwf_ifs"]
     v=raw if v is None else v
     if m and eligible(x):
@@ -64,9 +64,9 @@ def adjust(x,m,v=None):
     w=d["wind_raw_kmh"]/3.6
     ventilated=(w>=3.5 and gap>=.8 and d["rh_raw_pct"]<=96 and amount<8) or (w>=1.5 and gap>=2 and amount<.35)
     if raw<3000 and not (m and eligible(x) and ventilated):v=min(v,2999)
-    return min(200000,v)
+    return v if uncapped else min(200000,v)
 
-def physics_visibility(x,q,m=None):
+def physics_visibility(x,q,m=None,*,uncapped=False):
     d=x["d"];raw=d["member_m"]["ecmwf_ifs"]
     amount=max(d["precipitation_raw_mm"],d["rain_raw_mm"],d["showers_raw_mm"])
     independent=max(q["rad"],q["drain"],q["sea"],q["deck"],q["shallow_mist"])
@@ -75,7 +75,7 @@ def physics_visibility(x,q,m=None):
     if raw>=1000 and amount<.35 and x["weather"] not in FOG|HEAVY and independent>.25:
         b=(K/3000-K/10000)*independent**2
         v=K/(beta(raw)+b)
-    a=adjust(x,m,v)
+    a=adjust(x,m,v,uncapped=uncapped)
     if raw<1000 or x["weather"] in FOG|HEAVY or amount>=8:a=min(raw,a)
     # Saturated rainy low-visibility signal is not lifted by a statistical
     # correction. For fluent clear-air drizzle no automatic extinction.
@@ -86,7 +86,7 @@ def physics_visibility(x,q,m=None):
     low=raw
     if amount<.35 and raw>=1000 and scenario>.25:
         low=K/(beta(raw)+(K/2000-K/10000)*scenario**2)
-    return int(min(200000,a)),int(min(a,raw,low)),b
+    return int(a if uncapped else min(200000,a)),int(min(a,raw,low)),b
 
 def row_features(r,s,t):
     return dict(d=r.physics_diagnostics,weather=r.weather_code,
@@ -213,7 +213,7 @@ def clouds(r,ctx,q,site):
     d["cloud_v36_profile_model"]=pr.get("model") if pr else None
     d["cloud_v36_profile_complete"]=bool(complete)
 
-def apply(rows,records,site,inputs,cycle,*,cloud_method=None):
+def apply(rows,records,site,inputs,cycle,*,cloud_method=None,visibility_method=physics_visibility):
     p=geo_profile(site);pack=packet(inputs,site,cycle);prev=prevcloud=None
     for r,(_,members,ctx) in zip(rows,records,strict=True):
         d=r.physics_diagnostics;d["member_m"]={"ecmwf_ifs":members["ecmwf_ifs"]}
@@ -232,7 +232,7 @@ def apply(rows,records,site,inputs,cycle,*,cloud_method=None):
         q,prev=regimes(r,vctx,site,p,prev)
         x=row_features(r,site,t);m=None
         if cycle and t.month in (12,1,2) and timedelta(0)<=t-cycle<=timedelta(hours=48):m=models().get(site["code"])
-        v,low,b=physics_visibility(x,q,m)
+        v,low,b=visibility_method(x,q,m)
         r.visibility_m=v;r.visibility_raw=members["ecmwf_ifs"]
         r.vis_source="DUBAOSANBAY V4.2 · IFS + vi khí hậu"
         d.update(visibility_low_scenario_m=low,v42_visibility_source="ecmwf_ifs",v42_extinction_residual=b,

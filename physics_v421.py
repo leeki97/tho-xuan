@@ -158,8 +158,8 @@ def clouds(r,ctx,q,site):
     # Preserve data completeness meaning independently of source agreement.
     d["cloud_v36_profile_complete"]=bool(pr and all(p>=pr["surface"] or p in pr["samples"] for p in pr["levels"]))
 
-def apply(rows,records,site,inputs,cycle):
-    rows=apply_v42(rows,records,site,inputs,cycle,cloud_method=clouds)
+def apply(rows,records,site,inputs,cycle,**options):
+    rows=apply_v42(rows,records,site,inputs,cycle,cloud_method=clouds,**options)
     for r in rows:
         d=r.physics_diagnostics
         # Alternate cloud model is diagnostic only. Do not append a second

@@ -8,12 +8,13 @@ from unittest.mock import patch
 import history_archive as ha
 from raw_source import unpack
 from independent_forecast import calculate_independent
+from test_v32 import add_members
 from forecast_snapshot import encode_row,parse_snapshot
 from test_raw_independence import NOW,CYCLE,CAPTURE,SITE,base_raw,record
 
 class NetworkHistory(unittest.TestCase):
     def setUp(self):
-        self.rows,_=calculate_independent(base_raw(),SITE,cycle=CYCLE)
+        self.rows,_=calculate_independent(add_members(base_raw(),4000,12000),SITE,cycle=CYCLE)
         self.run=unpack(record())
         self.cut=ha.anchor(NOW)
     def snapshot(self,version="dubaosanbay-physics-v3.8",published=None):

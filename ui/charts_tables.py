@@ -519,7 +519,19 @@ def render_rp5_horizontal_table(
         rows_by_key["rh"].append(f'<td class="{cell_cls}">{fc.relative_humidity_2m:.0f}%</td>')
         vis_text = format_visibility_m(fc.visibility_m)
         source = html.escape(getattr(fc, "vis_source", "Best Match"))
-        if getattr(fc, "station_calibrated", False):
+        if "v43_haze" in diag:
+            haze = diag["v43_haze"]
+            extra = diag["v42_dynamic"]
+            for key, label, unit in (("pm2_5_ugm3","PM2.5","µg/m³"),("pm10_ugm3","PM10","µg/m³"),("blh_m","Lớp biên","m")):
+                if key in extra:
+                    source += f" · {label} {extra[key]:.1f} {unit}"
+            if "aerosol_source" not in extra:
+                source += " · thiếu bụi CAMS"
+            if haze["inversion_c"] is not None:
+                source += f" · nghịch nhiệt {haze['inversion_c']:.1f} °C"
+            if haze["added_per_m"]:
+                source += " · đã hiệu chỉnh bụi"
+        elif getattr(fc, "station_calibrated", False):
             source += " · tại trạm · giới hạn 10 000 m"
             if getattr(fc, "vvtx_site", False):
                 source += " · ngày 6–10 chưa kiểm định"
