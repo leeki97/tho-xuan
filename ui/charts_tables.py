@@ -434,6 +434,11 @@ def render_rp5_horizontal_table(
         "rh850": ("Độ ẩm 850 hPa", "%"),
         "press": ("Áp suất", "hPa"),
     }
+    has_height = any("v45_height" in (r.physics_diagnostics or {}) for r in display_forecasts)
+    if has_height:
+        row_labels["vis_25"] = ("Ước tính 2,5 m", "m")
+        if all("v45_height" in (r.physics_diagnostics or {}) for r in display_forecasts):
+            row_labels["vis_raw"] = ("IFS gốc 10 m", "m")
     rows_by_key: Dict[str, List[str]] = {}
     for key, (label, unit) in row_labels.items():
         unit_label = f' <span class="rp5-unit">({unit})</span>' if unit else ""
@@ -549,6 +554,16 @@ def render_rp5_horizontal_table(
         rows_by_key["vis_cal"].append(
             f'<td class="{cell_cls}" title="{source}" style="background:{get_vis_bg(vis_km)};font-weight:600;">{vis_text}</td>'
         )
+        if has_height:
+            h = diag.get("v45_height", {})
+            hint = {"profile":"Ước tính theo độ cao trên mặt đất",
+                    "scenario":"Chỉ dùng trong kịch bản thấp",
+                    "protected":"Giữ tín hiệu thấp trong dự báo chính",
+                    "unresolved":"Không đủ căn cứ suy ra tầm nhìn theo chiều cao",
+                    "height_mismatch":"Cao độ và áp suất thiếu nhất quán"}
+            title = hint.get(h.get("method"),"Thiếu dữ liệu")
+            value = format_visibility_m(h.get("estimate_m"))
+            rows_by_key["vis_25"].append(f'<td class="{cell_cls}" title="{title}">{value}</td>')
         vis_raw_text = format_visibility_m(fc.visibility_raw)
         rows_by_key["vis_raw"].append(f'<td class="{cell_cls}" style="color:#64748b;">{vis_raw_text}</td>')
         rows_by_key["cloud_total"].append(f'<td class="{cell_cls}">{fc.cloud_cover:.0f}%</td>')
@@ -568,6 +583,8 @@ def render_rp5_horizontal_table(
 
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")
+    if has_height:
+        aviation_rows = ("vis_cal","vis_25",*aviation_rows[1:])
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":

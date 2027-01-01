@@ -87,15 +87,16 @@ def revise(x, q, v, gap2, history, m=None, residual=0.):
     return v, "unchanged"
 
 
-def apply(rows, records, site, inputs, cycle):
+def apply(rows, records, site, inputs, cycle, *, height_transfer=None):
     gaps = dry_check(inputs)
-    times = iter(parse_local_dt(row.forecast_time) for row in rows)
+    entries = iter(zip(rows, records, strict=True))
     history = deque(maxlen=2)
     previous = None
 
     def visibility(x,q,m):
         nonlocal previous
-        t = next(times)
+        row,record = next(entries)
+        t = parse_local_dt(row.forecast_time)
         if previous is None or t-previous != timedelta(hours=1):
             history.clear()
         previous = t
@@ -105,7 +106,10 @@ def apply(rows, records, site, inputs, cycle):
         d = x["d"]
         history.append((d["member_m"]["ecmwf_ifs"],x["lowcov"],q["amount"]))
         d["v44_visibility"] = dict(before_m=v,method=reason,icon_gap_c=gap)
-        return result,min(low,v,result),b
+        low = min(low,v,result)
+        if height_transfer:
+            result,low = height_transfer(x,q,result,low,row,record)
+        return result,low,b
 
     rows = base(rows,records,site,inputs,cycle,visibility_method=visibility)
     for r in rows:

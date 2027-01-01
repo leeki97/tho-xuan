@@ -1,6 +1,10 @@
-# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.4
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.5
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.5 — Tầm nhìn 2,5 m và cao độ địa phương
+
+Ước tính thử nghiệm trên 45 điểm từ DATA. [Phương pháp, kiểm chứng và bảng cao độ](PHYSICS_V45_VALIDATION.md).
 
 ## V4.4 — Kiểm tra chéo tầm nhìn thấp
 

@@ -33,6 +33,7 @@ def charts(rows,wind_unit,cloud_unit):
         fig("Tầm nhìn · gốc và hiệu chỉnh","m",[
             ("DATA gốc",lambda r:r.visibility_raw,"#8e9aaa","dot"),
             ("Hiệu chỉnh",lambda r:r.visibility_m,"#26a5c9","solid"),
+            *(([("Ước tính 2,5 m",lambda r:d(r,"v45_height").get("estimate_m") if d(r,"v45_height") else None,"#815bb5","dashdot")]) if any(d(r,"v45_height") for r in rows) else []),
             ("Kịch bản thấp",lambda r:low_scenario(r),"#e7a640","dash")],
             [(1000,"1 000 m"),(3000,"3 000 m")]),
         fig("Chân mây",cloud_unit,[
