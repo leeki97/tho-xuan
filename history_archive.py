@@ -238,6 +238,19 @@ def view_entries(archive,code,now):
     cut=anchor(now);lo=cut-timedelta(hours=VIEW_HOURS)
     return {utc(k):e for k,e in archive.get("sites",{}).get(code,{}).items() if lo<=utc(k)<cut}
 
+def raw_axis_coverage(run,now):
+    """Count exact past-hour timestamps in the latest raw DATA, not filled outputs."""
+    cut=anchor(now);lo=cut-timedelta(hours=VIEW_HOURS)
+    exact=set()
+    try:times=run.inputs["best_match"]["hourly"]["time"]
+    except (AttributeError,KeyError,TypeError):return 0
+    for value in times:
+        try:
+            t=utc(parse_local_dt(value))
+            if t==anchor(t) and lo<=t<cut:exact.add(t)
+        except (ValueError,TypeError,AttributeError):continue
+    return len(exact)
+
 def view_table(archive,code,now,wind_unit,cloud_unit,*,current_rows=(),current_run=None):
     """24 fixed local time slots; current exact-hour estimates first, archived forecast second."""
     entries=view_entries(archive,code,now)

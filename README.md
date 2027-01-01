@@ -93,3 +93,5 @@ dự báo đầy đủ chỉ khi thời điểm tính và thu DATA không muộn
 lực. Không phụ thuộc người dùng đã mở sân bay hoặc web còn chạy.
 
 Web thử đọc kho dùng chung qua CDN và GitHub Contents API, tự đọc lại khi thất bại. Bản dự phòng đóng gói từ kho công khai lần đầu chỉ dùng đúng giờ hiệu lực sẵn có, không kéo dài hay lặp giá trị khi hết phạm vi.
+
+Giờ cập nhật kho lịch sử và các bản DATA hiển thị UTC+7. Bảng 24 giờ phân biệt số mốc giờ có trong DATA mới nhất với số giờ đủ trường để tính lại bằng V3.8.1.
