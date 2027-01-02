@@ -31,7 +31,7 @@ CODES={s["code"] for s in AIRPORT_DATABASE.values()}
 FIELD_NAMES={f.name for f in fields(HourlyForecast)}
 # Only diagnostics used by hourly UI / CSV are retained. Internal calibration
 # working arrays are not published, nor are source API credentials or raw bodies.
-DIAG_FIELDS={"version","ceiling_state","ceiling_method","ceiling_bounds_ft","grid_elevation_msl_m","raw_cycle","visibility_low_scenario_m","cloud_physics_v34",
+DIAG_FIELDS={"version","prior_profile_hours","prior_profile_cycle","prior_profile_model","prior_structure_only","ceiling_state","ceiling_method","ceiling_bounds_ft","grid_elevation_msl_m","raw_cycle","visibility_low_scenario_m","cloud_physics_v34",
     "cloud_rain_regime","cloud_base_band_ft","cloud_top_band_ft","cloud_base_band_note",
     "cloud_top_band_note","marine_low_top_ft","marine_cloud_top_note","low_deck_top_band_ft",
     "cloud_v38_layers","cloud_v37_layers","wind_raw_kmh"}

@@ -1,6 +1,12 @@
-# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.10
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.11
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.11 — Hồ sơ mây giữa các kỳ DATA
+
+Dấu ↺ đánh dấu chân hoặc đỉnh còn thiếu được ước tính từ hồ sơ gốc kỳ trước, cùng điểm và đúng giờ hiệu lực. Kỳ hiện tại được ưu tiên theo giờ. Không kế thừa tiếp từ bản đã hiệu chỉnh. Không đổi tầm nhìn, trần mây hoặc dùng biên bổ sung để phân mức.
+
+Khoảng cách kỳ 6 giờ cho phép hiệu chỉnh áp suất, độ cao địa thế vị, nhiệt độ, độ ẩm và độ phủ. Với 12 giờ, điều kiện ổn định chặt hơn và không tính lớp cao. Với 18 giờ, chỉ giữ thông tin tầng mây trong CSV. Loại từ 24 giờ. Giới hạn thử nghiệm trong 7 ngày sau khi gắn hồ sơ, không bổ sung chân dưới 1.000 ft. Không thay thế quan trắc hay dự báo hàng không chính thức.
 
 ## V4.10 — Ước tính theo từng lớp mây
 

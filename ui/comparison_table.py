@@ -24,7 +24,7 @@ def color_legend(wind_unit,cloud_unit):
 | Mưa (mm/h) | 1–<5 | 5–<15 | ≥15 |
 | Nhiệt độ (°C) | 0 < T ≤ 5 hoặc 35–<38 | −5 < T ≤ 0 hoặc 38–<40 | ≤−5 hoặc ≥40 |
 
-Hiện tượng được tô màu theo tín hiệu sương mù, mưa, dông hoặc giáng thủy đóng băng; mức mưa phùn nhẹ không mặc nhiên là tầm nhìn thấp. Đỉnh mây không được phân mức chỉ bởi độ cao; chỉ tô theo tín hiệu đối lưu/dông đi kèm. Màu xám là thiếu dữ liệu hoặc không phân mức. Trần nội suy hoặc suy từ hồ sơ ẩm thưa hiển thị màu xám và không tham gia phân mức. Dấu ≈ chỉ độ cao nội suy. Dấu ~ chỉ ước tính theo lớp, không dùng để phân mức. Chân thấp nhất và đỉnh cao nhất là ước lượng; có thể thuộc hai lớp mây khác nhau.
+Hiện tượng được tô màu theo tín hiệu sương mù, mưa, dông hoặc giáng thủy đóng băng; mức mưa phùn nhẹ không mặc nhiên là tầm nhìn thấp. Đỉnh mây không được phân mức chỉ bởi độ cao; chỉ tô theo tín hiệu đối lưu/dông đi kèm. Màu xám là thiếu dữ liệu hoặc không phân mức. Trần nội suy hoặc suy từ hồ sơ ẩm thưa hiển thị màu xám và không tham gia phân mức. Dấu ↺ chỉ hồ sơ kỳ trước đã hiệu chỉnh, không phân mức. Dấu ≈ chỉ độ cao nội suy. Dấu ~ chỉ ước tính theo lớp, không dùng để phân mức. Chân thấp nhất và đỉnh cao nhất là ước lượng; có thể thuộc hai lớp mây khác nhau.
 
 **Ngưỡng sàng lọc nội bộ**, chưa được hiệu chuẩn xác suất và không phải các giới hạn cất/hạ cánh, tiêu chuẩn khai thác hay xác nhận an toàn.
 """)

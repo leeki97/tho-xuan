@@ -23,7 +23,7 @@ def cloud_height_label(value_ft,d,kind,unit="m"):
     def valid(v):return isinstance(v,(int,float)) and isfinite(v) and v>=0
     if valid(value_ft):
         method=(d or {}).get("ceiling_method" if kind=="ceiling" else f"cloud_{kind}_band_note")
-        prefix="~" if str(method).startswith("ước tính lớp") else "≈" if str(method).startswith("nội suy") else ""
+        prefix="↺" if str(method).startswith("ước tính lớp từ kỳ trước") else "~" if str(method).startswith("ước tính lớp") else "≈" if str(method).startswith("nội suy") else ""
         return f"{prefix}{round(value_ft*f)} {unit}"
     band=band_note(d,kind,unit)
     if band:return band
@@ -36,7 +36,7 @@ def compact_cloud_cell(value):
     if value is None:return "—"
     if isinstance(value,(int,float)):return str(round(value))
     text=str(value)
-    if text.startswith(("≈","~")):
+    if text.startswith(("≈","~","↺")):
         height=compact_cloud_cell(text[1:])
         return text[0]+height if height!="—" else height
     # Older snapshots can contain long textual notes; prefer the bound, not
@@ -129,7 +129,7 @@ def cloud_layer_detail(d, unit="m"):
         if str(l.get("genus")).endswith("?"):name+=" (ước lượng)"
         source=l.get("source","DATA")
         def label(k):
-            prefix="~" if str(l.get(k+"_method")).startswith("ước tính lớp") else ""
+            prefix="↺" if str(l.get(k+"_method")).startswith("ước tính lớp từ kỳ trước") else "~" if str(l.get(k+"_method")).startswith("ước tính lớp") else ""
             return prefix+height(l.get(k+"_ft"),l.get(k+"_band_ft"))
         depth=f", dày khoảng {height(l['depth_ft'],None)}" if l.get("depth_ft") else ""
         if l.get("depth_family"):source="ước tính lớp "+l["depth_family"]+" từ DATA"
