@@ -5,7 +5,7 @@ All level thresholds operate on canonical units (m, ft, m/s, mm/h, °C).
 from datetime import timedelta
 from math import isfinite
 from meteorology import parse_local_dt, _fog_or_mist_code
-from cloud_display import cloud_height_label, readable_cloud_hint, sky_class
+from cloud_display import ceiling_label, cloud_height_label, readable_cloud_hint, sky_class
 
 COLORS={
     -1:("#edf0f4","#526376","Chưa xác định / không phân mức"),
@@ -68,7 +68,7 @@ def exact_at(rows,target):
 def screen(r,wind_unit="m/s",cloud_unit="m"):
     """Return display values and matching per-field levels (no synthesized values)."""
     labels=["Hiện tượng","Tầm nhìn (m)","Dạng mây",f"Chân mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})",
-            f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)",RISK_COLUMN]
+            f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)",RISK_COLUMN,f"Trần mây ({cloud_unit})"]
     if r is None:return dict.fromkeys(labels),dict.fromkeys(labels,-1)
     w=r.wind_speed_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
     g=r.wind_gusts_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
@@ -99,6 +99,9 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]
     values.append(round(low) if finite(low) else None)
     levels.append(llevel)
+    values.append(round(r.estimated_ceiling_ft*cf) if finite(r.estimated_ceiling_ft) else ceiling_label(r,cloud_unit))
+    # Sparse experimental ceilings must not imply a favourable screening level.
+    levels.append(-1 if diag.get("ceiling_method","").startswith("ẩm ") else base_level(r.estimated_ceiling_ft))
     return dict(zip(labels,values)),dict(zip(labels,levels))
 
 def basic_cloud_vis_windows(rows):

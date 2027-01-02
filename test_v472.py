@@ -17,6 +17,7 @@ class Risk(unittest.TestCase):
         self.assertEqual(levels[RISK_COLUMN],3)
         self.assertEqual((values,levels),screen(r,"km/h","m"))
         self.assertNotIn("Xác suất &lt;",render_rp5_horizontal_table(rows,"m/s","m"))
+        a[1]=a[1][:2]
         a[0]=a[0][:10]+[15,3]
         a[3]=a[3][:10]+[-1,-1]
         self.assertIsNone(decode_row(a,"m/s","ft")[0][RISK_COLUMN])

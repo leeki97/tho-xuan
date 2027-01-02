@@ -60,7 +60,7 @@ class HourlyComparison(unittest.TestCase):
         self.assertEqual(values["Đỉnh mây (m)"],2618)
         self.assertEqual(values["Dạng mây"],readable_cloud_hint(r.cloud_type_hint,492))
         self.assertEqual(list(values),list(levels))
-        self.assertFalse(any("Trần" in k for k in values))
+        self.assertEqual(values["Trần mây (m)"],183)
         self.assertEqual(r.cloud_type_hint,"Cu fra/St?")
         self.assertEqual(r.estimated_ceiling_ft,600)
     def test_compact_cloud_values(self):

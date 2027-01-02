@@ -122,3 +122,11 @@ def cloud_layer_detail(d, unit="m"):
         source=l.get("source","DATA")
         parts.append(f"{name}: chân {height(l.get('base_ft'),l.get('base_band_ft'))}, đỉnh {height(l.get('top_ft'),l.get('top_band_ft'))} ({source})")
     return "; ".join(dict.fromkeys(parts))
+
+
+def ceiling_label(r,unit="m"):
+    d=r.physics_diagnostics or {}
+    if r.estimated_ceiling_ft is not None:
+        return cloud_height_label(r.estimated_ceiling_ft,d,"ceiling",unit)
+    return {"none":"Không thấy trần","clear":"Quang mây","obscured":"Che khuất",
+            "unknown":"Chưa rõ"}.get(d.get("ceiling_state"),"—")

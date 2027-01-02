@@ -2,6 +2,7 @@
 """Bảng số liệu từng giờ, kéo chuột ngang và biểu đồ khí tượng hàng không."""
 
 from __future__ import annotations
+from cloud_display import ceiling_label
 from cloud_display import cloud_height_label, cloud_height_detail, readable_cloud_hint, cloud_layer_detail, sky_class
 
 import html
@@ -313,7 +314,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
     rain_mode = group_filter == "Mưa & Dông"
     cloud_mode = group_filter == "Mây, Tầm nhìn & Gió"
     titles = ("Giờ", "Mưa|0–100", "Dông|0–100", "Mưa|mm", "Ẩm 850|%") if rain_mode else (
-        "Giờ", "Tầm nhìn|m", f"Đáy / đỉnh|{cloud_unit}", f"Gió|{wind_unit}",
+        "Giờ", "Tầm nhìn|m", f"Chân / trần / đỉnh|{cloud_unit}", f"Gió|{wind_unit}",
         f"Giật|{wind_unit}" if cloud_mode else "Mưa|mm")
     headings = "".join(f'<span>{t.partition("|")[0]}<small>{t.partition("|")[2]}</small></span>' for t in titles)
     parts = ['<div class="sb-list">']
@@ -344,6 +345,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
             base_str = f'<b style="background:{get_ceiling_bg(base_ft)}">{base_str}</b>'
             top_ft = _cloud_ft_or_none(fc.estimated_cloud_top_ft)
             top_str = html.escape(cloud_height_label(top_ft,diag,"top",cloud_unit))
+            base_str += f'<small style="display:block">{html.escape(ceiling_label(fc,cloud_unit))}</small>'
             base_str += f'<small style="display:block;color:#496380">{top_str}</small>' 
             nums = [f'<b style="background:{get_vis_bg(km)}">{vis}</b>',
                     base_str,
@@ -420,6 +422,7 @@ def render_rp5_horizontal_table(
         "temp": ("Nhiệt độ 2 m", "°C"),
         "dew": ("Điểm sương", "°C"),
         "cloud_base": ("Chân mây", unit_label_pair),
+        "ceiling": ("Trần mây", unit_label_pair),
         "cloud_top": ("Đỉnh mây", unit_label_pair),
         "wind": ("Gió duy trì", wind_unit),
         "gust": ("Gió giật", wind_unit),
@@ -464,6 +467,8 @@ def render_rp5_horizontal_table(
 
         diag=fc.physics_diagnostics or {}
         base_main=html.escape(cloud_height_label(base_ft,diag,"base",cloud_unit))
+        if base_main=="—" and diag.get("ceiling_state"):
+            base_main={"clear":"Quang mây","obscured":"Che khuất"}.get(diag["ceiling_state"],"Chưa rõ")
         top_main=html.escape(cloud_height_label(top_ft,diag,"top",cloud_unit))
         base_detail=html.escape(cloud_height_detail(diag,"base",cloud_unit),quote=True)
         top_detail=html.escape(cloud_height_detail(diag,"top",cloud_unit),quote=True)
@@ -508,6 +513,8 @@ def render_rp5_horizontal_table(
             f'<td class="{cell_cls}" style="background:{get_temp_bg(fc.temperature_2m)};font-weight:600;">{format_temp_signed(fc.temperature_2m).replace("°C", "")}</td>'
         )
         rows_by_key["dew"].append(f'<td class="{cell_cls}">{fc.dew_point_2m:.1f}</td>')
+        rows_by_key["ceiling"].append(
+            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(fc.estimated_ceiling_ft)}" title="{html.escape(fc.ceiling_note or "",quote=True)}">{html.escape(ceiling_label(fc,cloud_unit))}</td>')
         rows_by_key["cloud_base"].append(
             f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}" title="{base_detail}">{base_main}</td>'
         )
@@ -569,7 +576,7 @@ def render_rp5_horizontal_table(
         rows_by_key["vis_low"].append(f'<td class="{cell_cls}" title="{watch_title}" style="background:{get_vis_bg(low_km)}">{low_text}{marker}</td>')
 
     rain_rows = ("pop", "thunder", "rain")
-    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")
+    aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "ceiling", "cloud_top", "wind", "gust")
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":

@@ -30,19 +30,22 @@ def encode_row(row):
     metric,_=screen(row,"m/s","m")
     fast,_=screen(row,"km/h","ft")
     v=list(base.values())
-    return [v,list(metric.values())[3:5],list(fast.values())[5:7],list(levels.values())]
+    return [v,list(metric.values())[3:5]+[list(metric.values())[-1]],list(fast.values())[5:7],list(levels.values())]
 
 def decode_row(packed,wind,cloud):
     if packed is None:return screen(None,wind,cloud)
     base,metric,fast,levels=packed
     vals=list(base)
-    if cloud=="m":vals[3:5]=metric
-    if wind=="km/h":vals[5:7]=fast
     labels=list(screen(None,wind,cloud)[0])
-    # Width 12 held two retired percentages. Neither can be read as metres.
-    if len(vals)!=11:
-        vals=vals[:10]+[None]
-        levels=list(levels[:10])+[-1]
+    # Three metric cells distinguish V4.8 from the old two probabilities.
+    if len(metric)==2:
+        n=11 if len(vals)==11 else 10
+        vals=vals[:n]+[None]*(12-n)
+        levels=list(levels[:n])+[-1]*(12-n)
+    if cloud=="m":
+        vals[3:5]=metric[:2]
+        if len(metric)==3:vals[-1]=metric[-1]
+    if wind=="km/h":vals[5:7]=fast
     return dict(zip(labels,vals)),dict(zip(labels,levels))
 
 def parse_snapshot(data, *, historical=False):
@@ -62,7 +65,7 @@ def parse_snapshot(data, *, historical=False):
             if item.get(name) and datetime.fromisoformat(item[name]).tzinfo is None:raise ValueError("invalid time")
         if len(item["hours"])>1000:raise ValueError("too many hours")
         for p in item["hours"].values():
-            if not isinstance(p,list) or len(p)!=4 or any(not isinstance(x,list) for x in p) or [len(x) for x in p] not in ([10,2,2,10],[11,2,2,11],[12,2,2,12]) or any(v not in (-1,0,1,2,3) for v in p[3]):raise ValueError("invalid row")
+            if not isinstance(p,list) or len(p)!=4 or any(not isinstance(x,list) for x in p) or [len(x) for x in p] not in ([10,2,2,10],[11,2,2,11],[12,2,2,12],[12,3,2,12]) or any(v not in (-1,0,1,2,3) for v in p[3]):raise ValueError("invalid row")
     return obj
 
 def read_remote():

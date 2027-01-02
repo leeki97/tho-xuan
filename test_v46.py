@@ -38,4 +38,5 @@ class VisibilityProbability(unittest.TestCase):
         packed=encode_row(r)
         self.assertEqual(decode_row(packed,"m/s","m"),screen(r))
         old=[v[:10] for v in packed]
+        old[1]=old[1][:2]
         self.assertEqual(list(decode_row(old,"m/s","m")[0].values())[-1],None)

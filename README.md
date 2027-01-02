@@ -1,6 +1,10 @@
-# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.7.2
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.8
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.8 — Chân mây và trần mây
+
+Độ cao tính từ địa hình lưới DATA. Chân mây là đáy lớp thấp nhất có đủ căn cứ. Trần mây xét riêng lớp đầu tiên phủ từ 5/8. Hồ sơ chi tiết chỉ nội suy giữa các mực kề nhau trên mặt đất. Khi thiếu, dùng mực ngưng kết có kiểm tra độ ẩm trên cao cho chân mây. Trần suy từ mực chuyển tiếp 90% độ ẩm giữa 2 m và 850 hPa chỉ là ước tính thử nghiệm khi có đủ mây thấp. Các ngưỡng độ ẩm là giả định mô hình. Trần thử nghiệm từ hồ sơ thưa không tham gia phân mức so sánh và có thể bỏ sót trần thấp. Không xem độ cao chưa rõ là 0 m hoặc quang mây. Không dùng thay METAR/TAF.
 
 ## V4.7.2 — Tầm nhìn ở 10 m
 

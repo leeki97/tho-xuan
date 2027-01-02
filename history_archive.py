@@ -31,7 +31,7 @@ CODES={s["code"] for s in AIRPORT_DATABASE.values()}
 FIELD_NAMES={f.name for f in fields(HourlyForecast)}
 # Only diagnostics used by hourly UI / CSV are retained. Internal calibration
 # working arrays are not published, nor are source API credentials or raw bodies.
-DIAG_FIELDS={"version","grid_elevation_msl_m","raw_cycle","visibility_low_scenario_m","cloud_physics_v34",
+DIAG_FIELDS={"version","ceiling_state","ceiling_method","grid_elevation_msl_m","raw_cycle","visibility_low_scenario_m","cloud_physics_v34",
     "cloud_rain_regime","cloud_base_band_ft","cloud_top_band_ft","cloud_base_band_note",
     "cloud_top_band_note","marine_low_top_ft","marine_cloud_top_note","low_deck_top_band_ft",
     "cloud_v38_layers","cloud_v37_layers","wind_raw_kmh"}
@@ -94,7 +94,7 @@ def parse_archive(encoded):
                 if utc(parse_local_dt(entry["row"]["forecast_time"]))!=target:raise ValueError("hour mismatch")
             else:
                 packed=entry["packed"]
-                if not isinstance(packed,list) or len(packed)!=4 or [len(x) for x in packed] not in ([10,2,2,10],[11,2,2,11],[12,2,2,12]) or not isinstance(entry["version"],str):
+                if not isinstance(packed,list) or len(packed)!=4 or [len(x) for x in packed] not in ([10,2,2,10],[11,2,2,11],[12,2,2,12],[12,3,2,12]) or not isinstance(entry["version"],str):
                     raise ValueError("bad compact row")
                 if any(v not in (-1,0,1,2,3) for v in packed[3]):raise ValueError("bad risk level")
     return obj
@@ -280,7 +280,7 @@ def view_table(archive,code,now,wind_unit,cloud_unit,*,current_rows=(),current_r
         else:
             packed=None;version="";source="Chưa có bản lưu";cap=None
         values,_=decode_row(packed,wind_unit,cloud_unit)
-        for k in (f"Chân mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})"):
+        for k in (f"Chân mây ({cloud_unit})",f"Trần mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})"):
             if values[k] is not None:values[k]=str(values[k])
         diag=(full.physics_diagnostics or {}) if full is not None else {}
         extra={"Tầm nhìn gốc (m)":full.visibility_raw if full is not None else None,

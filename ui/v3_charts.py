@@ -35,8 +35,9 @@ def charts(rows,wind_unit,cloud_unit):
             ("Hiệu chỉnh",lambda r:r.visibility_m,"#26a5c9","solid"),
             ("Nguy cơ giảm tầm nhìn",lambda r:low_scenario(r),"#e7a640","dash")],
             [(1000,"1 000 m"),(3000,"3 000 m")]),
-        fig("Chân mây",cloud_unit,[
+        fig("Chân mây và trần mây",cloud_unit,[
             ("Chân mây",lambda r:scale(r.estimated_cloud_base_ft,cc),"#26a5c9","solid"),
+            ("Trần mây",lambda r:scale(r.estimated_ceiling_ft,cc),"#bb6745","dash"),
             ("Dải đáy · dưới",lambda r:bound(r,"cloud_base_band_ft",0),"#8e9aaa","dot"),
             ("Dải đáy · trên",lambda r:bound(r,"cloud_base_band_ft",1),"#8e9aaa","dot")],
             [(500*cc,f"{500*cc:.0f} {cloud_unit}"),(1000*cc,f"{1000*cc:.0f} {cloud_unit}")]),
