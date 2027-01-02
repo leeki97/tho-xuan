@@ -1,6 +1,22 @@
-# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.11
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.12
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.12 — Chân và đỉnh mây kế thừa
+
+Chỉ sửa các biên ↺ đã qua điều kiện V4.11. Giữ khung độ cao của tầng hiện tại và quy đổi về địa hình lưới DATA. Khi hai mực kề cách nhau trên 400 đến 800 m và cùng kẹp ngưỡng độ phủ 20% và RH 90%, dùng biên ẩm như khi đọc hồ sơ đầy đủ. Với Cu? hoặc Sc/Cu? tầng thấp, chỉ dịch về mực ngưng kết tối đa 25% khoảng chênh khi ban ngày có xáo trộn và mực này nằm giữa hai mực kề. Nếu thiếu biên ẩm thì giữ kết quả V4.11 cho chân Cu.
+
+Với đỉnh và các chân còn lại ngoài Cu, dùng trung vị cùng tầng trong kỳ cũ (±3 giờ, ít nhất bốn giờ lân cận). Chỉ dịch nửa khoảng cách đến trung vị đã giới hạn trong hai mực kề. Đây là trọng số thử nghiệm. Giữ riêng trần mây và tầm nhìn.
+
+Kiểm tra che hồ sơ ngày 02/01/2027 trên 45 điểm, dùng kết quả khi có hồ sơ DATA đầy đủ làm tham chiếu. MAE tính bằng mét trên các biên kế thừa có đối chiếu, không phải sai số so với quan trắc. Đã dùng cùng đợt này trong quá trình chọn phương pháp.
+
+| Biên | Số cặp | V4.11 | V4.12 |
+|---|---:|---:|---:|
+| Chân | 267 | 304,0 | 280,6 |
+| Chân thấp Cu? và Sc/Cu? | 224 | 139,2 | 112,1 |
+| Đỉnh | 591 | 792,5 | 787,4 |
+
+Khi có cả giá trị kỳ trước, trên 257 chân mây sao chép đạt 278,8 m so với V4.12 đạt 280,1 m. Trên 555 đỉnh mây tương ứng là 819,8 và 789,9 m. Cần kiểm chứng thêm ở kỳ khác. Không dùng làm căn cứ khai thác bay.
 
 ## V4.11 — Hồ sơ mây giữa các kỳ DATA
 

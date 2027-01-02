@@ -9,9 +9,9 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION
-PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION)
-DISPLAY_VERSION="V4.11" if VERSION==V411_VERSION else "V4.10" if VERSION==V410_VERSION else "V4.9.1" if VERSION==V491_VERSION else "V4.9" if VERSION==V49_VERSION else "V4.8" if VERSION==V48_VERSION else "V4.7.2" if VERSION==V472_VERSION else "V4.7.1" if VERSION==V471_VERSION else "V4.7" if VERSION==V47_VERSION else "V4.6" if VERSION==V46_VERSION else "V4.5" if VERSION==V45_VERSION else "V4.4" if VERSION==V44_VERSION else "V4.3" if VERSION==V43_VERSION else "V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
+from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION,V412_VERSION
+PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION,V412_VERSION)
+DISPLAY_VERSION="V4.12" if VERSION==V412_VERSION else "V4.11" if VERSION==V411_VERSION else "V4.10" if VERSION==V410_VERSION else "V4.9.1" if VERSION==V491_VERSION else "V4.9" if VERSION==V49_VERSION else "V4.8" if VERSION==V48_VERSION else "V4.7.2" if VERSION==V472_VERSION else "V4.7.1" if VERSION==V471_VERSION else "V4.7" if VERSION==V47_VERSION else "V4.6" if VERSION==V46_VERSION else "V4.5" if VERSION==V45_VERSION else "V4.4" if VERSION==V44_VERSION else "V4.3" if VERSION==V43_VERSION else "V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -109,7 +109,7 @@ for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme"
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
 st.markdown(f'<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">{DISPLAY_VERSION}</span></div>',unsafe_allow_html=True)
-if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION):
+if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION,V412_VERSION):
     st.warning(f"{DISPLAY_VERSION} · Dự báo tham khảo, không thay thế METAR/TAF và bản tin khí tượng hàng không chính thức. Tầm nhìn: IFS riêng, hiệu chỉnh theo vi khí hậu và bụi CAMS khi đủ dữ liệu; mây: hồ sơ DATA khi có, khoảng/— khi chưa đủ dữ liệu.")
 elif PREVIEW:st.warning(f"{DISPLAY_VERSION} đang kiểm chứng — không thay thế dự báo khí tượng hàng không chính thức. Dấu ? là tín hiệu cần kiểm tra, không phải dự báo xác nhận.")
 a,b=st.columns([3,1])
@@ -278,7 +278,7 @@ def render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit):
     if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
     else:st.info("Đang chờ kết quả phù hợp bộ lọc." if pending else "Không có sân bay phù hợp bộ lọc.")
 
-if VERSION in (V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION) and nav in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
+if VERSION in (V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION,V412_VERSION) and nav in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
     st.warning("Trần mây thử nghiệm có thể bỏ sót trần thấp dưới 1.000 ft (305 m). Cả giá trị cao và trạng thái chưa rõ đều không loại trừ trần thấp. Đối chiếu METAR/TAF chính thức.")
     st.caption("Chân mây là đáy lớp thấp nhất. Trần mây là đáy lớp thấp nhất ước tính phủ từ 5/8 bầu trời. Độ cao tính từ mặt đất tại lưới DATA. Khi thiếu hồ sơ theo lớp, trần là ước tính thử nghiệm theo độ ẩm và độ phủ mây thấp. Che khuất hoặc — nghĩa là chưa đủ căn cứ.")
     st.caption("↺ là ước tính từ hồ sơ kỳ trước đã hiệu chỉnh. ~ là ước tính thử nghiệm theo lớp mây, độ ẩm và địa hình lưới. ≈ là độ cao nội suy. Chân và đỉnh mây dùng hai mực DATA liền kề hoặc hai giờ dự báo bao quanh khoảng trống 1–2 giờ khi lớp mây ổn định. Trần chỉ nội suy một giờ. Khoảng trần là dải nhạy cảm với độ ẩm, không phải giới hạn chắc chắn. Chưa rõ nghĩa là không đủ căn cứ để điền số.")
@@ -359,7 +359,7 @@ if not rows:
     st.stop()
 run=item.run; converted=[convert_forecast_wind(r,unit) for r in rows]
 st.markdown(f"**{label(code)}**")
-if VERSION in (V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION):
+if VERSION in (V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION,V411_VERSION,V412_VERSION):
     ground=(rows[0].physics_diagnostics or {}).get("grid_elevation_msl_m")
     if ground is not None:
         st.caption(f"Cao độ lưới DATA ≈ {ground:g} m so với mực biển".replace(".",","))
