@@ -172,8 +172,8 @@ def _render_default_presentation_tabs() -> None:
 
     with tab2:
         st.markdown(
-            "**1. Chân mây và trần mây V4.9**\n\n"
-            "Dùng mực ẩm trên địa hình lưới và độ che phủ từng lớp. Khi thiếu hồ sơ dày, chỉ ước tính chân lớp thấp theo mực ngưng kết nếu có độ ẩm trên cao hỗ trợ. Trần mây dựa trên ngưỡng che phủ mô hình 5/8. Khi lớp sát đất đã rất ẩm, xét thêm mưa, độ ẩm 850 và 700 hPa cùng nhiệt độ và điểm sương ICON. Ký hiệu ≈ chỉ nội suy một giờ. Không dùng thay quan trắc BKN/OVC.\n\n"
+            "**1. Chân mây và trần mây V4.9.1**\n\n"
+            "Dùng mực ẩm trên địa hình lưới và độ che phủ từng lớp. Khi thiếu hồ sơ dày, chỉ ước tính chân lớp thấp theo mực ngưng kết nếu có độ ẩm trên cao hỗ trợ. Trần mây dựa trên ngưỡng che phủ mô hình 5/8. Khi lớp sát đất đã rất ẩm, xét thêm mưa, độ ẩm 850 và 700 hPa cùng nhiệt độ và điểm sương ICON. Ký hiệu ≈ chỉ nội suy. Với chân và đỉnh, ưu tiên hai mực kề nhau bao quanh ngưỡng độ phủ 20% trong hồ sơ DATA. Khi thiếu, xét khoảng trống 1–2 giờ trong cùng tầng mây ổn định. Trần chỉ nội suy một giờ. Không dùng thay quan trắc BKN/OVC.\n\n"
             "**2. Phương pháp tính độ cao Đỉnh mây:**\n\n"
             "- Tách đỉnh lớp thấp và đỉnh cao nhất. Dùng hồ sơ mây–độ cao từ DATA khi đủ mẫu liền nhau; lớp thấp có thể dùng kịch bản giới hạn bởi tầng khô 850/700 hPa. Một điểm có thể có nhiều lớp mây: độ cao đáy thấp nhất không phải đáy của mọi dạng mây. Không bỏ tên mây thấp chỉ vì hồ sơ lớp thấp chưa có biên đáy rõ. Không suy ra độ cao mây trung/cao từ tỷ lệ phủ. V3.8 dùng khoảng dựa trên bề dày điển hình của St, Sc, Cu fra/hum/med và LCL theo nhiệt ẩm; hồ sơ độ cao đáng tin được giữ trước tiên. Không cắt đỉnh Cu con, Cb, Ns theo ngưỡng cứng. Nếu chỉ biết giới hạn dưới, ghi ≥; dấu — nghĩa là chưa xác định. Khoảng kịch bản không phải khoảng tin cậy thống kê.\n\n"
             "**3. Hiệu chỉnh tầm nhìn:**\n\n"

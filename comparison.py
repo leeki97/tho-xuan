@@ -77,6 +77,8 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
     p,p_level=phenomenon(r)
     diag=r.physics_diagnostics or {}
     top_value=round(top*cf) if finite(top) else cloud_height_label(None,diag,"top",cloud_unit)
+    if str(diag.get("cloud_top_band_note")).startswith("nội suy"):
+        top_value=cloud_height_label(top,diag,"top",cloud_unit)
     if top_value=="—":top_value=None
     base_value=round(base*cf) if finite(base) else cloud_height_label(None,diag,"base",cloud_unit)
     if base_value=="—":base_value=None

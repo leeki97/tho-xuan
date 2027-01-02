@@ -22,7 +22,7 @@ def cloud_height_label(value_ft,d,kind,unit="m"):
     f=.3048 if unit=="m" else 1.
     def valid(v):return isinstance(v,(int,float)) and isfinite(v) and v>=0
     if valid(value_ft):
-        method=d.get("cloud_base_band_note" if kind=="base" else "ceiling_method" if kind=="ceiling" else "")
+        method=(d or {}).get("ceiling_method" if kind=="ceiling" else f"cloud_{kind}_band_note")
         prefix="≈" if str(method).startswith("nội suy") else ""
         return f"{prefix}{round(value_ft*f)} {unit}"
     band=band_note(d,kind,unit)
@@ -49,6 +49,8 @@ def cloud_height_detail(d,kind,unit="m"):
     """Retain full uncertainty and lower-layer geometry in a tooltip."""
     from math import isfinite
     notes=[d.get(f"cloud_{kind}_band_note")]
+    if str(notes[0]).startswith("nội suy"):
+        notes.append(band_note(d,kind,unit))
     if kind=="base" and d.get("v41_low_cloud_alt"):
         alt=d["v41_low_cloud_alt"]
         b=format_band(alt.get("base_band_ft"),unit)

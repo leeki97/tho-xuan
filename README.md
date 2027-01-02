@@ -1,6 +1,10 @@
-# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.9
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.9.1
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.9.1 — Nội suy chân và đỉnh mây
+
+Tìm riêng biên dưới và trên theo độ phủ 20% giữa hai mực DATA liền kề, cách nhau tối đa 2.500 m. Dùng độ cao trên địa hình lưới của hồ sơ. Khi thiếu, chỉ nối 1–2 giờ giữa các mốc của cùng bản dự báo có tầng mây và điều kiện tương đồng. Không ngoại suy. Ký hiệu ≈ đánh dấu ước lượng nội suy. Ngưỡng và giới hạn là giả định thử nghiệm. Trần mây giữ phương pháp V4.9.
 
 ## V4.9 — Trần trong mưa và nội suy theo giờ
 
