@@ -299,6 +299,10 @@ def get_gust_bg(gust: float, wind_unit_text: str) -> str:
     return "#ffffff; color:#334155;"
 
 
+def base_background(base_ft,diag):
+    experimental=str(diag.get("cloud_base_band_note")).startswith("ước tính lớp")
+    return get_ceiling_bg(None if experimental else base_ft)
+
 def get_ceiling_bg(base_ft: float | None) -> str:
     if base_ft is None:
         return "#f8fafc; color:#64748b;"
@@ -342,7 +346,7 @@ def _portrait_hours(forecasts, groups, labels, cells, cutoff, wind_unit, cloud_u
             base_ft = fc.estimated_cloud_base_ft
             diag=fc.physics_diagnostics or {}
             base_str = html.escape(cloud_height_label(base_ft,diag,"base",cloud_unit))
-            base_str = f'<b style="background:{get_ceiling_bg(base_ft)}">{base_str}</b>'
+            base_str = f'<b style="background:{base_background(base_ft,diag)}">{base_str}</b>'
             top_ft = _cloud_ft_or_none(fc.estimated_cloud_top_ft)
             top_str = html.escape(cloud_height_label(top_ft,diag,"top",cloud_unit))
             base_str += f'<small style="display:block">{html.escape(ceiling_label(fc,cloud_unit))}</small>'
@@ -516,7 +520,7 @@ def render_rp5_horizontal_table(
         rows_by_key["ceiling"].append(
             f'<td class="{cell_cls}" style="background:{get_ceiling_bg(fc.estimated_ceiling_ft)}" title="{html.escape(fc.ceiling_note or "",quote=True)}">{html.escape(ceiling_label(fc,cloud_unit))}</td>')
         rows_by_key["cloud_base"].append(
-            f'<td class="{cell_cls}" style="background:{get_ceiling_bg(base_ft)}" title="{base_detail}">{base_main}</td>'
+            f'<td class="{cell_cls}" style="background:{base_background(base_ft,diag)}" title="{base_detail}">{base_main}</td>'
         )
         rows_by_key["cloud_top"].append(
             f'<td class="{cell_cls}" style="background:#f8fafc;color:#0f172a;" title="{top_detail}">{top_main}</td>'

@@ -77,12 +77,12 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
     p,p_level=phenomenon(r)
     diag=r.physics_diagnostics or {}
     top_value=round(top*cf) if finite(top) else cloud_height_label(None,diag,"top",cloud_unit)
-    if str(diag.get("cloud_top_band_note")).startswith("nội suy"):
+    if str(diag.get("cloud_top_band_note")).startswith(("nội suy","ước tính lớp")):
         top_value=cloud_height_label(top,diag,"top",cloud_unit)
     if top_value=="—":top_value=None
     base_value=round(base*cf) if finite(base) else cloud_height_label(None,diag,"base",cloud_unit)
     if base_value=="—":base_value=None
-    if str(diag.get("cloud_base_band_note")).startswith("nội suy"):
+    if str(diag.get("cloud_base_band_note")).startswith(("nội suy","ước tính lớp")):
         base_value=cloud_height_label(base,diag,"base",cloud_unit)
     low=(r.physics_diagnostics or {}).get("visibility_low_scenario_m")
     llevel=visibility_level(low)
@@ -101,9 +101,11 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
             round(w*wf,1),round(g*wf,1),round(r.thunder_probability,1),round(rain,1),round(r.temperature_2m,1)]
     levels=[p_level,visibility_level(r.visibility_m),-1,base_level(base),cloud_top_level(r),wind_level(w),
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]
+    for idx,key in ((3,"base"),(4,"top")):
+        if str(diag.get("cloud_"+key+"_band_note")).startswith("ước tính lớp"):levels[idx]=-1
     values.append(round(low) if finite(low) else None)
     levels.append(llevel)
-    values.append(round(r.estimated_ceiling_ft*cf) if finite(r.estimated_ceiling_ft) and not str(diag.get("ceiling_method")).startswith("nội suy") else ceiling_label(r,cloud_unit))
+    values.append(round(r.estimated_ceiling_ft*cf) if finite(r.estimated_ceiling_ft) and not str(diag.get("ceiling_method")).startswith(("nội suy","ước tính lớp")) else ceiling_label(r,cloud_unit))
     # Sparse experimental ceilings must not imply a favourable screening level.
     levels.append(-1 if str(diag.get("ceiling_method")).startswith(("ẩm ","nội suy")) else base_level(r.estimated_ceiling_ft))
     return dict(zip(labels,values)),dict(zip(labels,levels))
@@ -116,7 +118,7 @@ def basic_cloud_vis_windows(rows):
         v=visibility_level(r.visibility_m); b=base_level(r.estimated_cloud_base_ft)
         flags=[]
         if v>=2:flags.append("Tầm nhìn <1.000 m" if v==3 else "Tầm nhìn <3.000 m")
-        if b>=2:flags.append("Đáy mây <500 ft" if b==3 else "Đáy mây <1.000 ft")
+        if b>=2 and not str((r.physics_diagnostics or {}).get("cloud_base_band_note")).startswith("ước tính lớp"):flags.append("Đáy mây <500 ft" if b==3 else "Đáy mây <1.000 ft")
         low=(r.physics_diagnostics or {}).get("visibility_low_scenario_m")
         if visibility_level(low)>=2 and visibility_level(low)>v:
             flags.append("Nguy cơ giảm tầm nhìn <1.000 m" if low<1000 else "Nguy cơ giảm tầm nhìn <3.000 m")

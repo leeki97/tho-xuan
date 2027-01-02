@@ -7,7 +7,7 @@ from unittest.mock import patch
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
 from airports import AIRPORT_DATABASE
-from independent_forecast import calculate_independent,VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION
+from independent_forecast import calculate_independent,VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION
 from test_v32 import add_members
 from raw_source import unpack
 from batch_forecast import StationForecast
@@ -37,7 +37,7 @@ class DashboardSmoke(unittest.TestCase):
         now=datetime.now(TZ).replace(minute=0,second=0,microsecond=0)
         raw=base_raw()
         raw["best_match"]["hourly"]["time"]=[(now+timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(3)]
-        if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION):add_members(raw,4000,12000)
+        if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION):add_members(raw,4000,12000)
         run=replace(unpack(record(raw)),captured_at=now-timedelta(minutes=30),cycle=now-timedelta(hours=6))
         forecast,qc=calculate_independent(raw,SITE,cycle=run.cycle)
         batch={s["code"]:StationForecast(n,s,error="No fixture data") for n,s in AIRPORT_DATABASE.items()}
@@ -100,7 +100,7 @@ class DashboardSmoke(unittest.TestCase):
                     self.assertFalse(app.exception,str(app.exception))
     def test_metric_display(self):
         raw=base_raw()
-        if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION):add_members(raw,4000,12000)
+        if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION):add_members(raw,4000,12000)
         rows,_=calculate_independent(raw,SITE)
         self.assertTrue(rows)
         r=replace(convert_forecast_wind(rows[0],"ms"),visibility_m=875.0,
@@ -134,7 +134,7 @@ class DashboardSmoke(unittest.TestCase):
         h=raw["best_match"]["hourly"]
         h["time"]=[(now+timedelta(hours=i)).strftime("%Y-%m-%dT%H:%M") for i in range(3)]
         h["cloud_cover_high"]=[95]*3;h["cloud_cover_low"]=[25]*3
-        if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION):add_members(raw,4000,12000)
+        if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION,V48_VERSION,V49_VERSION,V491_VERSION,V410_VERSION):add_members(raw,4000,12000)
         run=replace(unpack(record(raw)),captured_at=now-timedelta(minutes=30),cycle=now-timedelta(hours=6))
         rows,qc=calculate_independent(raw,site,cycle=run.cycle)
         batch={s["code"]:StationForecast(n,s,error="No fixture data") for n,s in AIRPORT_DATABASE.items()}

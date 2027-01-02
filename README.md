@@ -1,6 +1,12 @@
-# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.9.1
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.10
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.10 — Ước tính theo từng lớp mây
+
+Giữ nguyên các biên đã tính được và trần mây V4.9.1. Dấu ~ đánh dấu biên thử nghiệm, không dùng để xếp mức so sánh. Độ cao tính trên địa hình lưới DATA. Khi có hồ sơ nhiệt ẩm, tìm lớp ẩm liên tục và các mực khô kề bên. Khi thiếu, chỉ xét lớp thấp có dữ liệu nhiệt ẩm, áp suất bề mặt và độ phủ phù hợp. Không suy đỉnh cao nhất từ lớp thấp khi còn mây phía trên.
+
+Nhóm mây dùng cho bề dày được ước tính độc lập với độ cao đang thiếu. Các ngưỡng ẩm, nhóm và độ dày là giả định mô hình. Lớp nghịch nhiệt và chiều cao lớp biên chỉ được dùng khi có dữ liệu. Không áp dụng phương pháp bổ sung cho dông hoặc sương mù có mã tương ứng. Thông tin thử nghiệm, không thay thế quan trắc hay bản tin hàng không.
 
 ## V4.9.1 — Nội suy chân và đỉnh mây
 

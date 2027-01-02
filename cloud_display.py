@@ -23,7 +23,7 @@ def cloud_height_label(value_ft,d,kind,unit="m"):
     def valid(v):return isinstance(v,(int,float)) and isfinite(v) and v>=0
     if valid(value_ft):
         method=(d or {}).get("ceiling_method" if kind=="ceiling" else f"cloud_{kind}_band_note")
-        prefix="≈" if str(method).startswith("nội suy") else ""
+        prefix="~" if str(method).startswith("ước tính lớp") else "≈" if str(method).startswith("nội suy") else ""
         return f"{prefix}{round(value_ft*f)} {unit}"
     band=band_note(d,kind,unit)
     if band:return band
@@ -36,7 +36,9 @@ def compact_cloud_cell(value):
     if value is None:return "—"
     if isinstance(value,(int,float)):return str(round(value))
     text=str(value)
-    if text.startswith("≈"):return "≈"+compact_cloud_cell(text[1:])
+    if text.startswith(("≈","~")):
+        height=compact_cloud_cell(text[1:])
+        return text[0]+height if height!="—" else height
     # Older snapshots can contain long textual notes; prefer the bound, not
     # a low-layer-only top or an invented upper endpoint.
     match=re.search(r"(≥\s*\d[\d ]*|\d[\d ]*–\s*\d[\d ]*)\s*(m|ft)\b",text)
@@ -49,7 +51,7 @@ def cloud_height_detail(d,kind,unit="m"):
     """Retain full uncertainty and lower-layer geometry in a tooltip."""
     from math import isfinite
     notes=[d.get(f"cloud_{kind}_band_note")]
-    if str(notes[0]).startswith("nội suy"):
+    if str(notes[0]).startswith(("nội suy","ước tính lớp")):
         notes.append(band_note(d,kind,unit))
     if kind=="base" and d.get("v41_low_cloud_alt"):
         alt=d["v41_low_cloud_alt"]
@@ -126,7 +128,12 @@ def cloud_layer_detail(d, unit="m"):
         name=readable_cloud_hint(l.get("genus") or "Mây chưa rõ dạng")
         if str(l.get("genus")).endswith("?"):name+=" (ước lượng)"
         source=l.get("source","DATA")
-        parts.append(f"{name}: chân {height(l.get('base_ft'),l.get('base_band_ft'))}, đỉnh {height(l.get('top_ft'),l.get('top_band_ft'))} ({source})")
+        def label(k):
+            prefix="~" if str(l.get(k+"_method")).startswith("ước tính lớp") else ""
+            return prefix+height(l.get(k+"_ft"),l.get(k+"_band_ft"))
+        depth=f", dày khoảng {height(l['depth_ft'],None)}" if l.get("depth_ft") else ""
+        if l.get("depth_family"):source="ước tính lớp "+l["depth_family"]+" từ DATA"
+        parts.append(f"{name}: chân {label('base')}, đỉnh {label('top')}{depth} ({source})")
     return "; ".join(dict.fromkeys(parts))
 
 

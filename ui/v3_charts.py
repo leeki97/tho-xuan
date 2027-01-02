@@ -21,7 +21,9 @@ def charts(rows,wind_unit,cloud_unit):
     def fig(title,unit,series,thresholds=()):
         f=go.Figure()
         for name,fn,color,dash in series:
-            f.add_trace(go.Scatter(x=times,y=values(fn),name=name,mode="lines",
+            key={"Chân mây":"base","Đỉnh cao nhất":"top"}.get(name)
+            notes=values(lambda r:d(r,"cloud_"+key+"_band_note") or "") if key else None
+            f.add_trace(go.Scatter(x=times,y=values(fn),name=name,mode="lines",text=notes,
                 line=dict(color=color,dash=dash,width=2),connectgaps=False))
         for threshold,label in thresholds:
             f.add_hline(y=threshold,line_dash="dot",line_color="#dc633d",annotation_text=label)
