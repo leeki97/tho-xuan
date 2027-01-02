@@ -1,7 +1,7 @@
 """Readable fixed-hour comparison for all airports."""
 from html import escape
 import streamlit as st
-from comparison import COLORS
+from comparison import COLORS, RISK_COLUMN
 from cloud_display import compact_cloud_cell
 
 def color_legend(wind_unit,cloud_unit):
@@ -16,7 +16,7 @@ def color_legend(wind_unit,cloud_unit):
         st.markdown(f"""
 | Yếu tố | Theo dõi (vàng) | Cảnh báo (cam) | Mức cao (đỏ) |
 |---|---|---|---|
-| Tầm nhìn (m) | 3.000–<5.000 | 1.000–<3.000 | <1.000 |
+| Tầm nhìn và nguy cơ giảm tầm nhìn (m) | 3.000–<5.000 | 1.000–<3.000 | <1.000 |
 | Chân mây ({cloud_unit}) | {cs[1]}–<{cs[0]} | {cs[2]}–<{cs[1]} | <{cs[2]} |
 | Gió ({wind_unit}) | {ws[0]}–<{ws[1]} | {ws[1]}–<{ws[2]} | ≥{ws[2]} |
 | Gió giật ({wind_unit}) | {gs[0]}–<{gs[1]} | {gs[1]}–<{gs[2]} | ≥{gs[2]} |
@@ -31,8 +31,9 @@ Hiện tượng được tô màu theo tín hiệu sương mù, mưa, dông ho�
 
 def render_table(records,columns):
     """Records: list of (airport, source-note, display-values, levels)."""
-    if len(columns)==12 and columns[-1].startswith("XS "):
-        columns=columns[:2]+columns[-2:]+columns[2:-2]
+    if RISK_COLUMN in columns:
+        columns=[c for c in columns if c!=RISK_COLUMN]
+        columns.insert(columns.index("Tầm nhìn (m)")+1,RISK_COLUMN)
     head='<tr><th scope="col">Sân bay</th><th scope="col">Mức theo dõi</th>'+''.join(f'<th scope="col">{escape(c)}</th>' for c in columns)+'<th scope="col">Bản DATA</th></tr>'
     body=[]
     for airport,note,values,levels in records:
@@ -40,8 +41,6 @@ def render_table(records,columns):
         def cell(v,level,column=None):
             bg,fg,desc=COLORS[level]
             shown="—" if v is None else (f"{v:,}".replace(","," ") if isinstance(v,int) else f"{v:.1f}" if isinstance(v,float) else str(v))
-            if column and column.startswith("XS ") and v is not None:
-                shown = "<0,1%" if 0<v<.1 else f"{v:.1f}%".replace(".",",")
             if column and column.startswith(("Chân mây (","Đỉnh mây (")):shown=compact_cloud_cell(v)
             return f'<td style="background:{bg};color:{fg}" title="{escape(desc)}">{escape(shown)}</td>'
         body.append(f'<tr><th scope="row">{escape(airport)}</th>'+cell(COLORS[rank][2],rank)+

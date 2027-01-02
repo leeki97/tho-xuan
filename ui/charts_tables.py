@@ -434,10 +434,6 @@ def render_rp5_horizontal_table(
         "rh850": ("Độ ẩm 850 hPa", "%"),
         "press": ("Áp suất", "hPa"),
     }
-    has_prob = any("vis_p3000_pct" in (r.physics_diagnostics or {}) for r in display_forecasts)
-    if has_prob:
-        row_labels["p3"]=("Xác suất &lt;3.000 m","%")
-        row_labels["p1"]=("Xác suất &lt;1.000 m","%")
     if all((r.physics_diagnostics or {}).get("v42_visibility_source")=="ecmwf_ifs" for r in display_forecasts):
         row_labels["vis_raw"] = ("IFS gốc 10 m", "m")
     rows_by_key: Dict[str, List[str]] = {}
@@ -567,11 +563,6 @@ def render_rp5_horizontal_table(
         low = (fc.physics_diagnostics or {}).get("visibility_low_scenario_m",fc.visibility_m)
         low_km = None if low is None else low/1000
         low_text = format_visibility_m(low)
-        if has_prob:
-            for key,threshold in (("p3",3000),("p1",1000)):
-                value = diag.get(f"vis_p{threshold}_pct")
-                pct = "—" if value is None else "&lt;0,1%" if 0<value<.1 else f"{value:.1f}%".replace(".",",")
-                rows_by_key[key].append(f'<td class="{cell_cls}">{pct}</td>')
         watch=diag.get("v41_watch",[])
         watch_title=html.escape(" · ".join(watch)+" · tín hiệu nghiên cứu" if watch else "",quote=True)
         marker=" ?" if watch else ""
@@ -579,8 +570,6 @@ def render_rp5_horizontal_table(
 
     rain_rows = ("pop", "thunder", "rain")
     aviation_rows = ("vis_cal", "vis_raw", "vis_low", "cloud_base", "cloud_top", "wind", "gust")
-    if has_prob:
-        aviation_rows = (*aviation_rows[:-4],"p3","p1",*aviation_rows[-4:])
     cloud_rows = ("cloud_total", "cloud_low", "cloud_mid", "cloud_high")
     surface_rows = ("temp", "dew", "rh", "rh850", "press")
     if group_filter == "Mưa & Dông":

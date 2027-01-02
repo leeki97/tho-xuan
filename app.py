@@ -9,9 +9,9 @@ import streamlit as st
 from airports import AIRPORT_DATABASE,TIMEZONE,TABLE_GROUP_OPTIONS
 from site_profiles import display_name
 from expanded_sites import GROUPS
-from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION
-PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION)
-DISPLAY_VERSION="V4.7.1" if VERSION==V471_VERSION else "V4.7" if VERSION==V47_VERSION else "V4.6" if VERSION==V46_VERSION else "V4.5" if VERSION==V45_VERSION else "V4.4" if VERSION==V44_VERSION else "V4.3" if VERSION==V43_VERSION else "V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
+from independent_forecast import VERSION,V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION
+PREVIEW=VERSION in (V40_VERSION,V41_VERSION,V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION)
+DISPLAY_VERSION="V4.7.2" if VERSION==V472_VERSION else "V4.7.1" if VERSION==V471_VERSION else "V4.7" if VERSION==V47_VERSION else "V4.6" if VERSION==V46_VERSION else "V4.5" if VERSION==V45_VERSION else "V4.4" if VERSION==V44_VERSION else "V4.3" if VERSION==V43_VERSION else "V4.2.1" if VERSION==V421_VERSION else "V4.2" if VERSION==V42_VERSION else "V4.1 thử nghiệm" if VERSION==V41_VERSION else "V4.0 thử nghiệm" if PREVIEW else "V3.8.1"
 from raw_source import RawRepository,SourceError
 try:
     from raw_source import core_capture
@@ -28,7 +28,7 @@ except ImportError:
         return run.captured_at
 from batch_forecast import compute_batch
 from risk_summary import select_hours, low_scenario
-from comparison import forecast_slots, exact_at, screen
+from comparison import forecast_slots, exact_at, screen, RISK_SORT, RISK_FILTERS, risk_matches, sort_airports
 from forecast_snapshot import read_remote, decode_row, exact_packed
 from cloud_display import readable_cloud_hint
 from ui.comparison_table import render_table, color_legend
@@ -109,7 +109,7 @@ for key_,param,options,fallback in [("v3_w","wind",wu,"m/s"),("v3_theme","theme"
     if key_ not in st.session_state:st.session_state[key_]=default(param,options,fallback)
 css(st.session_state.v3_theme)
 st.markdown(f'<div class="v3-head">DUBAOSANBAY <span style="font-size:.75rem;color:#2c9cc0">{DISPLAY_VERSION}</span></div>',unsafe_allow_html=True)
-if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION):
+if VERSION in (V42_VERSION,V421_VERSION,V43_VERSION,V44_VERSION,V45_VERSION,V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION):
     st.warning(f"{DISPLAY_VERSION} · Dự báo tham khảo, không thay thế METAR/TAF và bản tin khí tượng hàng không chính thức. Tầm nhìn: IFS riêng, hiệu chỉnh theo vi khí hậu và bụi CAMS khi đủ dữ liệu; mây: hồ sơ DATA khi có, khoảng/— khi chưa đủ dữ liệu.")
 elif PREVIEW:st.warning(f"{DISPLAY_VERSION} đang kiểm chứng — không thay thế dự báo khí tượng hàng không chính thức. Dấu ? là tín hiệu cần kiểm tra, không phải dự báo xác nhận.")
 a,b=st.columns([3,1])
@@ -220,6 +220,7 @@ def render_precomputed(snapshot,selected_codes,target,zone,fil,sort,wind,cloud_u
         x=sites[c]
         packed=exact_packed(x,target)
         values,levels=decode_row(packed,wind,cloud_unit)
+        if not risk_matches(values,fil):continue
         if fil=="Có tín hiệu theo dõi" and max(levels.values())<1:continue
         if fil=="Thiếu dữ liệu" and packed is not None:continue
         if packed is not None:available+=1
@@ -228,7 +229,7 @@ def render_precomputed(snapshot,selected_codes,target,zone,fil,sort,wind,cloud_u
         if packed is None and captured:note="Thiếu giờ · "+note
         if captured and (current-captured).total_seconds()>12*3600:note+=" · Bản cũ"
         table.append((comparison_label(c),note,values,levels))
-    if sort=="Mức theo dõi":table.sort(key=lambda t:max(t[3].values()),reverse=True)
+    sort_airports(table,sort)
     st.subheader(f"So sánh tại {tm(target)}")
     st.caption(f"{available}/{len(table)} điểm hiển thị có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
     if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
@@ -260,6 +261,7 @@ def render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit):
         x=batch.get(c)
         row=exact_at(x.rows,target) if x else None
         values,levels=screen(row,wind,cloud_unit)
+        if not risk_matches(values,fil):continue
         if fil=="Có tín hiệu theo dõi" and max(levels.values())<1:continue
         if fil=="Thiếu dữ liệu" and (row is not None or c in pending):continue
         if row is not None:available+=1
@@ -270,14 +272,14 @@ def render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit):
             note=("Thiếu giờ · "+note) if x and x.run else ("Lỗi đọc DATA" if c in failed else "Chưa có DATA gốc")
         elif x.run.local or age(x.run,current)>12:note+=" · Bản cũ"
         table.append((comparison_label(c),note,values,levels))
-    if sort=="Mức theo dõi":table.sort(key=lambda t:max(t[3].values()),reverse=True)
+    sort_airports(table,sort)
     st.subheader(f"So sánh tại {tm(target)}")
     st.caption(f"{available}/{len(table)} điểm hiển thị có dữ liệu đúng giờ đã chọn · không nội suy giờ thiếu. Kéo ngang để xem đủ cột.")
     if table:render_table(table,list(screen(None,wind,cloud_unit)[0]))
     else:st.info("Đang chờ kết quả phù hợp bộ lọc." if pending else "Không có sân bay phù hợp bộ lọc.")
 
-if VERSION in (V46_VERSION,V47_VERSION,V471_VERSION) and nav in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
-    st.caption("Nguy cơ giảm tầm nhìn (m) là mức thấp có thể xảy ra. Hai xác suất (%) ước tính tầm nhìn tại đúng giờ dự báo. Dưới 1.000 m đã nằm trong dưới 3.000 m, không cộng hai tỷ lệ. Mô hình thử nghiệm dùng chung, đặc biệt ít mẫu dưới 1.000 m. Xác suất thấp vẫn có thể đi kèm sương mù. Chưa kiểm chứng hạn dài. Dấu — là thiếu dữ liệu.")
+if VERSION in (V46_VERSION,V47_VERSION,V471_VERSION,V472_VERSION) and nav in ("Dự báo giờ","Biểu đồ","So sánh sân bay"):
+    st.caption("Nguy cơ giảm tầm nhìn (m) là mức tầm nhìn thấp có thể xảy ra tại giờ đã chọn. Số càng nhỏ, tầm nhìn có thể càng kém. Dấu — là thiếu dữ liệu.")
 if nav=="So sánh sân bay":
     if "network_choice_mode" not in st.session_state or "network_chosen" not in st.session_state:
         saved_mode,saved_codes=saved_comparison()
@@ -311,8 +313,8 @@ if nav=="So sánh sân bay":
     target=next(t for t in slots if t.date()==day and t.hour==hour)
     a,b=st.columns(2)
     zone=a.selectbox("Khu vực",["Tất cả"]+GROUPS,key="network_region")
-    fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi","Thiếu dữ liệu"])
-    sort=st.radio("Sắp xếp",["Thứ tự sân bay","Mức theo dõi"],horizontal=True,key="network_sort")
+    fil=b.selectbox("Lọc",["Tất cả","Có tín hiệu theo dõi",*RISK_FILTERS,"Thiếu dữ liệu"])
+    sort=st.radio("Sắp xếp",["Thứ tự sân bay","Mức theo dõi",RISK_SORT],horizontal=True,key="network_sort")
     render_network(selected_codes,target,zone,fil,sort,wind,cloud_unit)
     st.caption("Dạng mây là ước lượng: / là các dạng khó phân biệt, + là các nhóm cùng có tín hiệu. Chân thấp nhất, đỉnh cao nhất có thể khác lớp. Khoảng độ cao từ dữ liệu thẳng đứng hoặc điều kiện nhiệt ẩm, chưa hiệu chuẩn; ≥ chỉ có giới hạn dưới; — là chưa xác định.")
     color_legend(wind,cloud_unit)
@@ -354,7 +356,7 @@ if not rows:
     st.stop()
 run=item.run; converted=[convert_forecast_wind(r,unit) for r in rows]
 st.markdown(f"**{label(code)}**")
-if VERSION==V471_VERSION:
+if VERSION in (V471_VERSION,V472_VERSION):
     ground=(rows[0].physics_diagnostics or {}).get("grid_elevation_msl_m")
     if ground is not None:
         st.caption(f"Cao độ lưới DATA ≈ {ground:g} m so với mực biển".replace(".",","))
@@ -437,8 +439,6 @@ if nav=="Dự báo giờ":
             "grid_elevation_msl_m":(r.physics_diagnostics or {}).get("grid_elevation_msl_m"),
             "time_utc7":r.forecast_time,"visibility_raw_m":r.visibility_raw,"visibility_corrected_m":r.visibility_m,"visibility_low_scenario_m":low_scenario(r),
             "Nguy cơ giảm tầm nhìn (m)":low_scenario(r),
-            "visibility_lt_3000_pct":(r.physics_diagnostics or {}).get("vis_p3000_pct"),
-            "visibility_lt_1000_pct":(r.physics_diagnostics or {}).get("vis_p1000_pct"),
             "cloud_type":readable_cloud_hint(r.cloud_type_hint, r.estimated_cloud_base_ft),"cloud_morphology_layers":layers_metres(r.physics_diagnostics or {}),"rain_regime":(r.physics_diagnostics or {}).get("cloud_rain_regime"),"cloud_base_band_m":metres((r.physics_diagnostics or {}).get("cloud_base_band_ft")),"cloud_top_band_m":metres((r.physics_diagnostics or {}).get("cloud_top_band_ft")),"cloud_base_band_note":(r.physics_diagnostics or {}).get("cloud_base_band_note"),"cloud_top_band_note":(r.physics_diagnostics or {}).get("cloud_top_band_note"),"raw_model_pop":r.precipitation_probability_model,"rain_raw_mm":r.rain,"showers_raw_mm":r.showers,"cloud_base_m":metres(r.estimated_cloud_base_ft),"cloud_top_m":metres(r.estimated_cloud_top_ft),"marine_low_top_m":metres((r.physics_diagnostics or {}).get("marine_low_top_ft")),"marine_cloud_top_note":(r.physics_diagnostics or {}).get("marine_cloud_top_note"),
             f"wind_{wind}":r.wind_speed_10m,f"gust_{wind}":r.wind_gusts_10m,"wind_deg":r.wind_direction_10m,"temperature_c":r.temperature_2m,
             "dewpoint_c":r.dew_point_2m,"rain_mm":max(r.precipitation,r.rain,r.showers),"precipitation_raw_mm":r.precipitation,"rain_index":r.pop_calibrated,"thunder_index":r.thunder_probability})

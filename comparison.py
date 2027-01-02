@@ -68,7 +68,7 @@ def exact_at(rows,target):
 def screen(r,wind_unit="m/s",cloud_unit="m"):
     """Return display values and matching per-field levels (no synthesized values)."""
     labels=["Hiện tượng","Tầm nhìn (m)","Dạng mây",f"Chân mây ({cloud_unit})",f"Đỉnh mây ({cloud_unit})",
-            f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)","XS tầm nhìn <3.000 m (%)","XS tầm nhìn <1.000 m (%)"]
+            f"Gió ({wind_unit})",f"Giật ({wind_unit})","Dông (0–100)","Mưa (mm/h)","Nhiệt độ (°C)",RISK_COLUMN]
     if r is None:return dict.fromkeys(labels),dict.fromkeys(labels,-1)
     w=r.wind_speed_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
     g=r.wind_gusts_10m/(3.6 if r.wind_unit not in ("ms","m/s") else 1)
@@ -97,8 +97,8 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
             round(w*wf,1),round(g*wf,1),round(r.thunder_probability,1),round(rain,1),round(r.temperature_2m,1)]
     levels=[p_level,visibility_level(r.visibility_m),-1,base_level(base),cloud_top_level(r),wind_level(w),
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]
-    values.extend([diag.get("vis_p3000_pct"),diag.get("vis_p1000_pct")])
-    levels.extend([-1,-1])
+    values.append(round(low) if finite(low) else None)
+    levels.append(llevel)
     return dict(zip(labels,values)),dict(zip(labels,levels))
 
 def basic_cloud_vis_windows(rows):
@@ -121,3 +121,23 @@ def basic_cloud_vis_windows(rows):
     out.extend((flag,*ts) for flag,ts in active.items())
     return sorted(out,key=lambda x:(x[1],x[0]))
 
+
+RISK_COLUMN = "Nguy cơ giảm tầm nhìn (m)"
+RISK_SORT = "Nguy cơ giảm tầm nhìn (thấp nhất trước)"
+RISK_FILTERS = {"Nguy cơ dưới 3.000 m":3000, "Nguy cơ dưới 1.000 m":1000}
+
+
+def risk_matches(values, selection):
+    limit = RISK_FILTERS.get(selection)
+    low = values.get(RISK_COLUMN)
+    return limit is None or (finite(low) and low < limit)
+
+
+def sort_airports(table, selection):
+    if selection == "Mức theo dõi":
+        table.sort(key=lambda t:max(t[3].values()), reverse=True)
+    elif selection == RISK_SORT:
+        def metres(record):
+            low = record[2].get(RISK_COLUMN)
+            return low if finite(low) else float("inf")
+        table.sort(key=metres)

@@ -59,11 +59,4 @@ def charts(rows,wind_unit,cloud_unit):
     ]
 
 
-    if any(d(r,"vis_p3000_pct") is not None for r in rows):
-        probability=fig("Xác suất tầm nhìn thấp theo giờ · thử nghiệm","%",[
-            ("Dưới 3.000 m",lambda r:d(r,"vis_p3000_pct"),"#007a88","solid"),
-            ("Dưới 1.000 m",lambda r:d(r,"vis_p1000_pct"),"#c44922","dash")])
-        probability.update_yaxes(rangemode="tozero",ticksuffix="%")
-        probability.update_traces(hovertemplate="%{y:.2f}%")
-        plots.append(probability)
     return plots

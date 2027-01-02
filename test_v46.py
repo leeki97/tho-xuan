@@ -32,10 +32,10 @@ class VisibilityProbability(unittest.TestCase):
         rows=predict(sample(),"VVNB",VERSION)
         r=rows[0]
         table=render_rp5_horizontal_table(rows,"m/s","m",selected_day="01/01")
-        for label in ("Nguy cơ giảm tầm nhìn","Xác suất &lt;3.000 m","Xác suất &lt;1.000 m"):
-            self.assertIn(label,table)
-        self.assertEqual(charts(rows,"m/s","m")[-1].data[1].y[0],r.physics_diagnostics["vis_p1000_pct"])
+        self.assertIn("Nguy cơ giảm tầm nhìn",table)
+        self.assertNotIn("Xác suất &lt;",table)
+        self.assertNotIn("Xác suất tầm nhìn",str(charts(rows,"m/s","m")))
         packed=encode_row(r)
         self.assertEqual(decode_row(packed,"m/s","m"),screen(r))
         old=[v[:10] for v in packed]
-        self.assertEqual(list(decode_row(old,"m/s","m")[0].values())[-2:],[None,None])
+        self.assertEqual(list(decode_row(old,"m/s","m")[0].values())[-1],None)

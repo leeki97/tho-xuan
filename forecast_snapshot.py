@@ -39,9 +39,11 @@ def decode_row(packed,wind,cloud):
     if cloud=="m":vals[3:5]=metric
     if wind=="km/h":vals[5:7]=fast
     labels=list(screen(None,wind,cloud)[0])
-    # Older public snapshots have ten fields. No hindsight probabilities.
-    pad=len(labels)-len(vals)
-    return dict(zip(labels,vals+[None]*pad)),dict(zip(labels,levels+[-1]*pad))
+    # Width 12 held two retired percentages. Neither can be read as metres.
+    if len(vals)!=11:
+        vals=vals[:10]+[None]
+        levels=list(levels[:10])+[-1]
+    return dict(zip(labels,vals)),dict(zip(labels,levels))
 
 def parse_snapshot(data, *, historical=False):
     if len(data)>MAX_BYTES:raise ValueError("snapshot too large")
@@ -60,7 +62,7 @@ def parse_snapshot(data, *, historical=False):
             if item.get(name) and datetime.fromisoformat(item[name]).tzinfo is None:raise ValueError("invalid time")
         if len(item["hours"])>1000:raise ValueError("too many hours")
         for p in item["hours"].values():
-            if not isinstance(p,list) or len(p)!=4 or any(not isinstance(x,list) for x in p) or [len(x) for x in p] not in ([10,2,2,10],[12,2,2,12]) or any(v not in (-1,0,1,2,3) for v in p[3]):raise ValueError("invalid row")
+            if not isinstance(p,list) or len(p)!=4 or any(not isinstance(x,list) for x in p) or [len(x) for x in p] not in ([10,2,2,10],[11,2,2,11],[12,2,2,12]) or any(v not in (-1,0,1,2,3) for v in p[3]):raise ValueError("invalid row")
     return obj
 
 def read_remote():
