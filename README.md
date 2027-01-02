@@ -1,6 +1,10 @@
-# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.8
+# DUBAOSANBAY — Local Microclimate & Vertical Cloud Physics V4.9
 Một ứng dụng Streamlit độc lập cho 45 điểm dự báo. Không tái sử dụng kết quả SANBAY.
 Mở [web chính](https://dubaosanbay.streamlit.app/).
+
+## V4.9 — Trần trong mưa và nội suy theo giờ
+
+Dùng độ ẩm từ DATA, độ phủ, mưa và chênh nhiệt độ với điểm sương của ICON để kiểm tra lớp mây thấp trong cột khí rất ẩm. Trần dưới 1.000 ft từ nhánh mưa cần tín hiệu cùng loại ở cả hai giờ liền kề. Ngưỡng là giả định thử nghiệm. Khi vị trí mực ẩm 90% không ổn định nếu thay độ ẩm bề mặt 1 điểm phần trăm, hiển thị khoảng hoặc chưa rõ. Chỉ nội suy một giờ giữa hai mốc cùng bản dự báo, không nối chuỗi hay ngoại suy. Ký hiệu ≈ đánh dấu nội suy. Trần thấp có thể bị bỏ sót.
 
 ## V4.8 — Chân mây và trần mây
 

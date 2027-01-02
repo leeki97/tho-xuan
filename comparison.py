@@ -80,6 +80,8 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
     if top_value=="—":top_value=None
     base_value=round(base*cf) if finite(base) else cloud_height_label(None,diag,"base",cloud_unit)
     if base_value=="—":base_value=None
+    if str(diag.get("cloud_base_band_note")).startswith("nội suy"):
+        base_value=cloud_height_label(base,diag,"base",cloud_unit)
     low=(r.physics_diagnostics or {}).get("visibility_low_scenario_m")
     llevel=visibility_level(low)
     if llevel>=2 and llevel>visibility_level(r.visibility_m):
@@ -99,9 +101,9 @@ def screen(r,wind_unit="m/s",cloud_unit="m"):
             gust_level(g),thunder_level(r.thunder_probability,r.weather_code),rain_level(rain),temp_level(r.temperature_2m)]
     values.append(round(low) if finite(low) else None)
     levels.append(llevel)
-    values.append(round(r.estimated_ceiling_ft*cf) if finite(r.estimated_ceiling_ft) else ceiling_label(r,cloud_unit))
+    values.append(round(r.estimated_ceiling_ft*cf) if finite(r.estimated_ceiling_ft) and not str(diag.get("ceiling_method")).startswith("nội suy") else ceiling_label(r,cloud_unit))
     # Sparse experimental ceilings must not imply a favourable screening level.
-    levels.append(-1 if diag.get("ceiling_method","").startswith("ẩm ") else base_level(r.estimated_ceiling_ft))
+    levels.append(-1 if str(diag.get("ceiling_method")).startswith(("ẩm ","nội suy")) else base_level(r.estimated_ceiling_ft))
     return dict(zip(labels,values)),dict(zip(labels,levels))
 
 def basic_cloud_vis_windows(rows):

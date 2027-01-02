@@ -21,7 +21,10 @@ def cloud_height_label(value_ft,d,kind,unit="m"):
     from math import isfinite
     f=.3048 if unit=="m" else 1.
     def valid(v):return isinstance(v,(int,float)) and isfinite(v) and v>=0
-    if valid(value_ft):return f"{round(value_ft*f)} {unit}"
+    if valid(value_ft):
+        method=d.get("cloud_base_band_note" if kind=="base" else "ceiling_method" if kind=="ceiling" else "")
+        prefix="≈" if str(method).startswith("nội suy") else ""
+        return f"{prefix}{round(value_ft*f)} {unit}"
     band=band_note(d,kind,unit)
     if band:return band
     # The overall top is unknown if only a low-layer top was diagnosed.
@@ -33,6 +36,7 @@ def compact_cloud_cell(value):
     if value is None:return "—"
     if isinstance(value,(int,float)):return str(round(value))
     text=str(value)
+    if text.startswith("≈"):return "≈"+compact_cloud_cell(text[1:])
     # Older snapshots can contain long textual notes; prefer the bound, not
     # a low-layer-only top or an invented upper endpoint.
     match=re.search(r"(≥\s*\d[\d ]*|\d[\d ]*–\s*\d[\d ]*)\s*(m|ft)\b",text)
@@ -128,5 +132,7 @@ def ceiling_label(r,unit="m"):
     d=r.physics_diagnostics or {}
     if r.estimated_ceiling_ft is not None:
         return cloud_height_label(r.estimated_ceiling_ft,d,"ceiling",unit)
+    if d.get("ceiling_bounds_ft"):
+        return format_band(d["ceiling_bounds_ft"],unit) or "Chưa rõ"
     return {"none":"Không thấy trần","clear":"Quang mây","obscured":"Che khuất",
             "unknown":"Chưa rõ"}.get(d.get("ceiling_state"),"—")
